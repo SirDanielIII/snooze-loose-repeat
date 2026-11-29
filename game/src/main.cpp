@@ -2,6 +2,7 @@
 // Each level's layout and behavior live in levels/level_<number>/level_<number>.cpp.
 #include "game.h"
 #include "engine/window/game_window.h"
+#include "levels/progression.h"
 #include "ui/menus/menus.h"
 
 #include <algorithm>
@@ -66,22 +67,38 @@ namespace rage {
 
     void Game::Enter(ScreenId next) {
         screen = next;
+        confirmOpen = false;
         if (screen == ScreenId::MainMenu || screen == ScreenId::LevelSelect) activeLevel.reset();
+        BuildMenu();
+    }
+
+    void Game::OpenConfirm(ConfirmKind kind) {
+        confirmKind = kind;
+        confirmOpen = true;
+        BuildMenu();
+    }
+
+    void Game::CloseConfirm() {
+        confirmOpen = false;
         BuildMenu();
     }
 
     void Game::BuildMenu(bool preserveFocus) {
         std::vector<MenuItem> items;
-        switch (screen) {
-            case ScreenId::MainMenu: items = MainMenuItems();
-                break;
-            case ScreenId::LevelSelect: items = LevelSelectItems();
-                break;
-            case ScreenId::Settings: items = SettingsMenuItems(config);
-                break;
-            case ScreenId::Paused: items = PauseMenuItems();
-                break;
-            case ScreenId::Playing: break;
+        if (confirmOpen) {
+            items = ConfirmItems(confirmKind == ConfirmKind::NewGame);
+        } else {
+            switch (screen) {
+                case ScreenId::MainMenu: items = MainMenuItems(config);
+                    break;
+                case ScreenId::LevelSelect: items = LevelSelectItems(config);
+                    break;
+                case ScreenId::Settings: items = SettingsMenuItems(config);
+                    break;
+                case ScreenId::Paused: items = PauseMenuItems();
+                    break;
+                case ScreenId::Playing: break;
+            }
         }
         menu.SetItems(std::move(items), preserveFocus);
     }
@@ -100,8 +117,16 @@ namespace rage {
             }
             if (activeLevel) {
                 activeLevel->Update(dt, input, config);
-                if (activeLevel->IsComplete() && activeLevel->Definition().id == LevelId::Level1)
-                    Apply({ActionKind::StartLevel, static_cast<int>(LevelId::Level2)});
+                if (activeLevel->IsComplete()) {
+                    // Completing a level unlocks the next one and saves.
+                    // Replaying an earlier level cannot reduce progress,
+                    // and the debug override never writes the save.
+                    const int id = static_cast<int>(activeLevel->Definition().id);
+                    const int count = static_cast<int>(LevelCatalog().size());
+                    if (CompleteLevel(config, id, count)) settingsDirty = true;
+                    if (id + 1 < count) Apply({ActionKind::StartLevel, id + 1});
+                    else Enter(ScreenId::MainMenu);
+                }
             }
             return false;
         }
@@ -110,6 +135,12 @@ namespace rage {
             return true;
         }
         if (input.back) {
+            // Esc/Backspace cancels the reset confirmation (Cancel is
+            // the safe default) and leaves progression unchanged.
+            if (confirmOpen) {
+                CloseConfirm();
+                return true;
+            }
             if (screen == ScreenId::Settings) Enter(settingsReturn);
             else if (screen == ScreenId::LevelSelect) Enter(ScreenId::MainMenu);
             return true;
@@ -123,12 +154,44 @@ namespace rage {
     }
 
     void Game::Apply(Action action) {
+        const auto startLevel = [&](int levelId) {
+            activeLevel = CreateLevel(static_cast<LevelId>(levelId), config);
+            config.lastLevel = levelId;
+            config.gameStarted = true;
+            settingsDirty = true;
+            Enter(ScreenId::Playing);
+        };
         switch (action.kind) {
-            case ActionKind::StartLevel:
-                activeLevel = CreateLevel(static_cast<LevelId>(action.value), config);
-                config.lastLevel = action.value;
+            case ActionKind::StartLevel: {
+                // Locked levels cannot be launched, by mouse or keyboard.
+                // The debug override opens every level without touching
+                // the save.
+                const int count = static_cast<int>(LevelCatalog().size());
+                if (!IsLevelUnlocked(config, action.value, count)) return;
+                startLevel(action.value);
+                return;
+            }
+            case ActionKind::ContinueGame:
+                startLevel(HighestUnlockedLevel(config, static_cast<int>(LevelCatalog().size())));
+                return;
+            case ActionKind::NewGame: OpenConfirm(ConfirmKind::NewGame);
+                return;
+            case ActionKind::ResetProgress: OpenConfirm(ConfirmKind::ResetProgress);
+                return;
+            case ActionKind::CancelDialog: CloseConfirm();
+                return;
+            case ActionKind::ConfirmNewGame:
+                // Shared reset, then immediately start Level 0. Only
+                // progression is reset; settings are untouched.
+                ResetProgression(config);
+                confirmOpen = false;
+                startLevel(0);
+                return;
+            case ActionKind::ConfirmReset:
+                ResetProgression(config);
                 settingsDirty = true;
-                Enter(ScreenId::Playing);
+                confirmOpen = false;
+                BuildMenu();
                 return;
             case ActionKind::OpenLevels: Enter(ScreenId::LevelSelect);
                 return;
@@ -229,12 +292,13 @@ namespace rage {
                 break;
             case ScreenId::Settings: DrawSettingsMenu(resources, config);
                 break;
-            case ScreenId::LevelSelect: DrawLevelSelect(resources, menu.Selected());
+            case ScreenId::LevelSelect: DrawLevelSelect(resources, menu.Selected(), config.gameStarted);
                 break;
             case ScreenId::Paused:
                 if (activeLevel) DrawPauseMenu(resources, activeLevel->Definition());
                 break;
         }
+        if (confirmOpen) DrawConfirmDialog(resources, confirmKind == ConfirmKind::NewGame);
         menu.Draw(resources);
     }
 

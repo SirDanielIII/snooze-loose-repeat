@@ -1,5 +1,7 @@
 #include "ui/menus/menus.h"
+#include "engine/graphics/layout.h"
 #include "engine/graphics/placeholder_art.h"
+#include "levels/progression.h"
 #include "ui/theme.h"
 #include "ui/text/text.h"
 
@@ -7,13 +9,47 @@
 #include <string_view>
 
 namespace rage {
-    std::vector<MenuItem> MainMenuItems() {
+    std::vector<MenuItem> MainMenuItems(const GameConfig &config) {
+        if (!config.gameStarted) {
+            return {
+                Button{"START GAME", {ActionKind::StartLevel, 0}, {84, 438, 540, 82}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 30, theme::menuPlay},
+                Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {84, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels},
+                Button{"SETTINGS", {ActionKind::OpenSettings}, {366, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 24, theme::menuDisplay},
+                Button{"QUIT", {ActionKind::Quit}, {84, 630, 540, 60}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 22, theme::danger}
+            };
+        }
+        // A save exists: Continue replaces Start Game as the full-width
+        // primary action, and New Game shares a row with Level Select
+        // (35% / 65% of the 540 px row).
         return {
-            Button{"START GAME", {ActionKind::StartLevel, 0}, {84, 438, 540, 82}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 30, theme::menuPlay},
-            Button{"SETTINGS", {ActionKind::OpenSettings}, {84, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 24, theme::menuDisplay},
-            Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {366, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels},
-            Button{"QUIT", {ActionKind::Quit}, {84, 630, 540, 60}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 22, theme::danger}
+            Button{"CONTINUE GAME", {ActionKind::ContinueGame}, {84, 438, 540, 82}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 30, theme::menuPlay},
+            Button{"NEW GAME", {ActionKind::NewGame}, {84, 542, 189, 66}, theme::panel, ButtonStyle::Filled, false, 20, theme::danger},
+            Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {273, 542, 351, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels},
+            Button{"SETTINGS", {ActionKind::OpenSettings}, {84, 630, 540, 60}, theme::panel, ButtonStyle::Filled, false, 24, theme::menuDisplay},
+            Button{"QUIT", {ActionKind::Quit}, {84, 702, 540, 60}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 22, theme::danger}
         };
+    }
+
+    std::vector<MenuItem> ConfirmItems(bool newGame) {
+        return {
+            Button{"CANCEL", {ActionKind::CancelDialog}, {560, 480, 180, 64}, theme::panel, ButtonStyle::Filled, false, 22, theme::muted},
+            Button{newGame ? "NEW GAME" : "RESET", newGame ? Action{ActionKind::ConfirmNewGame} : Action{ActionKind::ConfirmReset},
+                   {860, 480, 180, 64}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 22, theme::danger}
+        };
+    }
+
+    void DrawConfirmDialog(const Resources &resources, bool newGame) {
+        using namespace theme;
+        DrawRectangle(0, 0, canvasWidth, canvasHeight, Color{0, 0, 0, 160});
+        constexpr Rectangle panel{480, 300, 640, 260};
+        DrawRectangleRec(panel, theme::panel);
+        DrawRectangleRec({panel.x, panel.y, panel.width, 4}, theme::danger);
+        DrawTextFit(resources, newGame ? "START A NEW GAME?" : "RESET PROGRESS?",
+                    {panel.x + 40, panel.y + 28, panel.width - 80, 36}, 30, paper, FontRole::Heading);
+        DrawParagraph(resources,
+                      newGame ? "Your unlocked levels will be lost and you will start over at Level 0. Your audio, display and other settings will be kept."
+                              : "Your unlocked levels will be lost. Levels 1-3 will lock again. Your audio, display and other settings will be kept.",
+                      {panel.x + 40, panel.y + 84, panel.width - 80, 80}, 20, paper, FontRole::Typewriter);
     }
 
     void DrawMainMenu(const Resources &resources) {
@@ -25,13 +61,26 @@ namespace rage {
         DrawParagraph(resources, "University simulator ahhh.", {86, 378, 530, 52}, 22, muted);
     }
 
-    std::vector<MenuItem> LevelSelectItems() {
+    std::vector<MenuItem> LevelSelectItems(const GameConfig &config) {
         std::vector<MenuItem> items;
-        for (const auto &level: LevelCatalog())
-            items.emplace_back(Button{
-                level.title, {ActionKind::StartLevel, static_cast<int>(level.id)},
+        const auto &levels = LevelCatalog();
+        for (const auto &level: levels) {
+            const int id = static_cast<int>(level.id);
+            Button button{
+                level.title, {ActionKind::StartLevel, id},
                 {84, 220.0f + items.size() * 116.0f, 630, 84}, theme::panel, ButtonStyle::Filled, false, 28, level.accent
-            });
+            };
+            // Level 0 is always available. Locked levels stay selectable
+            // (description and preview remain visible) but cannot launch.
+            button.disabled = !IsLevelUnlocked(config, id, static_cast<int>(levels.size()));
+            items.emplace_back(button);
+        }
+        // Reset Progress lives in the top-right corner and only appears
+        // once a save exists. It comes after the level buttons so the
+        // level accents stay at the front of the list.
+        if (config.gameStarted)
+            items.emplace_back(Button{"RESET PROGRESS", {ActionKind::ResetProgress}, {1300, 78, 220, 48},
+                                      theme::panel, ButtonStyle::Filled, false, 18, theme::danger});
         items.emplace_back(Button{"BACK TO MAIN MENU", {ActionKind::MainMenu}, {84, 708, 630, 72}, theme::panel, ButtonStyle::Filled, false, 24, theme::muted});
         return items;
     }
@@ -53,7 +102,7 @@ namespace rage {
         }
     }
 
-    void DrawLevelSelect(const Resources &resources, int selected) {
+    void DrawLevelSelect(const Resources &resources, int selected, bool saveExists) {
         using namespace theme;
         art::MenuBackdrop(resources, "menu_level_select");
         DrawTextFit(resources, "LEVEL SELECT", {84, 70, 1380, 60}, 48, paper, FontRole::Heading);
@@ -88,6 +137,9 @@ namespace rage {
             };
             art::DrawMenuArt(resources, previewId(level.id), preview);
             DrawRectangleLinesEx(preview, 1, border);
+        } else if (saveExists && selected == static_cast<int>(LevelCatalog().size())) {
+            DrawParagraph(resources, "Reset your progression. Levels 1-3 will lock again and you will start over at Level 0. Your settings will be kept.",
+                          description, descriptionSize, paper, FontRole::Typewriter);
         } else {
             DrawParagraph(resources, "Return to the main menu.", description, descriptionSize, paper, FontRole::Typewriter);
         }

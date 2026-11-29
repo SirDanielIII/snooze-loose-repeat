@@ -235,7 +235,7 @@ The student is sleep deprived and late for class. The Entity gives unreliable ad
 - **Level 2 (stairwell):** missing stairs, exposed bricks to climb, falling bricks. The current vertical route uses street fixtures, ledges, fire escapes and birds; the missing-stairs narrative remains a design goal.
 - **Level 3 (lecture hall):** shifting floors, floating desks and chairs, paper airplanes, wall climbing and the Entity blocking entry.
 
-Basic hazards (respawn at the last checkpoint), checkpoints and stage completion via `exit-*` / `IsComplete()` are provided by the object system. Health, stamina, crouch jumping and Level 2 climbing are implemented. The complete tutorial, final boss and remaining progression are still pending.
+Basic hazards (respawn at the last checkpoint), checkpoints and stage completion via `exit-*` / `IsComplete()` are provided by the object system. Health, stamina, crouch jumping and Level 2 climbing are implemented. Level progression is implemented: completing a level unlocks the next one (see `levels/progression.h` and the Preferences section of [CODE_GUIDE.md](CODE_GUIDE.md)). The complete tutorial and final boss are still pending.
 
 ## Adding a stage
 
@@ -244,7 +244,7 @@ Basic hazards (respawn at the last checkpoint), checkpoints and stage completion
 3. Declare `Level4Definition` and `MakeLevel4` in `levels/level.h`, then add `{Level4Definition, MakeLevel4}` to `registrations` in `main.cpp`. This list drives both loading and the level selector.
 4. Keep the numeric level ID stable for `game.yaml`; no YAML range change is needed.
 5. Choose an existing `.backdrop`, or add an `ArtId::Level4` entry before `ArtId::Count` and its matching path to `artPaths` in `engine/resources/asset_paths.h`. Keep the enum and path array in the same order. Export the optional PNG to `game/resources/art/levels/level_4.png`. For a distinct fallback illustration, extend `art::LevelBackdrop` in `engine/graphics/placeholder_art.cpp`.
-6. Add `level_4_sprites.cpp`, its mapping function and `.sprites` registration, following the existing levels. Adjust `LevelSelectItems`, `LevelPreviewDescription` and `DrawLevelSelect` in `ui/menus/menus.cpp` for the new entry; the layout currently fits four buttons before Back. Assign a new `menu_preview_level_4` Game Data Asset ID with a single idle frame (1920×1080 recommended). Wire progression separately in `Game::Update` if needed.
+6. Add `level_4_sprites.cpp`, its mapping function and `.sprites` registration, following the existing levels. Adjust `LevelSelectItems`, `LevelPreviewDescription` and `DrawLevelSelect` in `ui/menus/menus.cpp` for the new entry; the layout currently fits four buttons before Back. Assign a new `menu_preview_level_4` Game Data Asset ID with a single idle frame (1920×1080 recommended). Progression is automatic: completing the new level unlocks the one after it via `CompleteLevel` in `Game::Update`, and the final level records `game_completed`; no extra wiring is needed beyond an `exit-*` trigger that sets `IsComplete()`.
 7. Build normally: CMake discovers the new source and any helpers under its folder automatically. Registration in `main.cpp` is still required to make a level selectable. Run the tests in [CODE_GUIDE.md](CODE_GUIDE.md); their level loops use `LevelCatalog()` and will include the new entry. Add checks for any new gameplay mechanics.
 
 ## Menus and artwork

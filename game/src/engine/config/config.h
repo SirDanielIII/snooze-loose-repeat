@@ -49,6 +49,14 @@ namespace rage {
         float exhaustionRecoveryThreshold = 0.15f; // Fraction of max stamina.
         float exhaustedSpeedMultiplier = 0.5f;
         int lastLevel = 0;
+        // Persistent progression (game.yaml, `progress:`). All new games
+        // begin at Level 0; completing a level unlocks the next one.
+        bool gameStarted = false;
+        int highestUnlockedLevel = 0;
+        bool gameCompleted = false;
+        // Debug override (config.yaml, `debug.unlock_all_levels`).
+        // Unlocks every level in Level Select without touching the save.
+        bool unlockAllLevels = false;
         int EffectiveTargetFps() const { return unlimitedFps ? 0 : targetFps; }
     };
 

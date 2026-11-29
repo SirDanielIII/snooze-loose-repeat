@@ -13,7 +13,10 @@
 namespace rage {
     enum class ActionKind {
         StartLevel, OpenLevels, OpenSettings, Back, MainMenu, Quit, Resume, Restart,
-        ToggleFullscreen, ToggleFps, ToggleMute, ToggleUnlimitedFps, SetTargetFps, SetVolume, SetMusicVolume, SetSfxVolume
+        ToggleFullscreen, ToggleFps, ToggleMute, ToggleUnlimitedFps, SetTargetFps, SetVolume, SetMusicVolume, SetSfxVolume,
+        // Progression: Continue loads the highest unlocked level; New Game
+        // and Reset Progress open the shared reset confirmation first.
+        ContinueGame, NewGame, ResetProgress, ConfirmNewGame, ConfirmReset, CancelDialog
     };
 
     struct Action {
@@ -33,6 +36,11 @@ namespace rage {
         bool checked = false;
         float fontSize = 28.0f;
         Color highlight = theme::mint;
+        // Disabled buttons (locked levels) stay selectable so their
+        // description and preview remain visible, but they cannot be
+        // activated by mouse or keyboard. They draw greyed out with a
+        // lock icon next to the label.
+        bool disabled = false;
     };
 
     struct SliderItem {

@@ -1,4 +1,5 @@
 #include "engine/window/game_window.h"
+#include "levels/progression.h"
 #include "test_support.h"
 #include "ui/dialogue/dialogue.h"
 #include "ui/menus/menus.h"
@@ -260,6 +261,149 @@ void TestConfig()
       Check(contents.find("rendering_mode") == std::string::npos, "Obsolete rendering mode persisted"); }
     std::cout << "PASS: defaults, valid/malformed YAML subset and preferences round trip\n";
 }
+
+    void TestProgression()
+    {
+        const int count = static_cast<int>(LevelCatalog().size());
+        Check(count == 4, "Progression tests expect four levels");
+        GameConfig config;
+        Check(!config.gameStarted && config.highestUnlockedLevel == 0 && !config.gameCompleted, "Fresh game is not at Level 0");
+        Check(IsLevelUnlocked(config, 0, count) && !IsLevelUnlocked(config, 1, count), "Only Level 0 is unlocked at first");
+        Check(CompleteLevel(config, 0, count) && config.gameStarted && config.highestUnlockedLevel == 1, "Completing Level 0 did not unlock Level 1");
+        Check(!CompleteLevel(config, 0, count) && config.highestUnlockedLevel == 1, "Replaying Level 0 changed progression");
+        Check(CompleteLevel(config, 2, count) && config.highestUnlockedLevel == 3, "Completing a level did not unlock the next one");
+        Check(CompleteLevel(config, 3, count) && config.highestUnlockedLevel == 3 && config.gameCompleted, "Completing the final level did not record completion");
+        // The debug override opens every level but never writes the save,
+        // and disabling it restores the normal restrictions.
+        GameConfig debug;
+        debug.unlockAllLevels = true;
+        Check(IsLevelUnlocked(debug, 3, count), "Debug override did not unlock every level");
+        Check(!CompleteLevel(debug, 3, count) && !debug.gameStarted && debug.highestUnlockedLevel == 0 && !debug.gameCompleted,
+              "A debug completion advanced the save");
+        debug.unlockAllLevels = false;
+        Check(!IsLevelUnlocked(debug, 1, count), "Disabling the override did not restore restrictions");
+        ResetProgression(config);
+        Check(!config.gameStarted && config.highestUnlockedLevel == 0 && !config.gameCompleted, "Reset did not return to Level 0 only");
+        // Progression persists through the save file, the debug flag through
+        // tuning, and neither leaks into the settings file.
+        TestDirectory directory;
+        ConfigStore store;
+        store.values.gameStarted = true;
+        store.values.highestUnlockedLevel = 2;
+        store.values.unlockAllLevels = true;
+        const auto gamePath = directory.path / "game.yaml";
+        const auto tuningPath = directory.path / "config.yaml";
+        const auto settingsPath = directory.path / "settings.yaml";
+        Check(store.SaveFile(gamePath, ConfigFile::SaveData), "Progression save failed");
+        Check(store.SaveFile(tuningPath, ConfigFile::Tuning), "Debug override save failed");
+        Check(store.SaveFile(settingsPath, ConfigFile::Settings), "Settings save failed");
+        { std::ifstream input(settingsPath); const std::string contents((std::istreambuf_iterator<char>(input)), {});
+          Check(contents.find("progress:") == std::string::npos, "Settings save leaked progression"); }
+        ConfigStore reloaded;
+        Check(reloaded.LoadFile(gamePath, ConfigFile::SaveData) && reloaded.values.gameStarted &&
+              reloaded.values.highestUnlockedLevel == 2 && !reloaded.values.gameCompleted, "Progression round trip failed");
+        Check(reloaded.LoadFile(tuningPath, ConfigFile::Tuning) && reloaded.values.unlockAllLevels, "Debug override round trip failed");
+        { std::ofstream output(settingsPath);
+          output << "window:\n  width: 1280\nprogress:\n  highest_unlocked_level: 3\n"; }
+        ConfigStore settingsOnly;
+        Check(settingsOnly.LoadFile(settingsPath, ConfigFile::Settings) && settingsOnly.values.windowWidth == 1280 &&
+              settingsOnly.values.highestUnlockedLevel == 0, "A settings file picked up progression");
+        // Missing or invalid save data is ignored, never a crash.
+        { std::ofstream output(gamePath);
+          output << "progress:\n  game_started: yes\n  highest_unlocked_level: -5\n  game_completed: maybe\n  highest_unlocked_level: 99\n"; }
+        ConfigStore broken;
+        Check(!broken.LoadFile(gamePath, ConfigFile::SaveData), "Invalid progression should report ignored values");
+        Check(!broken.values.gameStarted && broken.values.highestUnlockedLevel == 0 && !broken.values.gameCompleted,
+              "Invalid progression replaced the defaults");
+        std::cout << "PASS: progression rules, save round trip and invalid save data\n";
+    }
+
+    void TestProgressionMenus()
+    {
+        const auto has = [](const Game &game, ActionKind kind, int value = 0) {
+            for (const auto &item : game.Navigation().Items()) {
+                const auto *button = std::get_if<Button>(&item);
+                if (button && button->action.kind == kind && button->action.value == value) return true;
+            }
+            return false;
+        };
+        const auto locked = [](const Game &game, int levelId) {
+            for (const auto &item : game.Navigation().Items()) {
+                const auto *button = std::get_if<Button>(&item);
+                if (button && button->action.kind == ActionKind::StartLevel && button->action.value == levelId) return button->disabled;
+            }
+            throw std::runtime_error("Requested level button is missing");
+        };
+        GameConfig config;
+        Game game(config);
+        // No save: Start Game only, no Continue or New Game.
+        Check(has(game, ActionKind::StartLevel) && !has(game, ActionKind::ContinueGame) && !has(game, ActionKind::NewGame),
+              "Main menu did not reflect the missing save");
+        game.Update(0, {.down = true});
+        game.Update(0, {.confirm = true});
+        Check(game.Screen() == ScreenId::LevelSelect, "Keyboard menu selection failed");
+        Check(locked(game, 1) && !locked(game, 0), "Level 1 was not locked for a fresh game");
+        Check(!has(game, ActionKind::ResetProgress), "Reset Progress showed without a save");
+        game.Update(0, ClickAction(game, ActionKind::StartLevel, 1));
+        Check(game.Screen() == ScreenId::LevelSelect && !game.ActiveLevel(), "A locked level launched");
+        game.Update(0, ClickAction(game, ActionKind::StartLevel, 0));
+        Check(game.Screen() == ScreenId::Playing && game.ActiveLevel(), "Level 0 did not launch");
+        Check(config.gameStarted && game.TakeSettingsDirty(), "Starting a level did not create a save");
+        // A save exists: Continue replaces Start Game, New Game shares its
+        // row with Level Select, and Continue loads the highest level.
+        game.Update(0, {.pause = true});
+        game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+        game.Update(0, {.back = true});
+        Check(game.Screen() == ScreenId::MainMenu, "Back to main menu failed");
+        Check(has(game, ActionKind::ContinueGame) && has(game, ActionKind::NewGame) && !has(game, ActionKind::StartLevel),
+              "Main menu did not reflect the save");
+        game.Update(0, ClickAction(game, ActionKind::ContinueGame));
+        Check(game.Screen() == ScreenId::Playing && game.ActiveLevel() && game.ActiveLevel()->Definition().id == LevelId::Level0,
+              "Continue did not load the highest unlocked level");
+        // Unlock Level 1, then Reset Progress: Cancel leaves progression
+        // alone, Confirm clears it, keeps the player in Level Select and
+        // preserves settings.
+        game.Update(0, {.pause = true});
+        config.highestUnlockedLevel = 1;
+        game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+        Check(!locked(game, 1), "An unlocked level stayed locked");
+        Check(has(game, ActionKind::ResetProgress), "Reset Progress missing with a save");
+        game.Update(0, ClickAction(game, ActionKind::ResetProgress));
+        Check(game.ConfirmOpen(), "Reset Progress did not ask for confirmation");
+        game.Update(0, {.confirm = true}); // Cancel is selected by default.
+        Check(!game.ConfirmOpen() && config.gameStarted && config.highestUnlockedLevel == 1, "Cancelling the reset changed progression");
+        config.masterVolume = 0.3f;
+        game.Update(0, ClickAction(game, ActionKind::ResetProgress));
+        game.Update(0, ClickAction(game, ActionKind::ConfirmReset));
+        Check(!game.ConfirmOpen() && game.Screen() == ScreenId::LevelSelect, "Reset did not stay in Level Select");
+        Check(!config.gameStarted && config.highestUnlockedLevel == 0 && !config.gameCompleted, "Reset did not clear progression");
+        Check(Near(config.masterVolume, 0.3f, 0.001f) && game.TakeSettingsDirty(), "Reset changed a setting");
+        Check(!has(game, ActionKind::ResetProgress), "Reset Progress stayed visible without a save");
+        // New Game: Esc cancels, confirming resets and starts Level 0.
+        game.Update(0, {.back = true});
+        game.Update(0, ClickAction(game, ActionKind::StartLevel, 0));
+        config.highestUnlockedLevel = 2;
+        game.Update(0, {.pause = true});
+        game.Update(0, ClickAction(game, ActionKind::MainMenu));
+        game.Update(0, ClickAction(game, ActionKind::NewGame));
+        Check(game.ConfirmOpen(), "New Game did not ask for confirmation");
+        game.Update(0, {.back = true});
+        Check(!game.ConfirmOpen() && config.highestUnlockedLevel == 2, "Esc did not cancel the new game");
+        game.Update(0, ClickAction(game, ActionKind::NewGame));
+        game.Update(0, ClickAction(game, ActionKind::ConfirmNewGame));
+        Check(game.Screen() == ScreenId::Playing && game.ActiveLevel() && game.ActiveLevel()->Definition().id == LevelId::Level0,
+              "Confirmed New Game did not start Level 0");
+        Check(config.gameStarted && config.highestUnlockedLevel == 0, "Confirmed New Game did not reset progression");
+        // Debug override: every level opens without touching the save.
+        config.unlockAllLevels = true;
+        game.Update(0, {.pause = true});
+        game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+        game.Update(0, ClickAction(game, ActionKind::StartLevel, 3));
+        Check(game.Screen() == ScreenId::Playing && game.ActiveLevel() && game.ActiveLevel()->Definition().id == LevelId::Level3,
+              "Debug override did not open Level 3");
+        Check(config.highestUnlockedLevel == 0, "Debug access advanced progression");
+        std::cout << "PASS: main menu, locked levels, reset confirmation and debug override\n";
+    }
 
     void TestPlayerHealth()
 {
@@ -709,10 +853,9 @@ void TestSession()
     GameConfig config;
     Game game(config);
     game.Update(0, {.down = true});
-    game.Update(0, {.down = true});
     game.Update(0, {.confirm = true});
     Check(game.Screen() == ScreenId::LevelSelect, "Keyboard menu selection failed");
-    const auto& definition = Level1Definition();
+    const auto& definition = Level0Definition();
     game.Update(0, ClickAction(game, ActionKind::StartLevel, static_cast<int>(definition.id)));
     const auto* level = game.ActiveLevel();
     Check(game.Screen() == ScreenId::Playing && level && level->Definition().id == definition.id, "Stage selection failed");
@@ -769,6 +912,8 @@ int RunSelfTests()
     };
     run("dialogue", TestDialogue);
     run("config", TestConfig);
+    run("progression", TestProgression);
+    run("progression menus", TestProgressionMenus);
     run("movement", TestMovement);
     run("climbing and stamina", TestClimbingAndStamina);
     run("player movement", TestPlayerMovement);

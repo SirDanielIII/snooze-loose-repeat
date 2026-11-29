@@ -119,7 +119,7 @@ namespace rage {
             const std::string value = Trim(line.substr(colon + 1));
             if (indent == 0) {
                 section = key;
-                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "dialogue" && key != "session" && key != "debug")) {
+                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "dialogue" && key != "session" && key != "progress" && key != "debug")) {
                     section.clear();
                     reject();
                 }
@@ -128,9 +128,9 @@ namespace rage {
             const std::string fullKey = section + "." + key;
             // Old settings files included gameplay values. They must not mask tuning edits.
             const auto kind = preferencesOnly ? ConfigFile::Settings : fileKind;
-            if (kind == ConfigFile::Settings && (section == "player" || section == "debug" || section == "session")) continue;
+            if (kind == ConfigFile::Settings && (section == "player" || section == "debug" || section == "session" || section == "progress")) continue;
             if (kind == ConfigFile::Tuning && section != "player" && section != "debug") continue;
-            if (kind == ConfigFile::SaveData && section != "session") continue;
+            if (kind == ConfigFile::SaveData && section != "session" && section != "progress") continue;
             if (section.empty() || !seen.insert(fullKey).second) {
                 reject();
                 continue;
@@ -148,6 +148,14 @@ namespace rage {
             else if (fullKey == "audio.music_volume") accepted = Volume(value, values.musicVolume);
             else if (fullKey == "audio.sfx_volume") accepted = Volume(value, values.sfxVolume);
             else if (fullKey == "debug.show_hitboxes") accepted = Boolean(value, values.showHitboxes);
+            else if (fullKey == "debug.unlock_all_levels") accepted = Boolean(value, values.unlockAllLevels);
+            else if (fullKey == "progress.game_started") accepted = Boolean(value, values.gameStarted);
+            else if (fullKey == "progress.highest_unlocked_level") {
+                int level = 0;
+                accepted = Number(value, level);
+                if (accepted) values.highestUnlockedLevel = std::max(0, level);
+            }
+            else if (fullKey == "progress.game_completed") accepted = Boolean(value, values.gameCompleted);
             else if (fullKey == "player.max_health") accepted = Number(value, values.maxHealth);
             else if (section == "player") {
                 for (const auto &setting: playerSettings) {
@@ -193,10 +201,14 @@ namespace rage {
         if (kind == ConfigFile::All || kind == ConfigFile::Tuning) {
             file << "player:\n  max_health: " << values.maxHealth;
             for (const auto &setting : playerSettings) file << "\n  " << setting.key << ": " << values.*(setting.field);
-            file << "\ndebug:\n  show_hitboxes: " << (values.showHitboxes ? "true" : "false") << '\n';
+            file << "\ndebug:\n  show_hitboxes: " << (values.showHitboxes ? "true" : "false")
+                 << "\n  unlock_all_levels: " << (values.unlockAllLevels ? "true" : "false") << '\n';
         }
         if (kind == ConfigFile::All || kind == ConfigFile::SaveData)
-            file << "session:\n  last_level: " << values.lastLevel << '\n';
+            file << "session:\n  last_level: " << values.lastLevel
+                 << "\nprogress:\n  game_started: " << (values.gameStarted ? "true" : "false")
+                 << "\n  highest_unlocked_level: " << std::max(0, values.highestUnlockedLevel)
+                 << "\n  game_completed: " << (values.gameCompleted ? "true" : "false") << '\n';
         file.flush();
         if (!file) {
             diagnostics.push_back("Cannot save settings: " + path.string());

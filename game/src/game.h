@@ -27,6 +27,8 @@ namespace rage {
         const Level *ActiveLevel() const { return activeLevel.get(); }
         const Menu &Navigation() const { return menu; }
         bool WantsQuit() const { return quit; }
+        // True while the New Game / Reset Progress confirmation is open.
+        bool ConfirmOpen() const { return confirmOpen; }
 
         bool TakeSettingsDirty();
         void SetFullscreenPreference(bool enabled);
@@ -46,6 +48,11 @@ namespace rage {
 
         void BuildMenu(bool preserveFocus = false);
 
+        enum class ConfirmKind { NewGame, ResetProgress };
+
+        void OpenConfirm(ConfirmKind kind);
+        void CloseConfirm();
+
         GameConfig &config;
         ScreenId screen = ScreenId::MainMenu;
         ScreenId settingsReturn = ScreenId::MainMenu;
@@ -53,5 +60,10 @@ namespace rage {
         Menu menu;
         bool quit = false;
         bool settingsDirty = false;
+        // Reset confirmation state. Both New Game and Reset Progress
+        // share ResetProgression; the dialog only differs in what
+        // happens after the player confirms.
+        bool confirmOpen = false;
+        ConfirmKind confirmKind = ConfirmKind::NewGame;
     };
 }
