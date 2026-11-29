@@ -123,6 +123,8 @@ All nine menu artwork slots use `resources.Assets()` through `art::DrawMenuArt`,
 
 Mouse movement or clicks can change focus. A stationary pointer does not override keyboard navigation. Sliders capture the pointer until release, including outside their bounds. Slider changes keep the existing widget and save on release.
 
+Up/Down navigation is spatial: it moves to the nearest item in that direction, preferring the closest row and then the closest horizontal position. Left/Right moves within the current row only, so the New Game / Level Select row on the main menu is navigable both ways. A disabled button (a locked level) can still be selected, so its description and preview remain visible, but it cannot be activated by mouse or keyboard. Destructive actions (New Game, Reset Progress) open a shared confirmation dialog instead of acting immediately: Cancel is selected by default and Esc cancels, while the confirming button uses the red danger accent.
+
 | Context | Controls |
 | --- | --- |
 | Menus | Mouse, Up/Down or W/S, Tab, Enter, Esc/Backspace |
@@ -153,9 +155,11 @@ Each `DialogueCue` specifies text, speaker, speed multiplier, delay, size and sk
 
 The three YAML files have distinct purposes:
 
-- `resources/config.yaml`: developer tuning under `player`, plus `debug.show_hitboxes`. The obstacle-only debug overlay labels solid bounds (green), one-way platforms (sky blue), hazards (red) and explicitly marked obstacle sensors such as birds (yellow). Decorative bounds, disabled shapes, ordinary triggers and the player box are omitted. Generated world walls and fall hazards remain included because they are collision geometry. Player offsets are `collision_offset_x/y`; `standing_width/height` define the body independently of animation frames.
+- `resources/config.yaml`: developer tuning under `player`, plus `debug.show_hitboxes` and `debug.unlock_all_levels`. The obstacle-only debug overlay labels solid bounds (green), one-way platforms (sky blue), hazards (red) and explicitly marked obstacle sensors such as birds (yellow). Decorative bounds, disabled shapes, ordinary triggers and the player box are omitted. Generated world walls and fall hazards remain included because they are collision geometry. Player offsets are `collision_offset_x/y`; `standing_width/height` define the body independently of animation frames.
 - `resources/settings.yaml`: packaged player preferences (`window`, `audio`, `dialogue`). Runtime edits save to `settings.yaml` beside the executable, or the path supplied by `--settings`.
-- `resources/game.yaml`: initial save data (`session.last_level` for now). Runtime save data lives in `game.yaml` beside the runtime settings file. An older settings file's session section is migrated when no game save exists.
+- `resources/game.yaml`: initial save data (`session.last_level` and the `progress` section below). Runtime save data lives in `game.yaml` beside the runtime settings file. An older settings file's session section is migrated when no game save exists.
+
+Progression is stored in the `progress` section of `game.yaml`: `game_started`, `highest_unlocked_level` and `game_completed`. All new games begin at Level 0. Completing a level unlocks the next one and saves; the rules live in `levels/progression.h` (`IsLevelUnlocked`, `CompleteLevel`, `ResetProgression`) so menus, gameplay and tests share them. Unlocks are monotonic: replaying an earlier level never reduces progression, and completing the final level records `game_completed`. Continue Game loads the highest unlocked level from the beginning. Both reset actions (New Game on the main menu, Reset Progress in Level Select) call the same `ResetProgression` and require confirmation; resetting only touches progression, never settings. Locked levels are greyed out with a lock icon and cannot launch; Level 0 is always available. `debug.unlock_all_levels` opens every level in Level Select without writing the save, so completions made while it is on do not advance progression, and turning it off restores the normal restrictions. Missing or invalid save data is ignored with diagnostics and the game falls back to a fresh game; rebuilding never overwrites the runtime `game.yaml` beside the settings file.
 
 Load order is C++ defaults, packaged tuning (or `--config`), packaged settings/save defaults, then runtime settings/save data. `ConfigStore::LoadFile`/`SaveFile` select the file's scope so settings cannot mask tuning or contain save data. The legacy `Load`/`Save` API remains available for combined files in tests/tools.
 

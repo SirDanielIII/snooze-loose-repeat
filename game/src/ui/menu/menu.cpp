@@ -37,8 +37,55 @@ namespace rage {
         }
         // Keep pointer capture on the same slider until the button is released.
         if (!dragging) {
-            if (input.up) selected = (selected + count - 1) % count;
-            if (input.down) selected = (selected + 1) % count;
+            // Vertical navigation is spatial: Up/Down moves to the nearest
+            // item in that direction, preferring the closest row and then
+            // the closest horizontal position. A row's primary item (e.g.
+            // Level Select, to the right of New Game) therefore wins over
+            // a side item when moving vertically from above or below.
+            const auto moveVertical = [&](int direction) {
+                const Rectangle current = ItemBounds(items[selected]);
+                const float currentX = current.x + current.width / 2;
+                const float currentY = current.y + current.height / 2;
+                int best = -1;
+                float bestScore = 0;
+                for (int i = 0; i < count; ++i) {
+                    if (i == selected) continue;
+                    const Rectangle bounds = ItemBounds(items[i]);
+                    const float dy = (bounds.y + bounds.height / 2 - currentY) * direction;
+                    if (dy <= 0.5f) continue;
+                    const float dx = std::abs(bounds.x + bounds.width / 2 - currentX);
+                    const float score = dy + dx * 0.25f;
+                    if (best < 0 || score < bestScore) {
+                        best = i;
+                        bestScore = score;
+                    }
+                }
+                if (best >= 0) selected = best;
+            };
+            // Left/Right moves within the current row only.
+            const auto moveHorizontal = [&](int direction) {
+                const Rectangle current = ItemBounds(items[selected]);
+                const float currentX = current.x + current.width / 2;
+                const float currentY = current.y + current.height / 2;
+                int best = -1;
+                float bestScore = 0;
+                for (int i = 0; i < count; ++i) {
+                    if (i == selected) continue;
+                    const Rectangle bounds = ItemBounds(items[i]);
+                    if (std::abs(bounds.y + bounds.height / 2 - currentY) > 1.0f) continue;
+                    const float dx = (bounds.x + bounds.width / 2 - currentX) * direction;
+                    if (dx <= 0.5f) continue;
+                    if (best < 0 || dx < bestScore) {
+                        best = i;
+                        bestScore = dx;
+                    }
+                }
+                if (best >= 0) selected = best;
+            };
+            if (input.up) moveVertical(-1);
+            if (input.down) moveVertical(1);
+            if (input.decrease) moveHorizontal(-1);
+            if (input.increase) moveHorizontal(1);
             if (input.mouseMoved || input.click)
                 for (int i = 0; i < count; ++i)
                     if (Contains(ItemBounds(items[i]), input.mouse)) {
@@ -49,6 +96,9 @@ namespace rage {
         if (auto *slider = std::get_if<SliderItem>(&items[selected])) {
             if (slider->slider.Update(input, true)) return Action{slider->action, 0, slider->slider.Value()};
         } else if (const auto *button = std::get_if<Button>(&items[selected])) {
+            // A disabled button can be selected (so its description and
+            // preview stay visible) but never activated, by mouse or key.
+            if (button->disabled) return std::nullopt;
             if (input.confirm || (input.click && Contains(button->bounds, input.mouse))) return button->action;
         }
         return std::nullopt;
@@ -89,17 +139,32 @@ namespace rage {
                             button.fontSize, focused ? cream : RAYWHITE);
                 continue;
             }
-            if (!resources.DrawArt(ArtId::Button, bounds, ArtFit::Stretch)) DrawRectangleRec(bounds, button.fill);
+            if (button.disabled) {
+                DrawRectangleRec(bounds, Color{52, 52, 66, 255});
+            } else if (!resources.DrawArt(ArtId::Button, bounds, ArtFit::Stretch)) {
+                DrawRectangleRec(bounds, button.fill);
+            }
             DrawRectangleLinesEx(bounds, focused ? 3.0f : 1.0f, focused ? button.highlight : theme::border);
             if (focused) DrawRectangle(static_cast<int>(bounds.x), static_cast<int>(bounds.y), 6, static_cast<int>(bounds.height), button.highlight);
+            // A disabled button draws a small padlock next to its label.
+            float labelOffset = 0;
+            if (button.disabled) {
+                const float lockX = bounds.x + 22;
+                const float lockY = bounds.y + bounds.height / 2;
+                DrawRing({lockX, lockY - 3}, 5, 8, 180, 360, 12, theme::muted);
+                DrawRectangleRec({lockX - 8, lockY - 3, 16, 13}, theme::muted);
+                labelOffset = 18;
+            }
+            const float textWidth = bounds.width - 30 - labelOffset;
             float fit = button.fontSize;
             Vector2 size = resources.MeasureText(button.label, fit, 1);
-            while (fit > 10 && size.x > bounds.width - 30) {
-                fit = std::max(10.0f, std::min(fit - 1, std::floor(fit * (bounds.width - 30) / size.x)));
+            while (fit > 10 && size.x > textWidth) {
+                fit = std::max(10.0f, std::min(fit - 1, std::floor(fit * textWidth / size.x)));
                 size = resources.MeasureText(button.label, fit, 1);
             }
-            resources.DrawText(button.label, {bounds.x + (bounds.width - size.x) / 2, bounds.y + (bounds.height - size.y) / 2},
-                               fit, 1, RAYWHITE);
+            resources.DrawText(button.label, {bounds.x + labelOffset + (bounds.width - labelOffset - size.x) / 2,
+                                              bounds.y + (bounds.height - size.y) / 2},
+                               fit, 1, button.disabled ? theme::muted : RAYWHITE);
         }
     }
 }

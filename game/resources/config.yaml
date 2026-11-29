@@ -30,3 +30,4 @@ player:
   max_health: 1
 debug:
   show_hitboxes: true
+  unlock_all_levels: false # Open every level in Level Select without changing the save.
