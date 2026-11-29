@@ -166,7 +166,7 @@ namespace rage::level3art {
     }
 
     void Floor(Rectangle b) {
-        // Polished hallway tiles
+
         DrawRectangleRec(b, {104, 98, 124, 255});
         for (float x = b.x; x < b.x + b.width; x += 48) {
             if (static_cast<int>(x / 48) % 2 == 0)
@@ -177,12 +177,12 @@ namespace rage::level3art {
     }
 
     void TextbookTower(Rectangle b) {
-        // A tower of textbooks
+
         const float heights[] = {20, 16, 22, 18, 14, 20, 18, 22};
         const float insets[] = {0, 4, 2, 6, 1, 3, 5, 0};
         const Color colours[] = {{70, 120, 190, 255}, {190, 70, 80, 255}, {80, 150, 100, 255},
                                  {214, 160, 60, 255}, {130, 90, 170, 255}, {60, 140, 150, 255}};
-        // Stack the books from the bottom up
+
         float bottom = b.y + b.height;
         for (int i = 0; i < 8; ++i) {
             const float h = heights[i];
