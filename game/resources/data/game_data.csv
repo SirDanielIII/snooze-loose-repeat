@@ -11,3 +11,4 @@ menu_preview_level_0_idle,menu_preview_level_0,menus/previews/level_0.png,1920,1
 menu_preview_level_1_idle,menu_preview_level_1,menus/previews/level_1.png,1920,1080,1,,,,centre,,UI,Level preview 16:9
 menu_preview_level_2_idle,menu_preview_level_2,menus/previews/level_2.png,1920,1080,1,,,,centre,,UI,Level preview 16:9
 menu_preview_level_3_idle,menu_preview_level_3,menus/previews/level_3.png,1920,1080,1,,,,centre,,UI,Level preview 16:9
+menu_cover_idle,menu_cover,menus/cover_image.png,144,192,1,,,,centre,,UI,Main menu cover art
