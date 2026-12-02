@@ -52,6 +52,9 @@ namespace rage {
         };
 
         void OnReset() override;
+        void OnRespawn() override;
+        void OnPlayerDeath() override;
+        void OnDeathUpdate() override { SyncObjects(); }
         void OnUpdate(float dt, const InputFrame& input) override;
         void OnTrigger(GameObject& object) override;
         void UpdateScript(float dt, const InputFrame& input);
@@ -71,7 +74,7 @@ namespace rage {
         void SubmitSprites(RenderQueue& queue, const Resources& resources) const override;
         void DrawHud(const Resources& resources) const override;
         std::vector<Event> CreateEvents();
-        void Respawn(const char* notification);
+        void Hit(const char* notification, Vector2 impulse = {});
         void ResetTraffic();
         void CheckHazards(float dt);
         void ResetStars();

@@ -12,6 +12,7 @@
 #include <string_view>
 #include "player/player.h"
 #include "player/jump_particles.h"
+#include "player/death_effect.h"
 #include "ui/dialogue/dialogue.h"
 #include "engine/resources/resources.h"
 #include <memory>
@@ -112,6 +113,7 @@ namespace rage {
         ObjectManager &Objects() { return objects; }
         const ObjectManager &Objects() const { return objects; }
         bool IsComplete() const { return levelComplete; }
+        bool IsDying() const { return deathEffect.Active(); }
         Vector2 RespawnPoint() const { return respawnPoint; }
 
         // Sound IDs requested since the last call, oldest first. The level never plays audio
@@ -121,9 +123,19 @@ namespace rage {
         // This level's music: "level_<number>_theme" (an Audio Data Sound ID) unless a level
         // overrides it. Return "" for silence.
         virtual std::string MusicTrack() const;
+        virtual std::string_view AmbientSound() const { return {}; }
 
     protected:
         void Restart();
+        void SetRespawnPoint(Vector2 point) { respawnPoint = point; }
+        virtual bool SimulatePlayer() const { return true; }
+        virtual bool ShowPlayer() const { return true; }
+        void Die(std::string source, Vector2 impulse = {});
+        virtual void OnPlayerDeath() {}
+        virtual void OnDeathUpdate() {}
+        virtual void OnRespawn() { player.Reset(respawnPoint); }
+        virtual float CameraVerticalOffset() const { return 12.0f; }
+        virtual bool RecoveringStamina() const { return false; }
         // Scripted animation supplies geometry/identity; detection and entry tracking
         // still use the shared system. Call each frame while the shape exists.
         // obstacleSensor marks a non-blocking obstacle for the debug overlay only.
@@ -193,6 +205,7 @@ namespace rage {
 
     private:
         void UpdateCamera();
+        void BeginDeath(Vector2 impulse = {});
         bool CheckHazardsAndTriggers();
         void RefreshColliders();
         void NotifyObject(const GameObject &object, const char *topic);
@@ -210,6 +223,10 @@ namespace rage {
         const LevelDefinition &definition;
         Player player;
         JumpParticles jumpParticles;
+        DeathEffect deathEffect;
+        std::string crushingObject;
+        Vector2 deathPosition{};
+        Vector2 crushingObjectPosition{};
         mutable RenderQueue renderQueue; // Flush empties jobs but retains per-layer storage.
         DialogueBox dialogue;
         Camera2D camera = {};

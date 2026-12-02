@@ -40,6 +40,7 @@ namespace rage {
         std::uint64_t FontBuildCount() const { return fontBuildCount; }
 
         bool DrawArt(ArtId id, Rectangle bounds, ArtFit fit = ArtFit::Contain, Color tint = WHITE) const;
+        bool HasArt(ArtId id) const;
 
         // Sprites and animations described by data/game_data.csv.
         const AssetManager &Assets() const { return assets; }

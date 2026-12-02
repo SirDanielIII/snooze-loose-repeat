@@ -9,9 +9,6 @@
 
 namespace rage {
     namespace {
-        constexpr float entranceHold = 1.2f;
-        constexpr float entranceTravel = 0.65f;
-        constexpr float entranceDuration = entranceHold + entranceTravel;
         constexpr float driftSpeed = 5.0f;
     }
 
@@ -34,7 +31,7 @@ namespace rage {
         glitchTime = 0.0f;
         nextGlitch = RandFloat(3.0f, 6.0f);
         elapsedSeconds = 0.0f;
-        entranceSeconds = showEntrance ? 0.0f : entranceDuration;
+        entrance.Reset(showEntrance);
         driftDistance = 0.0f;
 
 
@@ -72,8 +69,7 @@ namespace rage {
             return;
 
         elapsedSeconds += dt;
-        const float previousEntrance = entranceSeconds;
-        entranceSeconds = std::min(entranceDuration, entranceSeconds + dt);
+        const float dockedTime = entrance.Update(dt);
 
 
         if (glitch != Glitch::None) {
@@ -110,27 +106,23 @@ namespace rage {
         }
 
         // Only start drifting once it has reached its corner.
-        driftDistance += std::max(0.0f, dt - (entranceSeconds - previousEntrance)) * driftSpeed;
+        driftDistance += dockedTime * driftSpeed;
     }
 
     void FakeTimer::Draw(const Resources &resources) const {
         const float shown = (glitch == Glitch::WrongTime) ? fakeValue : displayTime;
         const char* text = FormatTime(shown);
-        const float travel = std::clamp((entranceSeconds - entranceHold) / entranceTravel, 0.0f, 1.0f);
-        const float eased = travel * travel * (3 - 2 * travel);
-        const bool docked = entranceSeconds >= entranceDuration;
+        const float eased = entrance.Progress();
+        const bool docked = entrance.Docked();
         // Two short flashes on the timer itself, with no full-screen strobe.
-        const bool entranceFlash = entranceSeconds < 0.14f
-            || (entranceSeconds >= 0.5f && entranceSeconds < 0.64f);
+        const bool entranceFlash = entrance.Flashing();
         const bool urgentFlash = shown < 10.0f && std::fmod(elapsedSeconds, 0.5f) < 0.25f;
         const Color accent = entranceFlash ? theme::paper : urgentFlash ? theme::danger : theme::gold;
         const Color fill = entranceFlash ? theme::danger : theme::panel;
 
         // Quantize the moving overlay to a two-pixel grid.
         const auto snap = [](float value) { return std::round(value / 2) * 2; };
-        Rectangle panel{0, 0, snap(std::lerp(440.0f, 248.0f, eased)), snap(std::lerp(168.0f, 100.0f, eased))};
-        panel.x = snap(std::lerp(canvasWidth / 2.0f, canvasWidth - 160.0f, eased) - panel.width / 2);
-        panel.y = snap(std::lerp(canvasHeight / 2.0f, 98.0f, eased) - panel.height / 2);
+        Rectangle panel = entrance.Bounds();
         if (docked) {
             // Keep the original drift and wobble, bounded near the top-right anchor.
             const float wobble = 6.0f * std::min(driftDistance / 6, 1.0f);
@@ -140,7 +132,7 @@ namespace rage {
                 + std::cos(elapsedSeconds * 0.9f) * wobble);
         }
         DrawHudPanel(panel, accent, fill);
-        const char *label = entranceSeconds < entranceHold ? "LATE FOR CLASS!" : "TIME LEFT";
+        const char *label = entrance.Holding() ? "LATE FOR CLASS!" : "TIME LEFT";
         const float labelSize = 20;
         const auto labelWidth = resources.MeasureText(label, labelSize, 1, FontRole::Heading).x;
         resources.DrawText(label, {snap(panel.x + (panel.width - labelWidth) / 2), panel.y + 14}, labelSize, 1, accent, FontRole::Heading);

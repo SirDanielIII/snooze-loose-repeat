@@ -9,7 +9,7 @@ namespace rage {
                 .id = "sidewalk-tip",
                 .condition = [this] { return GetPlayer().Position().x >= 165.0f && GetPlayer().Position().x < 590.0f && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "Those trash cans are practically a welcome mat. Step right into them.",
+                    Say({.text = "Just walk through the bin. It's fine.",
                          .effects = {.holdSeconds = 2.0f, .fadeSeconds = 1.0f}});
                 }
             },
@@ -17,8 +17,7 @@ namespace rage {
                 .id = "road-tip",
                 .condition = [this] { return GetPlayer().Position().x >= 585.0f && GetPlayer().Position().x < 2700.0f && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "Don't worry about the traffic. Cars always stop for students.\n"
-                                 "Well, almost always.",
+                    Say({.text = "They'll stop for you. Keep walking.",
                          .effects = {.holdSeconds = 2.5f, .fadeSeconds = 1.0f}});
                 }
             },
@@ -26,8 +25,7 @@ namespace rage {
                 .id = "chicken-pileup",
                 .condition = [this] { return pileupStarted && GetPlayer().Position().x < 3200.0f && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "A chicken crossing the road? How original.\n"
-                                 "Looks like the drivers weren't ready for that joke.",
+                    Say({.text = "Even the chicken's ahead of you.",
                          .effects = {.holdSeconds = 2.0f, .fadeSeconds = 1.0f}});
                 }
             },
@@ -37,8 +35,7 @@ namespace rage {
                 .execute = [this] {
                     roadCheckpointReached = true;
                     checkpoint = {2700.0f, 1436.0f};
-                    Say({.text = "A car pile-up makes a staircase now. Very convenient.\n"
-                                 "Checkpoint saved. Try not to look relieved.",
+                    Say({.text = "Free stairs. Climb the cars.",
                          .effects = {.holdSeconds = 3.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
                 }
             },
@@ -51,8 +48,7 @@ namespace rage {
                 .execute = [this] {
                     skyCheckpointReached = true;
                     checkpoint = {3720.0f, 784.0f};
-                    Say({.text = "Welcome to the sky. Jump onto clouds when the wires flash yellow.\n"
-                                 "Another checkpoint. You're getting suspiciously good at this.",
+                    Say({.text = "Yellow wires? Get on a cloud.",
                          .effects = {.holdSeconds = 3.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
                 }
             },
@@ -68,7 +64,7 @@ namespace rage {
                     const auto cloud = Objects().Get("cloud-1")->Position();
                     // Respawns stand up, even when this checkpoint was reached crouching.
                     checkpoint = {cloud.x, cloud.y - GetPlayer().StandingBounds().height};
-                    Say({.text = "Checkpoint saved. At least the clouds aren't plugged in.",
+                    Say({.text = "Cloud checkpoint. Try keeping it.",
                          .effects = {.holdSeconds = 2.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
                 }
             },
@@ -76,15 +72,14 @@ namespace rage {
                 .id = "pig-warning",
                 .condition = [this] { return GetPlayer().Position().x >= 4710.0f && GetPlayer().Position().x < 6610.0f && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "Hold S or Shift to duck low pigs. Those green farts are lethal.\n"
-                                 "Boxed in? Wait on a cloud and let the herd pass.",
+                    Say({.text = "S to duck. Don't breathe the green stuff.",
                          .effects = {.holdSeconds = 3.0f, .fadeSeconds = 1.0f}});
                 }
             },
             {
                 .id = "slide-announcement",
                 .execute = [this] {
-                    Say({.text = "A rainbow slide to campus? Sure, that's how commuting works.",
+                    Say({.text = "Slide down. School's right there.",
                          .effects = {.holdSeconds = 2.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
                 },
                 .matchesNotification = [](const EventNotification& n) {
@@ -94,21 +89,18 @@ namespace rage {
             {
                 .id = "campus-arrival",
                 .condition = [this] {
-                    return slideFinished && GetPlayer().Position().x >= 6975.0f && !campusReached;
+                    return slideFinished && !campusReached;
                 },
                 .execute = [this] {
                     campusReached = true;
-                    Say({.text = "You actually made it to campus. Unbelievable.\n"
-                                 "Now find the lecture hall before I think of something else.",
+                    Say({.text = "Door on the right. Go on.",
                          .effects = {.holdSeconds = 5.0f, .fadeSeconds = 1.5f}}, DialoguePolicy::Interrupt);
                 }
             },
             {
                 .id = "anvil-hit",
                 .execute = [this] {
-                    Restart();
-                    RequestSound(playerSounds::death);
-                    Say({.text = "Back to square one. Next time, let the anvil go first.",
+                    Say({.text = "bonk.",
                          .effects = {.holdSeconds = 2.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
                 },
                 .matchesNotification = [](const EventNotification& n) {
@@ -118,7 +110,7 @@ namespace rage {
             {
                 .id = "obstacle-hit",
                 .execute = [this] {
-                    Say({.text = "Outplayed by sidewalk furniture. Excellent start.",
+                    Say({.text = "Lost to a bin.",
                          .effects = {.holdSeconds = 1.4f, .fadeSeconds = 0.9f}}, DialoguePolicy::Interrupt);
                 },
                 .matchesNotification = [](const EventNotification& n) {
@@ -129,7 +121,7 @@ namespace rage {
             {
                 .id = "traffic-hit",
                 .execute = [this] {
-                    Say({.text = "The car insists it had the right of way. Again?",
+                    Say({.text = "They didn't stop. My bad.",
                          .effects = {.holdSeconds = 1.4f, .fadeSeconds = 0.9f}}, DialoguePolicy::Interrupt);
                 },
                 .matchesNotification = [](const EventNotification& n) {
@@ -140,7 +132,7 @@ namespace rage {
             {
                 .id = "sky-hit",
                 .execute = [this] {
-                    Say({.text = "Apparently the sky also has a traffic problem.",
+                    Say({.text = "Yeah. Sky's got issues.",
                          .effects = {.holdSeconds = 1.4f, .fadeSeconds = 0.9f}}, DialoguePolicy::Interrupt);
                 },
                 .matchesNotification = [](const EventNotification& n) {
@@ -152,7 +144,7 @@ namespace rage {
             {
                 .id = "wire-hit",
                 .execute = [this] {
-                    Say({.text = "They said the phone lines were live. You took it literally.",
+                    Say({.text = "Told you. Yellow means jump.",
                          .effects = {.holdSeconds = 1.4f, .fadeSeconds = 0.9f}}, DialoguePolicy::Interrupt);
                 },
                 .matchesNotification = [](const EventNotification& n) {

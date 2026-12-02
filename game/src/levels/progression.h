@@ -34,7 +34,7 @@ namespace rage {
         const bool started = config.gameStarted;
         config.gameStarted = true;
         const int unlocked = std::max(HighestUnlockedLevel(config, levelCount), std::min(levelId + 1, levelCount - 1));
-        const bool completed = levelId == levelCount - 1;
+        const bool completed = config.gameCompleted || levelId == levelCount - 1;
         if (started && unlocked == config.highestUnlockedLevel && completed == config.gameCompleted) return false;
         config.highestUnlockedLevel = unlocked;
         config.gameCompleted = completed;
@@ -42,6 +42,7 @@ namespace rage {
     }
 
     inline void ResetProgression(GameConfig &config) {
+        config.tutorialCheckpoint = TutorialCheckpoint::Bed;
         config.gameStarted = false;
         config.highestUnlockedLevel = 0;
         config.gameCompleted = false;

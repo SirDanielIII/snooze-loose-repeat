@@ -4,7 +4,7 @@
 
 Each numbered level has a folder under `game/src/levels/`, containing its layout, dialogue and gameplay code.
 
-Level 0 and Level 3 have preliminary layouts. Level 1 has a playable street-to-campus route with scripted hazards and an exit into Level 2; Level 2 has a vertical platforming/climbing route and swooping birds. All levels share movement, camera follow, opening dialogue and collision systems. The objectives below describe the intended narrative, not a guarantee that every mechanic is implemented.
+Level 0 is the two-storey house tutorial. Level 1 covers the street-to-campus route, Level 2 has vertical climbing and swooping birds, and Level 3 has a preliminary layout. The house walkthrough includes the traps, checkpoints, timing and art mappings. See the [tutorial guide](TUTORIAL.md).
 
 Paths in this guide are relative to `game/src/` unless shown with a `game/` prefix.
 
@@ -23,7 +23,7 @@ Open **Level Select** from the main or pause menu to load a stage directly for t
 
 `ui/menus/menus.cpp` creates buttons that send a `StartLevel` action with the chosen `LevelId`. `Game::Apply` in `main.cpp` handles that action: it calls `CreateLevel`, replaces the active scene, and enters the Playing screen. `CreateLevel` in `main.cpp` constructs the registered stage class and calls `Reset`.
 
-Level 1 has an `exit-level1` trigger and automatically advances to Level 2 on completion. Other progression and the final ending are not yet implemented.
+The garage shutter in Level 0 advances to Level 1 and saves the unlock. The `exit-level1` trigger in Level 1 advances to Level 2. The marked rooftop door `exit-level2` advances to Level 3.
 
 ## Layout
 
@@ -139,7 +139,7 @@ Keep update logic out of drawing functions. Use the application's existing frame
 
 ## Scripted events
 
-Each level's constructor registers the `Event` objects returned by `CreateEvents()` once per level instance. Add entries in the level's `level_<number>_events.cpp`, placing prerequisites earlier in the list. Callbacks can capture `this` to call `Say()`, access the player and update the level's timers. The tutorial has working examples in [level_0_events.cpp](../game/src/levels/level_0/level_0_events.cpp).
+Register each level's events once in its constructor. Add entries in the level's `level_<number>_events.cpp`, placing prerequisites earlier in the list. Callbacks can capture `this` to call `Say()`, access the player and update the level's timers. The tutorial has working examples in [level_0_events.cpp](../game/src/levels/level_0/level_0_events.cpp).
 
 ```cpp
 std::vector<Event> Level0::CreateEvents()
@@ -235,7 +235,7 @@ The student is sleep deprived and late for class. The Entity gives unreliable ad
 - **Level 2 (stairwell):** missing stairs, exposed bricks to climb, falling bricks. The current vertical route uses street fixtures, ledges, fire escapes and birds; the missing-stairs narrative remains a design goal.
 - **Level 3 (lecture hall):** shifting floors, floating desks and chairs, paper airplanes, wall climbing and the Entity blocking entry.
 
-Basic hazards (respawn at the last checkpoint), checkpoints and stage completion via `exit-*` / `IsComplete()` are provided by the object system. Health, stamina, crouch jumping and Level 2 climbing are implemented. Level progression is implemented: completing a level unlocks the next one (see `levels/progression.h` and the Preferences section of [CODE_GUIDE.md](CODE_GUIDE.md)). The complete tutorial and final boss are still pending.
+Basic hazards (respawn at the last checkpoint), checkpoints and stage completion via `exit-*` / `IsComplete()` are provided by the object system. Health, stamina, crouch jumping and Level 2 climbing are implemented. Level progression is implemented: completing a level unlocks the next one (see `levels/progression.h` and the Preferences section of [CODE_GUIDE.md](CODE_GUIDE.md)). The final boss is still pending.
 
 ## Adding a stage
 

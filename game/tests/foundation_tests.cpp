@@ -273,6 +273,8 @@ void TestConfig()
         Check(!CompleteLevel(config, 0, count) && config.highestUnlockedLevel == 1, "Replaying Level 0 changed progression");
         Check(CompleteLevel(config, 2, count) && config.highestUnlockedLevel == 3, "Completing a level did not unlock the next one");
         Check(CompleteLevel(config, 3, count) && config.highestUnlockedLevel == 3 && config.gameCompleted, "Completing the final level did not record completion");
+        Check(!CompleteLevel(config, 0, count) && config.gameCompleted && config.highestUnlockedLevel == 3,
+              "Replaying the tutorial cleared a completed save");
         // The debug override opens every level but never writes the save,
         // and disabling it restores the normal restrictions.
         GameConfig debug;
@@ -1005,6 +1007,8 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
     Check(resources.FontBuildCount() == stableBuilds, "Unchanged menu rebuilt font resources");
     TestNativeScale(resources, game, config.values);
     capture("main_menu");
+    // Exercise all four renderers even when a fresh player has only the house unlocked.
+    config.values.unlockAllLevels = true;
     click(ActionKind::OpenLevels);
     capture("level_select");
     for (const auto& level : LevelCatalog())
@@ -1015,6 +1019,14 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         Frame(0, {.completeDialogue = true});
         capture("stage_" + std::to_string(static_cast<int>(level.id)));
         TestNativeScale(resources, game, config.values);
+        if (level.id == LevelId::Level0) {
+            for (int i = 0; i < 9; ++i) Frame(0.1f, {});
+            if (IsAudioDeviceReady())
+                Check(resources.Audio().IsPlaying("morning_alarm"), "The supplied alarm did not play");
+            capture("stage_0_alarm");
+            for (int i = 0; i < 8; ++i) Frame(0.02f, {.interact = true});
+            Check(!resources.Audio().IsPlaying("morning_alarm"), "Alarm continued after waking");
+        }
         if (level.id == LevelId::Level1) {
             Frame(1.0f / 60, {.duck = true});
             Check(game.ActiveLevel()->GetPlayer().Crouching(), "Rendered crouch lost its shared player state");
@@ -1087,7 +1099,7 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         click(ActionKind::OpenSettings);
         capture("settings_" + suffix);
         click(ActionKind::Back);
-        click(ActionKind::StartLevel);
+        click(ActionKind::ContinueGame);
         Frame(0, {.completeDialogue = true});
         capture("level_" + suffix);
         Frame(0, {.pause = true});

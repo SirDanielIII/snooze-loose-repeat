@@ -383,7 +383,8 @@ void TestAssetRendering()
         Check(Same(sample({220, 84}, world), yellow), "Native camera broke sprite frame selection");
         Check(Same(sample({270, 92}, world), red) && Same(sample({290, 92}, world), white) &&
               Same(sample({270, 76}, world), BLACK), "Native camera broke nested sprite scaling");
-        Check(Same(sample({800, 655}, screen), MAGENTA) && Same(sample({800, 665}, screen), BLACK),
+        Check(Same(sample({800, worldViewport.height - 5}, screen), MAGENTA) &&
+              Same(sample({800, worldViewport.height + 5}, screen), BLACK),
               "Native world clipping leaked into HUD");
         Check(Same(sample({75, 725}, screen), cyan) && Same(GetImageColor(image, width/2, 0), BLACK),
               "Native HUD transform or letterbox changed");

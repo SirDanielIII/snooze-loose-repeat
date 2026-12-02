@@ -1,4 +1,5 @@
 #pragma once
+#include "ui/hud/hud_entrance.h"
 
 namespace rage {
     class Resources;
@@ -26,7 +27,7 @@ namespace rage {
         float fakeTimer = 0.0f;
 
         float elapsedSeconds = 0.0f;
-        float entranceSeconds = 0.0f;
+        HudEntrance entrance;
         float driftDirX = 0.0f;
         float driftDirY = 1.0f;
         float driftDistance = 0.0f;

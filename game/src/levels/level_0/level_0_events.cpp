@@ -1,63 +1,75 @@
 #include "levels/level_0/level_0.h"
 
 namespace rage {
-    std::vector<Event> Level0::CreateEvents() {
-        return {
-            // Standing still arms the attendance trap once the taunt has been revealed.
-            {
-                .id = "idle-taunt",
-                .condition = [this] { return stillSeconds >= 10 && CanSay(); },
-                .execute = [this] {
-                    idleCue = Say({
-                        .text = "Why have you been standing still for 10 seconds? I'll touch you.",
-                        .speedMultiplier = 1.35f,
-                        .effects = {.shakePixels = 2.5f, .shakeHz = 9, .holdSeconds = 3, .fadeSeconds = 1}
-                    });
-                }
+    void Level0::RegisterEvents()
+    {
+        Events().RegisterEvent({
+            .id = "feet-on-the-floor",
+            .condition = [this] { return phase == Phase::Briefing; },
+            .execute = [this] {
+                phase = Phase::Unsteady;
+                phaseStart = ElapsedSeconds();
             },
-            {
-                .id = "attendance-trap-armed",
-                .execute = [] {}, // Its completion arms the movement event below.
-                .dependencies = {"idle-taunt"},
-                .matchesNotification = [this](const EventNotification &notice) {
-                    return notice.topic == dialogueEvents::revealCompleted && notice.sourceId == idleCue;
-                }
+            .matchesNotification = [this](const EventNotification &n) {
+                return n.topic == dialogueEvents::revealCompleted && n.sourceId == briefing;
+            }
+        });
+        Events().RegisterEvent({
+            .id = "bait-hall-light",
+            .condition = [this] { return phase == Phase::Exploring; },
+            .execute = [this] { hallLightDropsAt = ElapsedSeconds() + 0.18f; },
+            .matchesNotification = [](const EventNotification &n) {
+                return n.topic == objectEvents::triggerEntered && n.objectId == "bait-hall-light";
+            }
+        });
+        Events().RegisterEvent({
+            .id = "loose-hall-light",
+            .condition = [this] { return ElapsedSeconds() >= hallLightDropsAt; },
+            .execute = [this] { DropFromAbove("hall-light", 710); },
+            .dependencies = {"bait-hall-light"}
+        });
+        Events().RegisterEvent({
+            .id = "bait-kitchen-light",
+            .condition = [this] { return phase == Phase::Exploring; },
+            .execute = [this] { kitchenLightDropsAt = ElapsedSeconds() + 0.18f; },
+            .matchesNotification = [](const EventNotification &n) {
+                return n.topic == objectEvents::triggerEntered && n.objectId == "bait-kitchen-light";
+            }
+        });
+        Events().RegisterEvent({
+            .id = "loose-kitchen-light",
+            .condition = [this] { return ElapsedSeconds() >= kitchenLightDropsAt; },
+            .execute = [this] { DropFromAbove("kitchen-light", 1836); },
+            .dependencies = {"bait-kitchen-light"}
+        });
+        for (const std::string id : {"hall-light", "kitchen-light"}) Events().RegisterEvent({
+            .id = id + "-shatters",
+            .execute = [this, id] { DeactivateObject(id); },
+            .matchesNotification = [id](const EventNotification &n) {
+                return n.topic == objectEvents::actionCompleted && n.objectId == id;
+            }
+        });
+        Events().RegisterEvent({
+            .id = "loose-garage-pipe",
+            .condition = [this] {
+                return phase == Phase::Exploring && checkpoint == TutorialCheckpoint::Garage &&
+                       GetPlayer().Position().x < 285;
             },
-            {
-                .id = "back-to-bed",
-                .condition = [this] { return movedThisFrame; },
-                .execute = [this] {
-                    MutablePlayer().Reset(Definition().spawn);
-                    previousPosition = Definition().spawn;
-                    Say({.text = "Present! In bed. I've corrected the attendance sheet.",
-                         .effects = {.holdSeconds = 2, .fadeSeconds = 1.5f}}, DialoguePolicy::Interrupt);
-                },
-                .dependencies = {"attendance-trap-armed"}
+            .execute = [this] { StartObjectFall("garage-pipe"); }
+        });
+        Events().RegisterEvent({
+            .id = "open-car-roof",
+            .condition = [this] { return phase == Phase::Exploring; },
+            .execute = [this] {
+                DeactivateObject("garage-pipe");
+                DeactivateObject("roof-panel");
+                ActivateObject("key-pocket");
+                Tell("Ignore the hole. Nothing in there.");
             },
-
-            // Entering the hallway starts a cue and a delayed follow-up.
-            {
-                .id = "hallway-cue",
-                .condition = [this] { return GetPlayer().Position().x >= 350.0f && CanSay(); },
-                .execute = [this] { hallwayCue = Say({.text = "Wait here a moment. Let your eyes adjust."}); }
-            },
-            {
-                .id = "hallway-cue-revealed",
-                .execute = [this] { followUpTime = ElapsedSeconds() + 2.0f; },
-                .dependencies = {"hallway-cue"},
-                .matchesNotification = [this](const EventNotification &notice) {
-                    return notice.topic == dialogueEvents::revealCompleted && notice.sourceId == hallwayCue;
-                }
-            },
-            {
-                .id = "hallway-follow-up",
-                .condition = [this] { return ElapsedSeconds() >= followUpTime && CanSay(); },
-                .execute = [this] {
-                    Say({.text = "That should do it. The front door is still ahead.",
-                         .effects = {.holdSeconds = 3, .fadeSeconds = 1}});
-                },
-                .dependencies = {"hallway-cue-revealed"}
-            },
-        };
+            .dependencies = {"loose-garage-pipe"},
+            .matchesNotification = [](const EventNotification &n) {
+                return n.topic == objectEvents::actionCompleted && n.objectId == "garage-pipe";
+            }
+        });
     }
 }

@@ -57,11 +57,11 @@ namespace rage {
             {"falling-star-*", "falling_star"},       // 34 x 82, with its trail
 
             // --- Rainbow and campus ---
-            {"rainbow-slide", "rainbow_slide"},       // 358 x 703
-            {"rainbow-gate", "rainbow_gate"},         // 12 x 504
+            {"rainbow-slide", "rainbow_slide"},       // 403 x 703
+            {"rainbow-gate", "rainbow_gate"},         // 12 x 88
             {"sign-rainbow", "sign_rainbow"},         // 132 x 24; "RAINBOW SLIDE >" stays text
-            {"campus-path", "campus_sidewalk"},       // 325 x 120
-            {"lecture-hall", "lecture_hall"},         // 250 x 235; "LECTURE HALL" stays text
+            {"campus-path", "campus_sidewalk"},       // 670 x 120
+            {"lecture-hall", "lecture_hall"},         // 360 x 235; "LECTURE HALL" stays text
             {"anvil", "anvil"},                       // 124 x 44
             {"anvil-poof", "anvil_poof"},             // 184 x 84, plays once when the anvil lands
         };

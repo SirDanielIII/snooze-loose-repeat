@@ -64,6 +64,8 @@ namespace rage {
 
         // Plays a sound effect (SFX, UI or Voice). A Music row is passed to PlayMusic.
         void Play(std::string_view soundId);
+        // Keep one scene-owned sound effect repeating until its owner releases it.
+        void SetAmbientSound(std::string_view soundId);
 
         // Switches to a music track, crossfading over `fadeSeconds`. Asking for the track that
         // is already playing does nothing, so it is safe to call every frame. An empty ID or
@@ -123,6 +125,7 @@ namespace rage {
         std::unordered_map<std::string, std::vector<std::string>> soundFiles; // Sound ID -> its file paths.
         Track current;                // The track that is playing (fading in or at full volume).
         Track previous;               // The track fading out after a switch.
+        std::string ambientSound;
         std::string requestedMusic;   // Last ID given to PlayMusic, so repeated calls do nothing.
         float musicVolume = 1;
         float sfxVolume = 1;

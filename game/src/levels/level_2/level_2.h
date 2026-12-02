@@ -17,6 +17,7 @@ namespace rage {
         void OnReset() override;
         void OnUpdate(float dt, const InputFrame& input) override;
         void SubmitSprites(RenderQueue& queue, const Resources& resources) const override;
+        void DrawWorldFront(const Resources &resources) const override;
 
         std::vector<Event> CreateEvents();
 

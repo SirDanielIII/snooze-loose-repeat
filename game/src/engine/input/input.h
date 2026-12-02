@@ -25,6 +25,7 @@ namespace rage {
         bool click = false;
         bool mouseDown = false;
         bool duck = false; // Held S / Down / Shift, independent of menu key presses.
+        bool interact = false; // E, pressed once.
         bool toggleFullscreen = false; // Pressed once, not held.
     };
 
@@ -38,6 +39,7 @@ namespace rage {
         const bool left = IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT);
         const bool right = IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT);
         input.move = static_cast<float>(right) - static_cast<float>(left);
+        input.interact = IsKeyPressed(KEY_E);
         input.jump = IsKeyDown(KEY_SPACE) || IsKeyDown(KEY_W) || IsKeyDown(KEY_UP);
         input.pause = IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_P);
         input.back = IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_BACKSPACE);

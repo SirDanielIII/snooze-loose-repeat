@@ -58,6 +58,11 @@ namespace rage {
         health = 0;
     }
 
+    void Player::SetStaminaPercent(float fraction) {
+        stamina = staminaCapacity * std::clamp(fraction, 0.0f, 1.0f);
+        exhausted = stamina < staminaCapacity;
+    }
+
     PlayerState Player::State() const {
         if (IsDead()) return PlayerState::Dead;
         if (!grounded) return PlayerState::Airborne;

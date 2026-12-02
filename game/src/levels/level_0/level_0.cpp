@@ -1,60 +1,309 @@
 #include "levels/level_0/level_0.h"
 
-#include <utility>
+#include <cmath>
 
 namespace rage {
-    const LevelDefinition &Level0Definition() {
+    namespace {
+        using CP = TutorialCheckpoint;
+
+        GameObjectDefinition Trigger(const char *id, Rectangle b, bool active = true)
+        {
+            return {.id = id, .type = ObjectType::Trigger, .collision = CollisionType::Trigger,
+                    .position = {b.x, b.y}, .size = {b.width, b.height}, .active = active};
+        }
+
+        GameObjectDefinition Hazard(const char *id, Rectangle b, bool active = true)
+        {
+            return {.id = id, .type = ObjectType::Hazard, .collision = CollisionType::Hazard,
+                    .position = {b.x, b.y}, .size = {b.width, b.height}, .active = active};
+        }
+
+        GameObjectDefinition Falling(const char *id, Rectangle b, float speed, float distance, bool active = true)
+        {
+            auto object = Hazard(id, b, active);
+            object.falls = true;
+            object.velocity.y = speed;
+            object.range.y = distance;
+            return object;
+        }
+
+        Vector2 SafeSpawn(CP point)
+        {
+            switch (point) {
+                case CP::Refreshed: return {190, 636};
+                case CP::Bathroom: return {990, 636};
+                case CP::Kitchen: return {2180, 1046};
+                case CP::LivingRoom: return {1520, 1126};
+                case CP::Garage: return {870, 1126};
+                default: return Level0Definition().spawn;
+            }
+        }
+    }
+
+    const LevelDefinition &Level0Definition()
+    {
         static const LevelDefinition definition{
-            .id = LevelId::Level0,
-            .title = "Level 0",
-            .description = "Leave the house through the front door.",
-            .plannedContent = "House hallucinations: falling lights, flooded rooms, false doors and a fireplace monster.",
-            .intro = {
-                .text = "Good morning. You barely slept, and class has already started.\nI would check the front door. Ignore whatever the furniture is doing.",
-                .speaker = "The Entity",
-                .speedMultiplier = 1.0f,
-                .startDelay = 0.0f,
-                .fontSize = 24.0f,
-                .allowSkip = true,
-                .allowReplay = true
-            },
-            .accent = {108, 181, 170, 255},
-            .backdrop = ArtId::Level0,
-            .world = {0, 0, 1500, 700},
-            .spawn = {100, 606},
-            // {x, y, width, height}: x/y is the top-left. Shortcuts are in objects/game_object.h.
+            .id = LevelId::Level0, .title = "Level 0",
+            .description = "Get out of the house and make it to class.",
+            .plannedContent = "The Entity's morning routine",
+            .intro = {.text = "", .allowReplay = false},
+            .accent = {108, 181, 170, 255}, .backdrop = ArtId::Level0,
+            .world = {0, 0, 2300, 1250}, .spawn = {100, 606},
             .objects = {
-                SolidPlatform("floor", {0, 650, 1500, 50}),
-                SolidPlatform("step-1", {350, 550, 180, 24}),
-                SolidPlatform("step-2", {630, 470, 180, 24}),
-                SolidPlatform("step-3", {920, 550, 180, 24}),
+                SolidPlatform("upstairs-floor", {0, 680, 2130, 40}),
+                SolidPlatform("bed", {48, 650, 124, 30}),
+                ArtObject("sleeper", {66, 631, 84, 19}, ""),
+                SolidPlatform("laundry-blue", {330, 646, 60, 34}),
+                SolidPlatform("laundry-red", {465, 628, 70, 52}),
+                Trigger("enter-hall", {578, 0, 20, 680}),
+                Trigger("bait-hall-light", {680, 0, 60, 680}),
+                Falling("hall-light", {710, 0, 72, 18}, 2200, 662, false),
+                ArtObject("hall-leak", {807, 673, 166, 7}, ""),
+                Trigger("enter-bathroom", {980, 0, 30, 680}),
+                Hazard("water-bath", {1080, 664, 590, 16}),
+                SolidPlatform("toilet", {1130, 632, 95, 48}),
+                SolidPlatform("sink", {1284, 589, 110, 26}),
+                SolidPlatform("shelf", {1452, 555, 172, 16}),
+                SolidPlatform("vent-floor", {1660, 428, 470, 252}),
+                SolidPlatform("vent-roof", {1830, 0, 470, 400}),
+                Falling("vent-anvil", {1580, 0, 124, 44}, 2400, 511, false),
+                SolidPlatform("kitchen-counter", {2122, 1090, 178, 80}),
+                Trigger("enter-kitchen", {2130, 990, 170, 100}),
+                SolidPlatform("downstairs-floor", {0, 1170, 2300, 80}),
+                Hazard("water-kitchen", {1570, 1155, 560, 15}),
+                ArtObject("toaster", {1860, 1143, 35, 21}, ""),
+                SolidPlatform("kitchen-table", {1942, 1092, 118, 18}),
+                SolidPlatform("chair", {1796, 1118, 80, 52}),
+                SolidPlatform("kitchen-island", {1610, 1088, 124, 82}),
+                Trigger("bait-kitchen-light", {1922, 720, 38, 450}),
+                Falling("kitchen-light", {1836, 0, 78, 14}, 2400, 1146, false),
+                Trigger("enter-living", {1510, 780, 50, 390}),
+                ArtObject("fireplace", {990, 1050, 86, 120}, ""),
+                Hazard("fire-pillar-a", {1430, 950, 42, 220}, false),
+                Hazard("fire-pillar-b", {1302, 950, 42, 220}, false),
+                Hazard("fire-pillar-c", {1174, 950, 42, 220}, false),
+                Hazard("fire-breath", {990, 1118, 130, 52}, false),
+                Trigger("enter-garage", {885, 780, 40, 390}),
+                ArtObject("gas-line", {796, 1118, 42, 30}, ""),
+                Hazard("gas", {110, 1150, 722, 20}, false),
+                SolidPlatform("workbench", {722, 1118, 79, 52}),
+                SolidPlatform("car-blue", {535, 1078, 128, 92}),
+                SolidPlatform("car-trunk", {318, 1060, 48, 37}),
+                SolidPlatform("car-hood", {420, 1060, 46, 37}),
+                SolidPlatform("car-seat", {318, 1097, 148, 73}),
+                SolidPlatform("roof-panel", {366, 1060, 54, 10}),
+                Falling("garage-pipe", {367, 894, 52, 12}, 360, 154),
+                Trigger("key-pocket", {370, 1076, 46, 20}, false),
+                ArtObject("garage-door", {144, 942, 150, 154}, ""),
+                SolidPlatform("doorstep", {142, 1096, 132, 74}),
+                ArtObject("side-door", {16, 1074, 74, 96}, ""),
+                Trigger("exit-garage", {145, 996, 125, 100}, false),
             },
-            // Asset IDs for the objects above: level_0_sprites.cpp.
-            .sprites = Level0Sprites(),
+            .sprites = Level0Sprites()
         };
         return definition;
     }
 
-    Level0::Level0() : Level(Level0Definition()) {
-        for (auto &event : CreateEvents()) {
-            Events().RegisterEvent(std::move(event));
+    Level0::Level0() : Level(Level0Definition())
+    {
+        InstallStandIns();
+        RegisterEvents();
+    }
+
+    std::string_view Level0::AmbientSound() const
+    {
+        return phase == Phase::Alarm ? "morning_alarm" : "";
+    }
+
+    bool Level0::ShowPlayer() const
+    {
+        return phase != Phase::Sleeping && phase != Phase::Alarm;
+    }
+
+    void Level0::Tell(const char *text)
+    {
+        Say({.text = text}, DialoguePolicy::Interrupt);
+    }
+
+    void Level0::ResumeAt(CP point)
+    {
+        restartAt = point;
+        Restart();
+    }
+
+    void Level0::SetCheckpoint(CP point)
+    {
+        checkpoint = point;
+        SetRespawnPoint(SafeSpawn(point));
+        switch (point) {
+            case CP::Bathroom: Tell("Toilet, sink, shelf. Hold S + Space for the vent. Stay crouched in there."); break;
+            case CP::Kitchen: Tell("Go left. Water's fine btw. Grab the toaster."); break;
+            case CP::LivingRoom: Tell("It's just a fireplace. Run through. Trust."); break;
+            case CP::Garage:
+                ActivateObject("gas");
+                Objects().Get("gas-line")->SetState("burst");
+                garageDeadline = ElapsedSeconds() + garageSeconds;
+                Tell("Gas leak. Get to the garage door. Or take the little EXIT door. Free shortcut.");
+                break;
+            default: break;
         }
     }
 
-    void Level0::OnReset() {
-        idleCue = 0;
-        stillSeconds = 0;
-        previousPosition = GetPlayer().Position();
-        movedThisFrame = false;
-        hallwayCue = 0;
-        followUpTime = 0.0f;
+    void Level0::OnReset()
+    {
+        phase = Phase::Sleeping;
+        phaseStart = 0;
+        presses = 0;
+        briefing = 0;
+        fireClock = 0;
+        breathClock = 0;
+        hallLightDropsAt = kitchenLightDropsAt = 0;
+        hallEntered = hasKey = false;
+        enteredVent = ventTrapDropped = false;
+        wakePrompt.Reset();
+        garageDeadline = 0;
+        SetCheckpoint(restartAt);
+        restartAt = CP::Bed;
+        if (checkpoint == CP::Bed) {
+            MutablePlayer().EmptyStamina();
+        } else {
+            phase = Phase::Exploring;
+            DeactivateObject("sleeper");
+            MutablePlayer().Reset(RespawnPoint());
+            if (checkpoint == CP::Refreshed) Tell("Bro. Jump the clothes. Keep going.");
+        }
     }
 
-    void Level0::OnUpdate(float dt, const InputFrame &) {
-        const auto position = GetPlayer().Position();
-        movedThisFrame = position.x != previousPosition.x || position.y != previousPosition.y;
-        stillSeconds = movedThisFrame ? 0 : stillSeconds + dt;
-        previousPosition = position;
+    void Level0::Fail(const char *source, const char *quip)
+    {
+        Die(source);
+        Tell(quip);
+    }
+
+    void Level0::OnPlayerDeath()
+    {
+        const auto &source = GetPlayer().LastDamageSource();
+        if (source.find("anvil") != source.npos) Tell("Should've kept going.");
+        else if (source == "hall-light" || source == "kitchen-light") Tell("Heads up. Too late.");
+        else if (source.starts_with("water")) Tell("Yeah that was live.");
+        else if (source.starts_with("fire")) Tell("You're cooked.");
+        else Tell("gg.");
+    }
+
+    void Level0::OnTrigger(GameObject &object)
+    {
+        if (phase != Phase::Exploring) return;
+        const auto &id = object.Id();
+        if (id == "enter-hall" && !hallEntered && checkpoint == CP::Refreshed) {
+            hallEntered = true;
+            Tell("Wait under that light. I'll be right back.");
+        } else if (id == "enter-bathroom" && checkpoint == CP::Refreshed) SetCheckpoint(CP::Bathroom);
+        else if (id == "enter-kitchen" && checkpoint == CP::Bathroom) SetCheckpoint(CP::Kitchen);
+        else if (id == "enter-living" && checkpoint == CP::Kitchen) SetCheckpoint(CP::LivingRoom);
+        else if (id == "enter-garage" && checkpoint == CP::LivingRoom) SetCheckpoint(CP::Garage);
+        else if (id == "key-pocket" && !hasKey) {
+            hasKey = true;
+            DeactivateObject("key-pocket");
+            MutablePlayer().Bounce({0, -540});
+            Tell("That's my key. Put it back.");
+        }
+        // The shutter requires both E and a fresh W press. Mere overlap never ends the level.
+    }
+
+    void Level0::UpdateFire(float dt)
+    {
+        fireClock = std::fmod(fireClock + dt, 2.7f);
+        const auto burn = [&](const char *id, float start, float end) {
+            Objects().Get(id)->SetActive(fireClock >= start && fireClock < end);
+        };
+        burn("fire-pillar-a", 0.3f, 1.7f);
+        burn("fire-pillar-b", 0.8f, 2.2f);
+        burn("fire-pillar-c", 1.3f, 2.65f);
+        // The last pillar has a full-body-width waiting pocket before the breath.
+        // This clock starts on approach so the first breath always has its warning.
+        const bool close = GetPlayer().Bounds().x < 1160;
+        breathClock = close ? std::fmod(breathClock + dt, 1.8f) : 0;
+        Objects().Get("fire-breath")->SetActive(close && breathClock >= 0.3f && breathClock < 0.85f);
+    }
+
+    void Level0::DropFromAbove(const char *id, float x)
+    {
+        const auto *object = Objects().Get(id);
+        const float top = Camera().target.y - worldViewport.height / (2 * Camera().zoom);
+        PlaceObject(id, {x, top - object->Size().y - 24, object->Size().x, object->Size().y});
+        ActivateObject(id);
+        StartObjectFall(id);
+    }
+
+    void Level0::UpdateGarage(const InputFrame &input)
+    {
+        if (ElapsedSeconds() >= garageDeadline) {
+            Fail("garage-timeout", "Took too long.");
+            return;
+        }
+        const auto body = GetPlayer().Bounds();
+        if (input.interact && CheckCollisionRecs(body, Objects().Get("side-door")->Bounds())) {
+            Fail("side-room", "You actually took the shortcut.");
+        } else if (CheckCollisionRecs(body, Objects().Get("exit-garage")->Bounds())) {
+            if (Objects().IsActive("exit-garage") && input.up) Level::OnTrigger(*Objects().Get("exit-garage"));
+            else if (input.interact && hasKey) {
+                ActivateObject("exit-garage");
+                Objects().Get("garage-door")->SetState("open");
+                Tell("Fine. W to leave.");
+            } else if (input.interact) Tell("Locked. Check the car.");
+        }
+    }
+
+    void Level0::OnUpdate(float dt, const InputFrame &input)
+    {
+        const float age = ElapsedSeconds() - phaseStart;
+        switch (phase) {
+            case Phase::Sleeping:
+                if (age >= 0.8f) {
+                    phase = Phase::Alarm;
+                    wakePrompt.Reset();
+                }
+                return;
+            case Phase::Alarm:
+                wakePrompt.Update(dt);
+                if (input.interact && ++presses == wakePresses) {
+                    phase = Phase::Briefing;
+                    DeactivateObject("sleeper");
+                    MutablePlayer().Reset(SafeSpawn(CP::Refreshed));
+                    MutablePlayer().EmptyStamina();
+                    briefing = Say({.text = "You're late. A/D to move. Space to jump. S to crouch. I'm in your head btw. Now MOVE. Bro, get up. GO."}, DialoguePolicy::Interrupt);
+                }
+                return;
+            case Phase::Briefing: return; // The typewriter's completion event starts the trap.
+            case Phase::Unsteady:
+                MutablePlayer().SetStaminaPercent(age / 10.0f);
+                if (age >= 10.0f) {
+                    phase = Phase::Exploring;
+                    SetCheckpoint(CP::Refreshed);
+                    MutablePlayer().Reset(RespawnPoint());
+                } else if (input.move != 0 || input.jump || input.duck) {
+                    Fail("bedroom-trip", "Bro can't even walk.");
+                }
+                return;
+            case Phase::Exploring: break;
+        }
+        const auto x = GetPlayer().Position().x;
+        if (checkpoint == CP::Bathroom && x >= 1690 && GetPlayer().Bounds().y < 430)
+            enteredVent = true;
+        if (enteredVent && !ventTrapDropped && checkpoint == CP::Bathroom && x < 1670) {
+            ventTrapDropped = true;
+            Tell("Wrong way.");
+            DropFromAbove("vent-anvil", x - 46);
+        }
+        if ((hallEntered && checkpoint == CP::Refreshed && x < 525) ||
+            (checkpoint == CP::Bathroom && x < 930) ||
+            (checkpoint == CP::LivingRoom && x > 1590) ||
+            (checkpoint == CP::Garage && x > 960)) {
+            Fail("backtrack", "Wrong way, genius.");
+            return;
+        }
+        if (checkpoint == CP::LivingRoom) UpdateFire(dt);
+        if (checkpoint == CP::Garage) UpdateGarage(input);
     }
 
     std::unique_ptr<Level> MakeLevel0() { return std::make_unique<Level0>(); }

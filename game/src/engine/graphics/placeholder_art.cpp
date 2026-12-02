@@ -47,6 +47,15 @@ namespace rage::art {
         DrawLineEx({cx - b.width * 0.17f, b.y + b.height * 0.6f}, {cx + b.width * 0.17f, b.y + b.height * 0.63f}, 3, theme::mint);
     }
 
+    void Anvil(Rectangle b) {
+        const Color steel{62, 73, 92, 255};
+        DrawTriangle({b.x, b.y + 2}, {b.x + 37, b.y + 22}, {b.x + 37, b.y + 2}, steel);
+        DrawRectangleRec({b.x + 32, b.y, b.width - 32, 16}, steel);
+        DrawRectangleRec({b.x + 32, b.y, b.width - 32, 4}, LIGHTGRAY);
+        DrawRectangleRec({b.x + 55, b.y + 14, 34, b.height - 22}, steel);
+        DrawRectangleRec({b.x + 36, b.y + b.height - 11, 74, 11}, steel);
+    }
+
     void Platform(const Resources &resources, Rectangle bounds, Color accent) {
         if (resources.DrawArt(ArtId::Platform, bounds, ArtFit::Stretch)) return;
         DrawRectangleRec(bounds, {60, 59, 76, 255});

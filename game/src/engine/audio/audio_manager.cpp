@@ -92,6 +92,7 @@ namespace rage {
         soundFiles.clear();
         data.Clear();
         warned.clear();
+        ambientSound.clear();
         requestedMusic.clear();
         paused = false;
     }
@@ -116,6 +117,16 @@ namespace rage {
         const Sound &voice = entry.voices[entry.next++ % entry.voices.size()];
         SetSoundVolume(voice, EffectiveVolume(*sound, CategoryVolume(sound->category)));
         PlaySound(voice);
+    }
+
+    void AudioManager::SetAmbientSound(std::string_view soundId) {
+        if (ambientSound != soundId) {
+            if (const auto old = soundFiles.find(ambientSound); old != soundFiles.end())
+                for (const auto &path : old->second)
+                    for (const Sound &voice : files.at(path).voices) StopSound(voice);
+            ambientSound = soundId;
+        }
+        if (!ambientSound.empty() && !paused && !IsPlaying(ambientSound)) Play(ambientSound);
     }
 
     void AudioManager::PlayMusic(std::string_view soundId, float fadeSeconds) {
