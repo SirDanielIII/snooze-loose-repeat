@@ -24,8 +24,6 @@ namespace rage {
         void OnPlayerDeath() override;
         void OnRespawn() override { ResumeAt(checkpoint); }
         bool SimulatePlayer() const override { return phase == Phase::Exploring; }
-        float CameraVerticalOffset() const override { return -65.0f; }
-        Vector2 CameraFocus() const override;
         bool RecoveringStamina() const override { return checkpoint == TutorialCheckpoint::Bed; }
         bool ShowPlayer() const override;
         void DrawWorld(const Resources &resources) const override;

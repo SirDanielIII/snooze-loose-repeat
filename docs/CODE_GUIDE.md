@@ -105,6 +105,8 @@ Each frame captures input, limits `dt` to 0-0.1 seconds, updates the current scr
 
 Scene updates run dialogue, shared object/player physics substeps and contact handling, player animation/audio, the stage's `OnUpdate`, scripted contact/event processing, then camera follow. Pause and Settings suspend this sequence. R/Restart resets the player, opening dialogue and elapsed time, then calls `OnReset`. Desktop focus loss pauses play.
 
+Camera tracking matches `master`: direct follow of the player's standing visual centre, clamped to the world and snapped to pixels. There are no jump modes, camera offsets, look-ahead, tracking delays or camera tuning settings.
+
 Define scripted events in the stage's events file. Use `OnReset` to restore stage state and `OnUpdate` to track values the events need, such as time spent standing still. See [LEVEL_AUTHORING.md](LEVEL_AUTHORING.md).
 
 ## Rendering
@@ -155,7 +157,7 @@ Each `DialogueCue` specifies text, speaker, speed multiplier, delay, size and sk
 
 The three YAML files have distinct purposes:
 
-- `resources/config.yaml`: developer tuning under `player` and `camera`, plus `debug.show_hitboxes` and `debug.unlock_all_levels`. Camera tuning covers regular/super-jump follow and a capped look-ahead meter charged by travelled distance; the keys and defaults are in [TUTORIAL.md](TUTORIAL.md). These are file-only controls. The obstacle-only debug overlay labels solid bounds (green), one-way platforms (sky blue), hazards (red) and explicitly marked obstacle sensors such as birds (yellow). Decorative bounds, disabled shapes, ordinary triggers and the player box are omitted. Generated world walls and fall hazards remain included because they are collision geometry. Player offsets are `collision_offset_x/y`; `standing_width/height` define the body independently of animation frames.
+- `resources/config.yaml`: developer tuning under `player`, plus `debug.show_hitboxes` and `debug.unlock_all_levels`. The obstacle-only debug overlay labels solid bounds (green), one-way platforms (sky blue), hazards (red) and explicitly marked obstacle sensors such as birds (yellow). Decorative bounds, disabled shapes, ordinary triggers and the player box are omitted. Generated world walls and fall hazards remain included because they are collision geometry. Player offsets are `collision_offset_x/y`; `standing_width/height` define the body independently of animation frames.
 - `resources/settings.yaml`: packaged player preferences (`window`, `audio`, `dialogue`). Runtime edits save to `settings.yaml` beside the executable, or the path supplied by `--settings`.
 - `resources/game.yaml`: initial save data (`session.last_level` and the `progress` section below). Runtime save data lives in `game.yaml` beside the runtime settings file. An older settings file's session section is migrated when no game save exists.
 
@@ -163,7 +165,7 @@ Progression is stored in the `progress` section of `game.yaml`: `game_started`, 
 
 Load order is C++ defaults, packaged tuning (or `--config`), packaged settings/save defaults, then runtime settings/save data. `ConfigStore::LoadFile`/`SaveFile` select the file's scope so settings cannot mask tuning or contain save data. The legacy `Load`/`Save` API remains available for combined files in tests/tools.
 
-The reader accepts section maps with two-space-indented numeric/bool scalars, comments and a UTF-8 BOM. Unknown keys, duplicate keys and invalid scalar types retain the preceding valid value and produce diagnostics. Player tuning accepts finite numbers without range restrictions. Audio volumes must lie in [0, 1]. Camera rates accept 0–100, charge distance 1–10000, and maximum look-ahead fraction 0–0.4; invalid values retain the previous tuning. Existing menu sliders provide convenient ranges for player preferences.
+The reader accepts section maps with two-space-indented numeric/bool scalars, comments and a UTF-8 BOM. Unknown keys, duplicate keys and invalid scalar types retain the preceding valid value and produce diagnostics. Finite numeric tuning is accepted without range restrictions. Audio volumes alone must lie in [0, 1]. Existing menu sliders provide convenient ranges; the YAML reader does not impose those ranges.
 
 `--self-test` returns before configuration or window creation. `--smoke-test` loads packaged files (and `--config` when supplied) while skipping runtime preferences/save data and all persistence. Writes during ordinary gameplay wait until mouse release, with pending changes saved on exit. The game opens the main menu on startup.
 

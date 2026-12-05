@@ -49,22 +49,6 @@ namespace rage {
             {"exhausted_speed_multiplier", &GameConfig::exhaustedSpeedMultiplier},
         };
 
-        struct CameraSetting {
-            std::string_view key;
-            float CameraConfig::*field;
-            float minimum;
-            float maximum;
-        };
-
-        constexpr CameraSetting cameraSettings[] = {
-            {"horizontal_follow_rate", &CameraConfig::horizontalFollowRate, 0, 100},
-            {"regular_jump_follow_rate", &CameraConfig::regularJumpFollowRate, 0, 100},
-            {"super_jump_follow_rate", &CameraConfig::superJumpFollowRate, 0, 100},
-            {"look_ahead_charge_distance", &CameraConfig::lookAheadChargeDistance, 1, 10000},
-            {"look_ahead_max_fraction", &CameraConfig::lookAheadMaxFraction, 0, 0.4f},
-            {"look_ahead_blend_rate", &CameraConfig::lookAheadBlendRate, 0, 100},
-        };
-
         std::string Trim(std::string text) {
             const auto first = text.find_first_not_of(" \r\n");
             if (first == std::string::npos) return {};
@@ -135,7 +119,7 @@ namespace rage {
             const std::string value = Trim(line.substr(colon + 1));
             if (indent == 0) {
                 section = key;
-                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "camera" && key != "dialogue" && key != "session" && key != "progress" && key != "debug")) {
+                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "dialogue" && key != "session" && key != "progress" && key != "debug")) {
                     section.clear();
                     reject();
                 }
@@ -144,8 +128,8 @@ namespace rage {
             const std::string fullKey = section + "." + key;
             // Old settings files included gameplay values. They must not mask tuning edits.
             const auto kind = preferencesOnly ? ConfigFile::Settings : fileKind;
-            if (kind == ConfigFile::Settings && (section == "player" || section == "camera" || section == "debug" || section == "session" || section == "progress")) continue;
-            if (kind == ConfigFile::Tuning && section != "player" && section != "camera" && section != "debug") continue;
+            if (kind == ConfigFile::Settings && (section == "player" || section == "debug" || section == "session" || section == "progress")) continue;
+            if (kind == ConfigFile::Tuning && section != "player" && section != "debug") continue;
             if (kind == ConfigFile::SaveData && section != "session" && section != "progress") continue;
             if (section.empty() || !seen.insert(fullKey).second) {
                 reject();
@@ -187,16 +171,6 @@ namespace rage {
                     }
                 }
             }
-            else if (section == "camera") {
-                for (const auto &setting : cameraSettings) {
-                    if (setting.key == key) {
-                        float parsed = 0;
-                        accepted = Number(value, parsed) && parsed >= setting.minimum && parsed <= setting.maximum;
-                        if (accepted) values.camera.*(setting.field) = parsed;
-                        break;
-                    }
-                }
-            }
             else if (fullKey == "dialogue.characters_per_second") accepted = Number(value, values.charactersPerSecond);
             else if (fullKey == "session.last_level") accepted = Number(value, values.lastLevel);
             if (!accepted) reject();
@@ -233,8 +207,6 @@ namespace rage {
         if (kind == ConfigFile::All || kind == ConfigFile::Tuning) {
             file << "player:\n  max_health: " << values.maxHealth;
             for (const auto &setting : playerSettings) file << "\n  " << setting.key << ": " << values.*(setting.field);
-            file << "\ncamera:";
-            for (const auto &setting : cameraSettings) file << "\n  " << setting.key << ": " << values.camera.*(setting.field);
             file << "\ndebug:\n  show_hitboxes: " << (values.showHitboxes ? "true" : "false")
                  << "\n  unlock_all_levels: " << (values.unlockAllLevels ? "true" : "false") << '\n';
         }

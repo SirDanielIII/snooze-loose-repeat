@@ -135,8 +135,6 @@ namespace rage {
         virtual void OnPlayerDeath() {}
         virtual void OnDeathUpdate(float) {}
         virtual void OnRespawn() { player.Reset(respawnPoint); }
-        virtual float CameraVerticalOffset() const { return -18.0f; }
-        virtual Vector2 CameraFocus() const;
         virtual bool RecoveringStamina() const { return false; }
         // Scripted animation supplies geometry/identity; detection and entry tracking
         // still use the shared system. Call each frame while the shape exists.
@@ -207,7 +205,7 @@ namespace rage {
         virtual void OnTrigger(GameObject &object);
 
     private:
-        void UpdateCamera(float dt = 0, bool snap = false);
+        void UpdateCamera();
         void PublishObjectCompletions();
         void BeginDeath(Vector2 impulse = {});
         bool CheckHazardsAndTriggers();
@@ -235,15 +233,6 @@ namespace rage {
         mutable RenderQueue renderQueue; // Flush empties jobs but retains per-layer storage.
         DialogueBox dialogue;
         Camera2D camera = {};
-        Vector2 cameraPosition{};
-        Vector2 cameraVelocity{};
-        CameraConfig cameraTuning;
-        float cameraLookCharge = 0;
-        float cameraPreviousPlayerX = 0;
-        float cameraLookAhead = 0;
-        bool cameraWasSuperJump = false;
-        float cameraPreviousTargetY = 0;
-        float cameraVerticalCarry = 0;
         DialogueCue currentCue;
         bool requestedThisFrame = false;
         bool revealStarted = false;

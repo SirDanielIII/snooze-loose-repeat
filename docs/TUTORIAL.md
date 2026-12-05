@@ -34,7 +34,7 @@ Hidden side exit ← GARAGE / key light / DOORS ← cars ← fireplace ← kitch
 
 ## Checkpoints and saves
 
-Every death plays a two-second effect while the scene stays visible. World objects and stage clocks continue, including traffic, falling lights, birds, fire and debris. Environmental events can opt into death updates through `Event::runDuringDeath`. Player interactions and checkpoints run during normal gameplay. The camera stays fixed during the death effect, then snaps to the respawn point. A garage retry restores the light and key, relocks the side door and grants a fresh 18 seconds.
+Every death plays a two-second effect while the scene stays visible. World objects and stage clocks continue, including traffic, falling lights, birds, fire and debris. Environmental events can opt into death updates through `Event::runDuringDeath`. Player interactions and checkpoints run during normal gameplay. On respawn, the camera updates to the checkpoint position. A garage retry restores the light and key, relocks the side door and grants a fresh 18 seconds.
 
 | Cause | Shared death effect |
 | --- | --- |
@@ -76,24 +76,9 @@ To replace a shape, use its assigned Asset ID in the Game Data export. New prop 
 
 The Audio Data ID `morning_alarm` points to `morning_alarm.mp3`. It uses the SFX slider, repeats while the student is asleep, stops on pause, and silences immediately on waking.
 
-The gameplay viewport is 1600 × 690. The dark UI background starts there, with 24 pixels of padding above the typewriter. The tutorial looks 65 world pixels above the student's centre and uses the bedside focus while sleeping, so waking preserves the view. Other levels look 18 pixels above the centre.
+The gameplay viewport matches `master` at 1600 × 660. The dark UI background starts there, with 54 pixels above the typewriter.
 
-Regular jumps use the original direct vertical follow, without the spring's delayed rise and settling after landing. Super jumps keep the rate-12 vertical spring through their arc and landing. The physics controller records the actual takeoff type, so pressing crouch in the air cannot change the camera mode. Starting a regular jump immediately after a super jump eases away any remaining camera lag to keep that transition continuous.
-
-Horizontal framing uses a signed offset meter. Travelling 600 world pixels fills it from neutral to one side; reversing drains the existing charge through zero before filling the opposite side. Charge comes from actual displacement, including coasting momentum and scripted travel. Facing changes and pushing against a wall add no charge. Stopping holds the current charge. Offset is capped at 8% of visible width (64 world pixels at the current zoom). The defaults track horizontal movement and apply the distance meter directly, avoiding independent camera lag or settling after stops and reversals. At the current zoom, each pixel travelled changes the offset by at most about 0.107 world pixels. World bounds limit framing further. Restart/respawn clears charge and spring momentum, and death freezes the view.
-
-Edit the `camera` section of [game/resources/config.yaml](../game/resources/config.yaml), then rebuild/restart. A separate tuning file can also be selected with `--config`. These values never appear in the Settings menu or get saved to player preferences/save data.
-
-| Key | Default | Meaning / accepted range |
-| --- | --- | --- |
-| `horizontal_follow_rate` | 0 | Horizontal response, 0–100. 0 follows movement directly; positive values enable a spring. Lower positive values add more lag. |
-| `regular_jump_follow_rate` | 0 | Regular vertical follow, including ordinary falls/climbing, 0–100. 0 restores direct tracking. |
-| `super_jump_follow_rate` | 12 | Vertical spring during and after a crouch jump, 0–100. 0 follows directly. |
-| `look_ahead_charge_distance` | 600 | World pixels from neutral to full charge, 1–10000. Full reversal takes twice this distance. |
-| `look_ahead_max_fraction` | 0.08 | Offset cap as a fraction of visible width, 0–0.4. 0 disables look-ahead for fixed horizontal composition. |
-| `look_ahead_blend_rate` | 0 | Meter-to-offset response, 0–100. 0 applies the distance meter directly; positive values add time-based smoothing and settling. |
-
-These values are this game's tuning choices. Directional composition and separate axis responses are discussed in [Itay Keren's GDC camera presentation](https://media.gdcvault.com/gdc2015/presentations/Keren_Itay_ScrollBack.pdf) and [Unity's Cinemachine Position Composer documentation](https://docs.unity3d.com/Packages/com.unity.cinemachine@3.1/manual/CinemachinePositionComposer.html). This implementation accumulates travelled distance rather than switching focus by velocity sign.
+Camera tracking also matches `master`: it follows the player's standing visual centre directly on both axes, with world bounds and pixel snapping. All added tracking features have been removed, including super-jump delay, regular-jump height locking, landing easing, directional offsets, bedside focus, death-view freezing and the `camera` configuration section.
 
 The Entity speaks at section entrances and on deaths. Key pickup, unlocks and ordinary checkpoints use visual feedback. Level 1's redundant checkpoint taunts and repeated death-event dialogue have been removed.
 
@@ -107,7 +92,7 @@ A marked TOP FLOOR door on the existing rooftop triggers `exit-level2`, unlocks 
 
 ## Verification
 
-The self-tests cover the expanded house route into Level 1, both baited lights hitting solid surfaces, the fireplace shelf, both trap doors, the dropped key, hidden-exit camera framing and death/checkpoint recovery. Shelf crossings run at 30, 60 and 144 FPS. Camera tests at those frame rates check gradual charge, sustained travel, brief/full reversals, stopping, direct regular jumps, preserved super-jump follow, immediate jump-mode transitions, world bounds and restart. Repeated left/right tests also require scrolling to follow actual travel with only a small composition shift, and no drift after the player stops. Additional checks cover wall pushing, configured caps, tuning round trips, invalid camera values and isolation from preferences/save data. Other regressions check the shelf's collapse, the stable waking view, the frozen death camera and continued traffic during death. Airborne crushing tests check the nearest platform, shared object/body displacement and two-second respawn at the same frame rates. The rendering smoke test verifies that debris stays on a two-pixel grid.
+The self-tests cover the expanded house route into Level 1, both baited lights hitting solid surfaces, the fireplace shelf, both trap doors, the dropped key, hidden-exit camera framing and death/checkpoint recovery. Shelf crossings run at 30, 60 and 144 FPS. Other regressions check the shelf's collapse and continued world motion during death. Airborne crushing tests check the nearest platform, shared object/body displacement and two-second respawn at the same frame rates. Tests for the removed camera features have been deleted. The rendering smoke test verifies that debris stays on a two-pixel grid.
 
 Later-stage fixtures cover the last cloud, rainbow, campus anvil and exit into Level 2, followed by Level 2's first climb and final rooftop jump/exit into Level 3. These fixtures seed their starting positions. They provide focused progression coverage for those sections. The traffic course and full bird-filled stairwell still need manual playthroughs.
 

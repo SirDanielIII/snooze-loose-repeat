@@ -28,13 +28,6 @@ player:
   collision_offset_x: 0
   collision_offset_y: 0
   max_health: 1
-camera:
-  horizontal_follow_rate: 0 # Direct horizontal tracking avoids extra camera lag/settling. Positive = spring.
-  regular_jump_follow_rate: 0 # Original vertical tracking for regular jumps/falls.
-  super_jump_follow_rate: 12 # Preserve the spring/lag for crouch jumps, including landing.
-  look_ahead_charge_distance: 600 # World pixels to fill the meter from neutral; reversal drains it first.
-  look_ahead_max_fraction: 0.08 # Subtle offset cap as a fraction of visible width (0 to 0.4). Zero disables it.
-  look_ahead_blend_rate: 0 # Direct distance meter avoids drifting after stopping. Positive = extra smoothing.
 debug:
   show_hitboxes: true
-  unlock_all_levels: false # Open every level in Level Select without changing the save.
+  unlock_all_levels: true # Open every level in Level Select without changing the save.

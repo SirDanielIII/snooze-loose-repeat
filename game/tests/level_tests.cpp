@@ -161,7 +161,6 @@ void TestBedroomOpening()
     Game game(config);
     game.Update(0, ClickAction(game, ActionKind::StartLevel));
     const auto &level = *game.ActiveLevel();
-    const auto sleepingCamera = level.Camera().target;
     game.Update(0.5f, {.move = 1, .jump = true, .interact = true});
     Check(level.AmbientSound().empty() && level.GetPlayer().Position().x == level.Definition().spawn.x,
           "Input woke or moved the sleeping player before the alarm");
@@ -172,8 +171,6 @@ void TestBedroomOpening()
     Check(level.Objects().IsActive("sleeper"), "Woke before the eighth E press");
     game.Update(0, {.interact = true});
     const auto bedside = level.GetPlayer().Position();
-    Check(test::Near(level.Camera().target.x, sleepingCamera.x) && test::Near(level.Camera().target.y, sleepingCamera.y),
-          "Waking up moved the camera");
     Check(!level.Objects().IsActive("sleeper") && level.AmbientSound().empty() && bedside.x > level.Definition().spawn.x,
           "Wake did not swap the sleeper for the bedside player and silence the alarm");
     game.Update(0.2f, {.move = 1, .jump = true});
@@ -242,196 +239,7 @@ void TestAirborneCrush()
     }
 }
 
-void TestCameraFraming()
-{
-    GameConfig config;
-    auto definition = Level0Definition();
-    definition.world = {0, 0, 5000, 1500};
-    definition.spawn = {2400, 606};
-    definition.objects = {SolidPlatform("floor", {0, 650, 5000, 40})};
-    definition.sprites.clear();
-    float previousRunningLead = 0;
-    for (const int fps : {30, 60, 144}) {
-        ScriptedTestLevel scene(definition);
-        scene.Reset(config);
-        const float dt = 1.0f / fps;
-        const auto lead = [&] {
-            const auto body = scene.GetPlayer().VisualStandingBounds();
-            return scene.Camera().target.x - (body.x + body.width / 2);
-        };
-        const auto advance = [&](int frames, float move, bool continuous = true) {
-            for (int i = 0; i < frames; ++i) {
-                const float before = scene.Camera().target.x;
-                scene.Update(dt, {.move = move}, config);
-                Check(!continuous || std::abs(scene.Camera().target.x - before) < 1200 * dt + 1,
-                      "Camera snapped when its forward focus changed direction");
-                Check(scene.Camera().target.x >= 400 && scene.Camera().target.x <= 4600,
-                      "Camera moved beyond the world boundary");
-            }
-        };
-        const float start = scene.Camera().target.x;
-        advance(1, 1);
-        Check(scene.Camera().target.x >= start && scene.Camera().target.x - start < 8,
-              "Camera did not ease into the initial movement");
-        advance(fps / 10 - 1, 1);
-        Check(scene.Camera().target.x - start < 25, "Camera picked up movement too aggressively");
-        advance(fps / 2 - fps / 10, 1);
-        Check(lead() < 35 && lead() > -50, "A short run filled the camera offset too quickly");
-        advance(fps * 5 / 2, 1);
-        Check(lead() > 55 && lead() < 65, "Sustained travel did not fill the smaller capped camera offset");
-        if (previousRunningLead != 0)
-            Check(test::Near(lead(), previousRunningLead, 8), "Camera composition varied too much with frame rate");
-        previousRunningLead = lead();
-
-        advance(1, -1);
-        Check(scene.GetPlayer().Velocity().x > 0 && lead() > 0,
-              "Opposite input reversed the view before the player's momentum changed");
-        advance(fps * 3 / 5, -1);
-        Check(lead() > 45, "A brief reversal flipped the camera instead of unwinding its meter");
-        advance(fps * 6, -1);
-        Check(lead() < -55 && lead() > -65, "Sustained reverse travel did not fill the opposite camera offset");
-        advance(fps, 0);
-        Check(lead() < -55 && lead() > -65, "Stopping discarded the accumulated camera offset");
-        advance(fps / 2, 0.01f);
-        Check(lead() < -50, "Tiny movement swung the camera across the player");
-
-        scene.Reset(config);
-        scene.Update(0.25f, {}, config);
-        Check(test::Near(scene.Camera().target.x, start), "Restart retained the old camera lead or momentum");
-        config.gravity = 0;
-        scene.MutablePlayer().Reset({2400, 206});
-        scene.Update(0.05f, {}, config);
-        Check(test::Near(scene.Camera().target.y, 210), "Regular vertical follow retained the super-jump lag");
-        advance(fps / 2, 0);
-        Check(std::abs(scene.Camera().target.y - (228 - 18)) < 10,
-              "Vertical camera follow took too long to catch up");
-        config.gravity = GameConfig{}.gravity;
-
-        scene.MutablePlayer().SetPosition({4900, 606});
-        advance(fps * 2, 1, false);
-        Check(test::Near(scene.Camera().target.x, 4600, 1), "Camera revealed space outside the right world edge");
-        scene.MutablePlayer().Reset({80, 606});
-        advance(fps * 2, -1, false);
-        Check(test::Near(scene.Camera().target.x, 400, 1), "Camera revealed space outside the left world edge");
-    }
-
-    definition.objects.push_back(SolidPlatform("wall", {2500, 0, 30, 650}));
-    config.camera.horizontalFollowRate = 0;
-    config.camera.lookAheadBlendRate = 0;
-    ScriptedTestLevel blocked(definition);
-    blocked.Reset(config);
-    for (int i = 0; i < 180; ++i) blocked.Update(1.0f / 60, {.move = 1}, config);
-    const auto body = blocked.GetPlayer().VisualStandingBounds();
-    const float blockedLead = blocked.Camera().target.x - (body.x + body.width / 2);
-    Check(blockedLead > 4 && blockedLead < 10, "Pushing against a wall filled the camera meter");
-    const auto held = blocked.Camera().target.x;
-    for (int i = 0; i < 60; ++i) blocked.Update(1.0f / 60, {.move = 1}, config);
-    Check(test::Near(blocked.Camera().target.x, held), "Camera meter charged without actual travel");
-    config.camera.lookAheadMaxFraction = 0;
-    blocked.Update(1.0f / 60, {}, config);
-    Check(test::Near(blocked.Camera().target.x, body.x + body.width / 2, 0.5f),
-          "The configured camera offset cap was ignored");
-}
-
-void TestHorizontalCameraComfort()
-{
-    ConfigStore store;
-    Check(store.LoadFile(FindResourceDirectory() / "config.yaml", ConfigFile::Tuning), "Packaged camera tuning unavailable");
-    auto definition = Level0Definition();
-    definition.world = {0, 0, 5000, 1500};
-    definition.spawn = {2400, 606};
-    definition.objects = {SolidPlatform("floor", {0, 650, 5000, 40})};
-    definition.sprites.clear();
-    for (const int fps : {30, 60, 144}) {
-        ScriptedTestLevel scene(definition);
-        scene.Reset(store.values);
-        const float dt = 1.0f / fps;
-        const auto step = [&](float move) {
-            const float playerBefore = scene.GetPlayer().Position().x;
-            const float cameraBefore = scene.Camera().target.x;
-            scene.Update(dt, {.move = move}, store.values);
-            const float travel = scene.GetPlayer().Position().x - playerBefore;
-            const float scroll = scene.Camera().target.x - cameraBefore;
-            if (std::abs(travel) > 0.5f)
-                Check(scroll * travel >= 0, "Horizontal camera kept scrolling against actual player movement");
-            Check(std::abs(scroll - travel) <= std::abs(travel) * 0.12f + 0.55f,
-                  "Short direction changes moved the camera independently of the player");
-        };
-        for (int cycle = 0; cycle < 6; ++cycle) {
-            for (int i = 0; i < fps / 3; ++i) step(1);
-            for (int i = 0; i < fps / 3; ++i) step(-1);
-        }
-        for (int i = 0; i < fps && scene.GetPlayer().Velocity().x != 0; ++i) step(0);
-        Check(scene.GetPlayer().Velocity().x == 0, "Camera comfort fixture did not stop");
-        const float stoppedCamera = scene.Camera().target.x;
-        for (int i = 0; i < fps; ++i) step(0);
-        Check(scene.Camera().target.x == stoppedCamera, "Camera continued settling after the player stopped");
-    }
-}
-
-void TestJumpCameraModes()
-{
-    ConfigStore store;
-    Check(store.LoadFile(FindResourceDirectory() / "config.yaml", ConfigFile::Tuning), "Packaged camera tuning unavailable");
-    auto definition = Level0Definition();
-    definition.world = {0, 0, 5000, 1500};
-    definition.spawn = {2400, 606};
-    definition.objects = {SolidPlatform("floor", {0, 650, 5000, 40})};
-    definition.sprites.clear();
-    for (const int fps : {30, 60, 144}) {
-        auto config = store.values;
-        const float dt = 1.0f / fps;
-        ScriptedTestLevel regular(definition);
-        regular.Reset(config);
-        bool airborne = false;
-        for (int i = 0; i < fps * 2; ++i) {
-            regular.Update(dt, {.jump = i == 0}, config);
-            const auto body = regular.GetPlayer().VisualStandingBounds();
-            Check(test::Near(regular.Camera().target.y, body.y + body.height / 2 - 18, 0.3f),
-                  "Regular jumping retained delayed vertical camera motion");
-            airborne |= !regular.GetPlayer().Grounded();
-            if (airborne && regular.GetPlayer().Grounded()) break;
-        }
-        Check(airborne && regular.GetPlayer().Grounded(), "Regular-jump camera fixture did not land");
-
-        ScriptedTestLevel super(definition);
-        ScriptedTestLevel otherRegularTuning(definition);
-        auto otherConfig = config;
-        otherConfig.camera.regularJumpFollowRate = 30;
-        super.Reset(config);
-        otherRegularTuning.Reset(otherConfig);
-        bool landed = false;
-        for (int i = 0; i < fps * 2; ++i) {
-            const InputFrame input{.jump = i == 0, .duck = i == 0};
-            super.Update(dt, input, config);
-            otherRegularTuning.Update(dt, input, otherConfig);
-            Check(super.GetPlayer().LastJumpWasCrouched(), "Super-jump camera mode was lost during the arc or landing");
-            Check(test::Near(super.Camera().target.y, otherRegularTuning.Camera().target.y),
-                  "Regular camera tuning changed super-jump follow");
-            if (i + 1 == fps / 10) {
-                const auto body = super.GetPlayer().VisualStandingBounds();
-                const float lag = super.Camera().target.y - (body.y + body.height / 2 - 18);
-                Check(lag > 40 && lag < 95, "Super-jump camera no longer has its existing launch lag");
-            }
-            if (i > 1 && super.GetPlayer().Grounded()) {
-                landed = true;
-                break;
-            }
-        }
-        Check(landed, "Super-jump camera fixture did not land");
-        const float beforeCamera = super.Camera().target.y;
-        const auto before = super.GetPlayer().VisualStandingBounds();
-        super.Update(dt, {.jump = true}, config);
-        const auto after = super.GetPlayer().VisualStandingBounds();
-        Check(!super.GetPlayer().LastJumpWasCrouched() && !super.GetPlayer().Grounded(),
-              "A regular jump after a super jump retained the wrong camera mode");
-        Check(std::abs((super.Camera().target.y - beforeCamera) - (after.y - before.y)) <
-              std::abs(beforeCamera - (before.y + before.height / 2 - 18)) * 0.4f + 1,
-              "Starting a regular jump snapped away the remaining super-jump camera lag");
-    }
-}
-
-void TestCameraAndDeathMotion()
+void TestDeathWorldMotion()
 {
     GameConfig config;
     auto definition = Level0Definition();
@@ -446,17 +254,11 @@ void TestCameraAndDeathMotion()
     ScriptedTestLevel scene(definition);
     scene.Reset(config);
     scene.Update(0.1f, {.move = 1}, config);
-    scene.MutablePlayer().Reset({1000, 206});
-    scene.Update(0.05f, {}, config);
-    Check(test::Near(scene.Camera().target.y, 212.5f, 1), "Regular camera follow did not track the player directly");
     scene.Die("traffic");
-    const auto frozenCamera = scene.Camera().target;
     const auto prop = scene.Objects().Get("moving-prop")->Position();
     scene.Update(0.5f, {}, config);
     Check(test::Near(scene.Objects().Get("moving-prop")->Position().x, prop.x + 40),
           "World objects froze during a death");
-    Check(scene.Camera().target.x == frozenCamera.x && scene.Camera().target.y == frozenCamera.y,
-          "Camera chased the dying player");
 
     config.highestUnlockedLevel = 1;
     Game game(config);
@@ -773,10 +575,7 @@ void TestLevelAuthoring()
     TestDialogueEffects();
     TestBedroomOpening();
     TestAirborneCrush();
-    TestCameraFraming();
-    TestHorizontalCameraComfort();
-    TestJumpCameraModes();
-    TestCameraAndDeathMotion();
+    TestDeathWorldMotion();
     TestShelfCollapse();
     TestHouseRoute();
     TestFireplaceFrameRates();

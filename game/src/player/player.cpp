@@ -17,7 +17,6 @@ namespace rage {
         grounded = false;
         climbing = false;
         crouching = false;
-        lastJumpWasCrouched = false;
         exhausted = false;
         bodyHeight = standingSize.y;
         climbLockSeconds = 0.0f;
@@ -39,7 +38,6 @@ namespace rage {
 
     void Player::Bounce(Vector2 launchVelocity) {
         velocity = launchVelocity;
-        lastJumpWasCrouched = false;
         grounded = false;
         climbing = false;
         climbLockSeconds = bounceClimbLock;
@@ -142,7 +140,6 @@ namespace rage {
             const bool crouchJump = crouching || wasCrouching;
             const float jumpCost = crouchJump ? config.crouchJumpStaminaCost : config.jumpStaminaCost;
             if (input.jump && grounded && !climbing && stamina >= jumpCost && !exhausted) {
-                lastJumpWasCrouched = crouchJump;
                 velocity.y = -config.jumpSpeed * (crouchJump ? config.crouchJumpMultiplier : 1.0f);
                 stamina = std::max(0.0f, stamina - jumpCost);
                 if (stamina == 0.0f) exhausted = true;
@@ -203,7 +200,6 @@ namespace rage {
     void Player::ApplyKnockback(Vector2 force) {
         if (IsDead()) return;
 
-        lastJumpWasCrouched = false;
         velocity.x = force.x;
         velocity.y = force.y;
 

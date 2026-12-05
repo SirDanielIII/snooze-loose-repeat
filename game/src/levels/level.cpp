@@ -40,7 +40,6 @@ namespace rage {
     }
 
     void Level::Reset(const GameConfig &config) {
-        cameraTuning = config.camera;
         preferredTextSpeed = config.charactersPerSecond;
         player.Reset(definition.spawn, config);
         Restart();
@@ -73,7 +72,7 @@ namespace rage {
         Say(definition.intro);
         OnReset();
         RefreshColliders();
-        UpdateCamera(0, true);
+        UpdateCamera();
     }
 
     void Level::Update(float dt, const InputFrame &input, const GameConfig &config) {
@@ -82,7 +81,6 @@ namespace rage {
             return;
         }
         if (!std::isfinite(dt) || dt < 0) return;
-        cameraTuning = config.camera;
         debris.Update(dt);
         elapsedSeconds += dt;
         requestedThisFrame = false;
@@ -130,8 +128,8 @@ namespace rage {
                 scriptBounds.clear();
                 previousScriptContacts.clear();
                 trackingPlayerSounds = false;
-                UpdateCamera(0, true);
             }
+            UpdateCamera();
             return;
         }
         InputFrame playerInput = input;
@@ -168,7 +166,7 @@ namespace rage {
         previousScriptContacts = scriptContacts;
         scriptCollisions.SetColliders(scriptShapes);
         if (!IsDying()) events.Update();
-        if (!IsDying()) UpdateCamera(dt);
+        UpdateCamera();
     }
 
     bool Level::ScriptContact(const std::string &id, Rectangle bounds, CollisionType type, bool enabled, bool obstacleSensor) {
@@ -507,79 +505,17 @@ namespace rage {
         return {std::round(point.x * camera.zoom) / camera.zoom, std::round(point.y * camera.zoom) / camera.zoom};
     }
 
-    Vector2 Level::CameraFocus() const {
+    void Level::UpdateCamera() {
         const auto body = player.VisualStandingBounds();
-        return {body.x + body.width / 2, body.y + body.height / 2};
-    }
-
-    void Level::UpdateCamera(float dt, bool snap) {
-        const auto focus = CameraFocus();
         const auto world = definition.world;
-        const float viewWidth = worldViewport.width / camera.zoom;
-        if (snap) {
-            cameraLookCharge = 0;
-            cameraLookAhead = 0;
-        } else {
-            const bool canMove = SimulatePlayer();
-            // Charge from signed travel, including momentum, rather than facing/input.
-            // Backtracking unwinds the meter; idle and pushing a wall add nothing.
-            if (canMove && dt > 0)
-                cameraLookCharge = std::clamp(cameraLookCharge + (player.Position().x - cameraPreviousPlayerX)
-                    / std::max(1.0f, cameraTuning.lookAheadChargeDistance), -1.0f, 1.0f);
-            const float desiredLead = canMove ? cameraLookCharge * viewWidth * cameraTuning.lookAheadMaxFraction : 0;
-            const float blend = cameraTuning.lookAheadBlendRate <= 0 ? 1
-                : 1 - std::exp(-cameraTuning.lookAheadBlendRate * dt);
-            cameraLookAhead += (desiredLead - cameraLookAhead) * blend;
-        }
-        cameraPreviousPlayerX = player.Position().x;
         auto follow = [](float target, float start, float length, float halfView) {
             if (length <= halfView * 2) return start + length / 2;
             return std::clamp(target, start + halfView, start + length - halfView);
         };
-        const Vector2 target{
-            follow(focus.x + cameraLookAhead, world.x, world.width, viewWidth / 2),
-            follow(focus.y + CameraVerticalOffset(), world.y, world.height, worldViewport.height / (2 * camera.zoom))
-        };
-        const bool superJump = player.LastJumpWasCrouched();
-        if (snap) {
-            cameraPosition = target;
-            cameraVelocity = {};
-            cameraVerticalCarry = 0;
-        } else {
-            // Exact critically damped spring for a fixed target over this frame.
-            // Keep fractional position and velocity separate from pixel snapping.
-            const auto advance = [&](float &position, float &velocity, float goal, float rate) {
-                if (rate <= 0) {
-                    position = goal;
-                    velocity = 0;
-                    return;
-                }
-                const float decay = std::exp(-rate * dt);
-                const float distance = position - goal;
-                const float momentum = velocity + rate * distance;
-                position = goal + (distance + momentum * dt) * decay;
-                velocity = (velocity - rate * momentum * dt) * decay;
-            };
-            // Direct regular tracking must not snap away the remaining super-jump
-            // lag when another jump starts immediately after landing.
-            if (cameraWasSuperJump && !superJump)
-                cameraVerticalCarry = cameraPosition.y - cameraPreviousTargetY;
-            if (superJump || cameraTuning.regularJumpFollowRate > 0) cameraVerticalCarry = 0;
-            else cameraVerticalCarry *= std::exp(-std::max(1.0f, cameraTuning.superJumpFollowRate) * dt);
-            advance(cameraPosition.x, cameraVelocity.x, target.x, cameraTuning.horizontalFollowRate);
-            advance(cameraPosition.y, cameraVelocity.y, target.y + cameraVerticalCarry, superJump
-                ? cameraTuning.superJumpFollowRate : cameraTuning.regularJumpFollowRate);
-            const Vector2 bounded{
-                follow(cameraPosition.x, world.x, world.width, viewWidth / 2),
-                follow(cameraPosition.y, world.y, world.height, worldViewport.height / (2 * camera.zoom))
-            };
-            if (bounded.x != cameraPosition.x) cameraVelocity.x = 0;
-            if (bounded.y != cameraPosition.y) cameraVelocity.y = 0;
-            cameraPosition = bounded;
-        }
-        cameraWasSuperJump = superJump;
-        cameraPreviousTargetY = target.y;
-        camera.target = SnapToPixels(cameraPosition);
+        camera.target = SnapToPixels({
+            follow(body.x + body.width / 2, world.x, world.width, worldViewport.width / (2 * camera.zoom)),
+            follow(body.y + body.height / 2, world.y, world.height, worldViewport.height / (2 * camera.zoom))
+        });
     }
 
     void Level::DrawScene(const Resources &resources, const GameConfig &config) const {

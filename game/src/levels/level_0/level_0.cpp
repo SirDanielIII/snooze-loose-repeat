@@ -131,14 +131,6 @@ namespace rage {
         return phase != Phase::Sleeping && phase != Phase::Alarm;
     }
 
-    Vector2 Level0::CameraFocus() const
-    {
-        if (checkpoint != CP::Bed) return Level::CameraFocus();
-        const auto body = GetPlayer().VisualStandingBounds();
-        const auto bedside = SafeSpawn(CP::Refreshed);
-        return {bedside.x + body.width / 2, bedside.y + body.height / 2};
-    }
-
     void Level0::Tell(const char *text)
     {
         Say({.text = text}, DialoguePolicy::Interrupt);
