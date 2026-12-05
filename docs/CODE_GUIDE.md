@@ -2,7 +2,7 @@
 
 Start with [`game/src/main.cpp`](../game/src/main.cpp). It lists the levels, chooses the current screen, dispatches updates/drawing, and runs the frame loop.
 
-The current game supports menus, settings, level selection, movement/collision, pause/restart and dialogue. Level 0 teaches movement in a trapped house and exits through a keyed garage shutter. Level 1 covers the street, traffic, sky and campus route. Level 2 has vertical climbing and patrol birds. Level 3 has a preliminary layout. See the [house tutorial](TUTORIAL.md) and [level authoring guide](LEVEL_AUTHORING.md).
+The current game supports menus, settings, level selection, movement/collision, pause/restart and dialogue. Level 0 teaches movement in a trapped house and exits through a hidden keyed side door beyond two garage traps. Level 1 covers the street, traffic, sky and campus route. Level 2 has vertical climbing and patrol birds. Level 3 has a preliminary layout. See the [house tutorial](TUTORIAL.md) and [level authoring guide](LEVEL_AUTHORING.md).
 
 ## Where to make a change
 

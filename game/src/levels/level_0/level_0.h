@@ -19,11 +19,13 @@ namespace rage {
         void InstallStandIns();
         void OnReset() override;
         void OnUpdate(float dt, const InputFrame &input) override;
+        void OnDeathUpdate(float dt) override { UpdateEnvironment(dt); }
         void OnTrigger(GameObject &object) override;
         void OnPlayerDeath() override;
         void OnRespawn() override { ResumeAt(checkpoint); }
         bool SimulatePlayer() const override { return phase == Phase::Exploring; }
-        float CameraVerticalOffset() const override { return -55.0f; }
+        float CameraVerticalOffset() const override { return -65.0f; }
+        Vector2 CameraFocus() const override;
         bool RecoveringStamina() const override { return checkpoint == TutorialCheckpoint::Bed; }
         bool ShowPlayer() const override;
         void DrawWorld(const Resources &resources) const override;
@@ -32,6 +34,7 @@ namespace rage {
         void Fail(const char *source, const char *quip);
         void Tell(const char *text);
         void UpdateFire(float dt);
+        void UpdateEnvironment(float dt);
         void DropFromAbove(const char *id, float x);
         void UpdateGarage(const InputFrame &input);
 
@@ -53,5 +56,7 @@ namespace rage {
         float breathClock = 0;
         float hallLightDropsAt = 0;
         float kitchenLightDropsAt = 0;
+        float shelfSeconds = 0;
+        const char *deathQuip = nullptr;
     };
 }

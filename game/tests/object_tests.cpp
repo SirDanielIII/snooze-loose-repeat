@@ -260,7 +260,7 @@ void TestShortcuts() {
     // The upper floor supports the bedroom through the vent, then ends at the kitchen chute.
     const auto &level0 = Level0Definition().objects;
     Check(level0[0].id == "upstairs-floor" && level0[0].position.y == 680 &&
-          level0[0].size.x == 2130 && level0[0].collision == CollisionType::Solid,
+          level0[0].size.x == 2930 && level0[0].collision == CollisionType::Solid,
           "The tutorial upstairs floor no longer ends at the chute");
 }
 
@@ -276,9 +276,8 @@ void TestSpriteAssignments() {
         const auto level = CreateLevel(id, config);
         Check(level->UnmatchedSprites().empty(), "A sprites file names a thing that doesn't exist in its level");
     }
-    Check(scene.Objects().Get("upstairs-floor")->AssetId() == "street" && scene.Objects().Get("car-trunk")->AssetId() == "ledge" &&
-              scene.Objects().Get("car-blue")->AssetId() == "fancy_ledge" &&
-              scene.Objects().Get("car-hood")->AssetId() == "ledge",
+    Check(scene.Objects().Get("upstairs-floor")->AssetId() == "street" && scene.Objects().Get("car-green")->AssetId() == "ledge" &&
+              scene.Objects().Get("car-blue")->AssetId() == "fancy_ledge",
           "The sprites file did not assign Asset IDs by name, group and override");
 }
 

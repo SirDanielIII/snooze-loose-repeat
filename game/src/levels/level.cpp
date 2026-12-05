@@ -3,6 +3,7 @@
 #include "engine/graphics/placeholder_art.h"
 #include "ui/text/text.h"
 #include "ui/hud/gameplay_hud.h"
+#include "ui/theme.h"
 #include "rlgl.h"
 
 #include <algorithm>
@@ -50,6 +51,7 @@ namespace rage {
         player.Reset(definition.spawn);
         jumpParticles.Clear();
         deathEffect.Clear();
+        debris.Clear();
         crushingObject.clear();
         respawnPoint = definition.spawn;
         levelComplete = false;
@@ -70,7 +72,7 @@ namespace rage {
         Say(definition.intro);
         OnReset();
         RefreshColliders();
-        UpdateCamera();
+        UpdateCamera(0, true);
     }
 
     void Level::Update(float dt, const InputFrame &input, const GameConfig &config) {
@@ -79,7 +81,8 @@ namespace rage {
             return;
         }
         if (!std::isfinite(dt) || dt < 0) return;
-        if (!IsDying()) elapsedSeconds += dt;
+        debris.Update(dt);
+        elapsedSeconds += dt;
         requestedThisFrame = false;
         preferredTextSpeed = config.charactersPerSecond;
         const bool instant = ApplyDialogueSpeed();
@@ -98,6 +101,14 @@ namespace rage {
         dialogue.writer.Update(revealTime);
         PublishDialogueMilestones(revealMethod);
         if (deathEffect.Active()) {
+            float remaining = dt;
+            do {
+                const float step = std::min(remaining, 1.0f / 120);
+                objects.UpdateAll(step, crushingObject);
+                RefreshColliders();
+                PublishObjectCompletions();
+                remaining -= step;
+            } while (remaining > 0);
             deathEffect.Update(dt);
             const float drop = deathEffect.DropOffset();
             if (drop > 0) {
@@ -105,7 +116,9 @@ namespace rage {
                 if (auto *object = objects.Get(crushingObject))
                     object->SetPosition({crushingObjectPosition.x, crushingObjectPosition.y + drop});
             }
-            OnDeathUpdate();
+            if (!deathEffect.Slamming()) crushingObject.clear();
+            OnDeathUpdate(dt);
+            events.Update(true);
             if (deathEffect.Finished()) {
                 deathEffect.Clear();
                 crushingObject.clear();
@@ -115,7 +128,7 @@ namespace rage {
                 scriptBounds.clear();
                 previousScriptContacts.clear();
                 trackingPlayerSounds = false;
-                UpdateCamera();
+                UpdateCamera(0, true);
             }
             return;
         }
@@ -153,7 +166,7 @@ namespace rage {
         previousScriptContacts = scriptContacts;
         scriptCollisions.SetColliders(scriptShapes);
         if (!IsDying()) events.Update();
-        if (!IsDying()) UpdateCamera();
+        if (!IsDying()) UpdateCamera(dt);
     }
 
     bool Level::ScriptContact(const std::string &id, Rectangle bounds, CollisionType type, bool enabled, bool obstacleSensor) {
@@ -197,6 +210,13 @@ namespace rage {
         return objects.StartFall(id);
     }
 
+    void Level::ShatterObject(const std::string &id, Color color, float floorY) {
+        const auto *object = objects.Get(id);
+        if (!object || !object->IsActive()) return;
+        debris.Burst(object->Bounds(), color, floorY);
+        DeactivateObject(id);
+    }
+
     void Level::NotifyObject(const GameObject &object, const char *topic) {
         events.Notify({topic, ObjectNotificationId(object.Id()), DialogueRevealMethod::None, object.Id()});
     }
@@ -225,10 +245,14 @@ namespace rage {
         collisions.SetColliders(std::move(scene));
     }
 
-    bool Level::CheckHazardsAndTriggers() {
+    void Level::PublishObjectCompletions() {
         for (const auto &object : objects.Objects()) {
             if (object->TakeActionCompleted()) NotifyObject(*object, objectEvents::actionCompleted);
         }
+    }
+
+    bool Level::CheckHazardsAndTriggers() {
+        PublishObjectCompletions();
         const auto contactEvents = collisions.TrackContacts("player", player.LastCollision().contacts);
         for (const auto &event : contactEvents) {
             const auto &contact = event.contact;
@@ -481,17 +505,70 @@ namespace rage {
         return {std::round(point.x * camera.zoom) / camera.zoom, std::round(point.y * camera.zoom) / camera.zoom};
     }
 
-    void Level::UpdateCamera() {
+    Vector2 Level::CameraFocus() const {
         const auto body = player.VisualStandingBounds();
+        return {body.x + body.width / 2, body.y + body.height / 2};
+    }
+
+    void Level::UpdateCamera(float dt, bool snap) {
+        constexpr float directionThreshold = 12;
+        constexpr float idleLeadFraction = 0.10f;
+        constexpr float maxLeadFraction = 0.20f;
+        constexpr float predictionSeconds = 0.35f;
+        constexpr float lookAheadRate = 7.5f;
+        constexpr float horizontalFollowRate = 14;
+        constexpr float verticalFollowRate = 12;
+        const auto focus = CameraFocus();
         const auto world = definition.world;
+        const float viewWidth = worldViewport.width / camera.zoom;
+        if (snap) {
+            cameraLookDirection = 0;
+            cameraLookAhead = 0;
+        } else {
+            const bool canMove = SimulatePlayer();
+            const float horizontalSpeed = canMove ? player.Velocity().x : 0;
+            // Follow momentum through braking. A small threshold prevents tiny
+            // direction changes from swinging the composition to the other side.
+            if (std::abs(horizontalSpeed) >= directionThreshold)
+                cameraLookDirection = std::copysign(1.0f, horizontalSpeed);
+            const float desiredLead = canMove
+                ? std::clamp(cameraLookDirection * viewWidth * idleLeadFraction + horizontalSpeed * predictionSeconds,
+                             -viewWidth * maxLeadFraction, viewWidth * maxLeadFraction)
+                : 0;
+            cameraLookAhead += (desiredLead - cameraLookAhead) * (1 - std::exp(-lookAheadRate * dt));
+        }
         auto follow = [](float target, float start, float length, float halfView) {
             if (length <= halfView * 2) return start + length / 2;
             return std::clamp(target, start + halfView, start + length - halfView);
         };
-        camera.target = SnapToPixels({
-            follow(body.x + body.width / 2, world.x, world.width, worldViewport.width / (2 * camera.zoom)),
-            follow(body.y + body.height / 2 + CameraVerticalOffset(), world.y, world.height, worldViewport.height / (2 * camera.zoom))
-        });
+        const Vector2 target{
+            follow(focus.x + cameraLookAhead, world.x, world.width, viewWidth / 2),
+            follow(focus.y + CameraVerticalOffset(), world.y, world.height, worldViewport.height / (2 * camera.zoom))
+        };
+        if (snap) {
+            cameraPosition = target;
+            cameraVelocity = {};
+        } else {
+            // Exact critically damped spring for a fixed target over this frame.
+            // Keep fractional position and velocity separate from pixel snapping.
+            const auto advance = [&](float &position, float &velocity, float goal, float rate) {
+                const float decay = std::exp(-rate * dt);
+                const float distance = position - goal;
+                const float momentum = velocity + rate * distance;
+                position = goal + (distance + momentum * dt) * decay;
+                velocity = (velocity - rate * momentum * dt) * decay;
+            };
+            advance(cameraPosition.x, cameraVelocity.x, target.x, horizontalFollowRate);
+            advance(cameraPosition.y, cameraVelocity.y, target.y, verticalFollowRate);
+            const Vector2 bounded{
+                follow(cameraPosition.x, world.x, world.width, viewWidth / 2),
+                follow(cameraPosition.y, world.y, world.height, worldViewport.height / (2 * camera.zoom))
+            };
+            if (bounded.x != cameraPosition.x) cameraVelocity.x = 0;
+            if (bounded.y != cameraPosition.y) cameraVelocity.y = 0;
+            cameraPosition = bounded;
+        }
+        camera.target = SnapToPixels(cameraPosition);
     }
 
     void Level::DrawScene(const Resources &resources, const GameConfig &config) const {
@@ -511,6 +588,7 @@ namespace rage {
                 DrawWorldFront(resources);
             });
             jumpParticles.SubmitSprites(queue, camera.zoom);
+            queue.Submit(Layer::Middle, [this] { debris.Draw(); });
             if (IsDying())
                 queue.Submit(Layer::Middle, [&] { deathEffect.Draw(resources, playerAnimator, playerFacing); });
             else if (ShowPlayer()) SubmitPlayer(queue, resources);
@@ -524,10 +602,11 @@ namespace rage {
     }
 
     void Level::DrawUi(const Resources &resources, const GameConfig &config) const {
+        DrawRectangleRec({0, worldViewport.height, canvasWidth, canvasHeight - worldViewport.height}, theme::background);
         DrawPlayerCard(resources, player, config, RecoveringStamina());
         DrawHud(resources);
         if (!currentCue.text.empty())
-            dialogue.Draw(resources, {40, worldViewport.height, 1520, 162}, currentCue.speaker.c_str(), currentCue.fontSize,
+            dialogue.Draw(resources, {40, 714, 1520, 162}, currentCue.speaker.c_str(), currentCue.fontSize,
                           currentCue.allowSkip, currentCue.allowReplay);
     }
 

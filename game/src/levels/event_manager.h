@@ -25,6 +25,7 @@ namespace rage {
         // When supplied, a matching notification is also required.
         std::function<bool(const EventNotification &)> matchesNotification = {};
         bool repeatable = false;
+        bool runDuringDeath = false; // Environmental completion events can keep running.
     };
 
     class EventManager {
@@ -39,7 +40,7 @@ namespace rage {
 
         // Runs in registration order. Notifications are available to every event for
         // one update, with at most one execution per event. Callback posts wait for the next update.
-        void Update();
+        void Update(bool duringDeath = false);
         void Notify(EventNotification notification);
         void Reset();
 

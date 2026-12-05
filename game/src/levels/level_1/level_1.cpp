@@ -761,7 +761,7 @@ namespace rage {
                               "dodge birds on the poles, cross live wires, duck flying pigs (hold S or Shift), "
                               "dodge falling stars, then ride the rainbow to campus.",
             .intro = {
-                .text = "School's down the road. Green means go. Obviously.",
+                .text = "School's down the road. Jump the bins. Green means go. Obviously.",
                 .speaker = "The Entity",
                 .speedMultiplier = 1.0f,
                 .startDelay = 0.0f,
@@ -881,20 +881,16 @@ namespace rage {
         collisionCooldown = 0.0f;
         roadSpringEndsAt = 0.0f;
         slideProgress = 0.0f;
-        collisionCount = 0;
         roadCheckpointReached = false;
         skyCheckpointReached = false;
         sliding = false;
         slideFinished = false;
-        campusReached = false;
         SyncObjects();
     }
 
-    void Level1::Hit(const char* notification, Vector2 impulse) {
+    void Level1::Hit(Vector2 impulse) {
         const std::string source = GetPlayer().LastDamageSource();
         Die(source, impulse);
-        ++collisionCount;
-        Events().Notify({notification, static_cast<std::uint64_t>(collisionCount)});
     }
 
     void Level1::OnPlayerDeath() {
@@ -994,7 +990,7 @@ namespace rage {
         }
         if (anvil->IsActive() && !Objects().IsActive(exitId) && !IsComplete()) {
             if (ScriptContact(anvilId, anvil->CollisionBounds())) {
-                Hit("level1.anvil_hit");
+                Hit();
                 return;
             }
             if (anvil->IsTriggered()) {
@@ -1003,7 +999,7 @@ namespace rage {
                 ActivateObject(exitId);
             }
         }
-        if (ScriptContact("campus-fall", {0, 1564, 7550, 1000})) Hit("level1.fall_hit");
+        if (ScriptContact("campus-fall", {0, 1564, 7550, 1000})) Hit();
     }
 
     void Level1::OnUpdate(float dt, const InputFrame& input) {
@@ -1101,6 +1097,7 @@ namespace rage {
         UpdatePigs(dt);
         // Slide motion stays inside the level rather than changing shared movement code.
         if (sliding) {
+            if (IsDying()) return;
             slideProgress = std::min(1.0f, slideProgress + dt / slideDuration);
             MutablePlayer().Reset(SlidePoint(slideProgress));
             if (slideProgress >= 1.0f) {
@@ -1228,7 +1225,7 @@ namespace rage {
         const bool trashHit = ScriptContact("trash-can", trashCan);
         const bool hydrantHit = ScriptContact("hydrant", hydrant);
         if (trashHit || hydrantHit) {
-            Hit("level1.obstacle_hit");
+            Hit();
             return;
         }
         // Cars approach from the RIGHT and move LEFT across the roadway.
@@ -1236,7 +1233,7 @@ namespace rage {
             for (const auto& car : traffic) {
                 const Rectangle visibleCar = VisibleRoadCar(car.bounds);
                 if (ScriptContact("traffic-" + std::to_string(&car - traffic.data()), visibleCar, CollisionType::Hazard, visibleCar.width > 0)) {
-                    Hit("level1.traffic_hit", {car.speed * 1.6f, -360});
+                    Hit({car.speed * 1.6f, -360});
                     return;
                 }
             }
@@ -1248,7 +1245,7 @@ namespace rage {
             const bool standingOnWire = ScriptContact("live-wire-" + std::to_string(i),
                 {wire.x, wire.y - 4, wire.width, 4}, CollisionType::Hazard, GetPlayer().Grounded());
             if (standingOnWire) {
-                Hit("level1.wire_hit");
+                Hit();
                 return;
             }
         }
@@ -1256,7 +1253,7 @@ namespace rage {
             const Rectangle body{pig.bounds.x + 5 * pigScale, pig.bounds.y + 6 * pigScale,
                                  78 * pigScale, 29 * pigScale};
             if (ScriptContact("pig-" + std::to_string(pig.id), body)) {
-                Hit("level1.pig_hit", {-pig.speed * 1.4f, -300});
+                Hit({-pig.speed * 1.4f, -300});
                 return;
             }
         }
@@ -1264,20 +1261,20 @@ namespace rage {
             const float radius = GasRadius(puff.age);
             if (ScriptContact("pig-gas-" + std::to_string(puff.id),
                 {puff.center.x - radius, puff.center.y - radius, 2 * radius, 2 * radius})) {
-                Hit("level1.pig_gas_hit");
+                Hit();
                 return;
             }
         }
         for (const auto& star : stars) {
             if (ScriptContact("star-" + std::to_string(&star - stars.data()),
                 {star.x - starHitWidth / 2, star.y - 18.0f, starHitWidth, 38.0f}, CollisionType::Hazard, star.falling)) {
-                Hit("level1.star_hit");
+                Hit();
                 return;
             }
         }
         // No collision floor exists beneath the suspended sky section.
         if (ScriptContact("sky-fall", {0, 1564, 7200, 1000})) {
-            Hit("level1.fall_hit");
+            Hit();
         }
     }
 

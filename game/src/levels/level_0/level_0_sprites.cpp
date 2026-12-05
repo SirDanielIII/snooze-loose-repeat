@@ -41,16 +41,19 @@ namespace rage {
             {"bed","student_bed"}, {"sleeper","student_sleeping"}, {"laundry-*","laundry"},
             {"hall-light","ceiling_light"}, {"hall-leak","puddle"}, {"water-*","live_water"},
             {"toilet","toilet"}, {"sink","bath_sink"}, {"shelf","bath_shelf"},
-            {"vent-floor","vent_duct"}, {"vent-roof","vent_ceiling"}, {"kitchen-counter","counter"},
+            {"shower","shower"}, {"bath-shelf","bath_shelf"},
+            {"vent-floor","vent_duct"}, {"vent-roof*","vent_ceiling"}, {"kitchen-counter","counter"},
             {"vent-anvil","anvil"},
             {"kitchen-table","table"}, {"chair","kitchen_chair"}, {"kitchen-island","island"},
             {"kitchen-light","ceiling_light"}, {"toaster","toaster"}, {"fireplace","fireplace_monster"},
+            {"fridge","fridge"}, {"stove","stove"}, {"dishwasher","dishwasher"}, {"microwave","microwave"},
+            {"kitchen-shelf","kitchen_shelf"}, {"fireplace-shelf","fireplace_shelf"}, {"hearth-stool","stool"},
+            {"hearth-coals","hot_coals"},
             {"fire-pillar-*","fire_pillar"}, {"fire-breath","fire_breath"}, {"gas","garage_gas"},
             {"gas-line","gas_line"},
-            {"workbench","workbench"}, {"car-blue","parked_car"}, {"car-trunk","car_trunk"},
-            {"car-seat","car_interior"}, {"car-hood","car_hood"}, {"roof-panel","car_roof_panel"},
-            {"garage-pipe","loose_pipe"}, {"key-pocket","garage_key"}, {"garage-door","garage_shutter"},
-            {"doorstep","garage_step"}, {"side-door","gas_cupboard"}
+            {"workbench","workbench"}, {"car-blue","parked_car"}, {"car-green","parked_car"},
+            {"key-light","ceiling_light"}, {"key-pocket","garage_key"}, {"garage-door","garage_shutter"},
+            {"doors-trap","house_door"}, {"side-door","house_door"}, {"side-room-ceiling","house_wall"}
         };
     }
 
@@ -83,21 +86,54 @@ namespace rage {
             Block(b, porcelain);
             DrawRectangleRec({b.x + 6, b.y + 4, b.width - 12, 3}, ink);
         });
-        SetStandIn("garage-pipe", [](Rectangle b) { Block(b, porcelain); });
+        SetStandIn("shower", [](Rectangle b) {
+            Block(b, porcelain);
+            DrawRectangleRec({b.x + 6, b.y + 10, b.width - 12, b.height - 18}, {72, 116, 131, 255});
+            DrawRectangleRec({b.x + 8, b.y + 10, 4, b.height - 18}, mint);
+            DrawRectangleRec({b.x + 8, b.y + 12, 24, 4}, porcelain);
+        });
+        for (const char *id : {"fridge", "dishwasher", "stove", "microwave"})
+            SetStandIn(id, [id = std::string(id)](Rectangle b) {
+                Block(b, porcelain);
+                if (id == "fridge") {
+                    DrawRectangleRec({b.x + 3, b.y + 48, b.width - 6, 3}, ink);
+                    DrawRectangleRec({b.x + 12, b.y + 64, 4, 24}, ink);
+                } else if (id == "stove") {
+                    Block({b.x + 8, b.y + 18, b.width - 16, b.height - 26}, ink);
+                    for (float x : {b.x + 20, b.x + b.width - 28}) Block({x, b.y + 3, 12, 6}, ember);
+                } else {
+                    Block({b.x + 8, b.y + 12, b.width - 16, b.height - 20}, {58, 76, 89, 255});
+                    DrawRectangleRec({b.x + b.width - 16, b.y + 18, 3, 12}, brass);
+                }
+            });
+        SetStandIn("fireplace-shelf", [this](Rectangle b) {
+            Block(b, wood);
+            const int cracks = static_cast<int>(shelfSeconds / 0.2f);
+            for (int i = 0; i < cracks; ++i) {
+                const float x = b.x + 24 + i * 28;
+                DrawLineEx({x, b.y}, {x + 5, b.y + 8}, 2, ink);
+                DrawLineEx({x + 5, b.y + 8}, {x + 2, b.y + b.height}, 2, ink);
+            }
+        });
+        SetStandIn("hearth-coals", [](Rectangle b) {
+            Block(b, ink);
+            for (float x = b.x + 4; x < b.x + b.width - 8; x += 16)
+                Block({x, b.y + 4, 10, 10}, ember);
+        });
         SetStandIn("chair", [](Rectangle b) {
             Block({b.x, b.y, b.width, 10}, wood);
             for (float x : {b.x + 4, b.x + b.width - 12})
                 Block({x, b.y + 10, 8, b.height - 10}, wood);
         });
-        for (const char *id : {"vent-floor", "vent-roof", "car-seat", "doorstep"})
+        for (const char *id : {"vent-floor", "vent-roof", "vent-roof-high"})
             SetStandIn(id, [](Rectangle b) { Slats(b, {96, 117, 130, 255}); });
-        for (const char *id : {"car-hood", "car-trunk", "roof-panel", "car-blue"})
+        for (const char *id : {"car-green", "car-blue"})
             SetStandIn(id, [](Rectangle b) { Block(b, {74, 130, 155, 255}); });
         SetStandIn("laundry-blue", [](Rectangle b) { Slats(b, mint); });
         SetStandIn("laundry-red", [](Rectangle b) { Slats(b, {184, 104, 135, 255}); });
         for (const char *id : {"water-bath", "water-kitchen", "hall-leak"})
             SetStandIn(id, [](Rectangle b) { Liquid(b, {70, 162, 199, 255}); });
-        for (const char *id : {"hall-light", "kitchen-light"})
+        for (const char *id : {"hall-light", "kitchen-light", "key-light"})
             SetStandIn(id, [](Rectangle b) { Block(b, brass); DrawRectangleRec({b.x + 5, b.y + b.height - 4, b.width - 10, 4}, RAYWHITE); });
         SetStandIn("gas", [](Rectangle b) { Liquid(b, {149, 169, 85, 255}); });
         SetStandIn("gas-line", [this](Rectangle b) {
@@ -116,12 +152,21 @@ namespace rage {
         });
         for (const char *id : {"fire-pillar-a", "fire-pillar-b", "fire-pillar-c", "fire-breath"})
             SetStandIn(id, [](Rectangle b) { Block(b, ember); DrawRectangleRec({b.x + 4, b.y + 6, b.width - 8, b.height - 8}, brass); });
-        SetStandIn("garage-door", [this](Rectangle b) { Slats(b, Objects().IsActive("exit-garage") ? ink : mint); });
-        SetStandIn("side-door", [](Rectangle b) { Block(b, wood); DrawCircleV({b.x + b.width - 10, b.y + 55}, 4, brass); });
+        SetStandIn("garage-door", [](Rectangle b) { Slats(b, mint); });
+        SetStandIn("doors-trap", [](Rectangle b) {
+            Block(b, wood);
+            DrawRectangleRec({b.x + b.width / 2, b.y + 3, 3, b.height - 6}, ink);
+            DrawRectangleRec({b.x + b.width / 2 - 8, b.y + 54, 4, 4}, brass);
+        });
+        SetStandIn("side-door", [this](Rectangle b) {
+            Block(b, Objects().IsActive("exit-garage") ? ink : wood);
+            DrawRectangleRec({b.x + b.width - 12, b.y + 55, 4, 4}, brass);
+        });
         SetStandIn("key-pocket", [](Rectangle b) {
-            DrawRing({b.x + 11, b.y + 8}, 4, 7, 0, 360, 16, brass);
-            DrawRectangleRec({b.x + 16, b.y + 6, 19, 4}, brass);
-            DrawRectangleRec({b.x + 29, b.y + 9, 5, 5}, brass);
+            const float y = b.y + b.height - 10;
+            DrawRing({b.x + 11, y}, 4, 7, 0, 360, 16, brass);
+            DrawRectangleRec({b.x + 16, y - 2, 19, 4}, brass);
+            DrawRectangleRec({b.x + 29, y + 1, 5, 5}, brass);
         });
     }
 
@@ -136,14 +181,16 @@ namespace rage {
         };
         room({0, 0, 578, 680}, {68, 61, 84, 255}, "BEDROOM", {212, 552});
         room({578, 0, 402, 680}, {68, 74, 78, 255}, "HALL", {754, 584});
-        room({980, 0, 1150, 680}, {49, 83, 91, 255}, "BATHROOM", {1000, 563});
-        room({1570, 720, 730, 450}, {63, 86, 82, 255}, "KITCHEN   < ", {2070, 989});
+        room({980, 0, 1950, 680}, {49, 83, 91, 255}, "BATHROOM", {1000, 563});
+        room({1570, 720, 1530, 450}, {63, 86, 82, 255}, "KITCHEN   < ", {2870, 989});
         room({925, 720, 645, 450}, {89, 61, 63, 255}, "LIVING ROOM   < ", {1350, 1028});
-        room({0, 720, 925, 450}, {63, 66, 82, 255}, "GARAGE   < ", {779, 1036});
-        r.DrawText("VENT  >", {1596, 395}, 14, 1, brass);
-        r.DrawText("S + SPACE", {1490, 518}, 13, 1, porcelain);
-        r.DrawText("POINT B", {171, 923}, 16, 1, brass);
-        r.DrawText("EXIT", {31, 1053}, 15, 1, brass);
+        room({-350, 720, 1275, 450}, {63, 66, 82, 255}, "GARAGE   < ", {779, 1036});
+        room({-1000, 1010, 650, 160}, {43, 46, 62, 255}, "", {-1000, 1010});
+        r.DrawText("VENT  >", {1870, 395}, 14, 1, brass);
+        r.DrawText("S + SPACE", {1800, 518}, 13, 1, porcelain);
+        r.DrawText("GARAGE", {10, 1044}, 14, 1, brass);
+        r.DrawText("DOORS", {291, 1044}, 14, 1, brass);
+        r.DrawText("EXIT", {-835, 1044}, 14, 1, brass);
         const auto pilot = [&](const char *id, float ignition) {
             auto b = Objects().Get(id)->Bounds();
             DrawRectangleRec({b.x, 1166, b.width, 4}, fireClock >= ignition - 0.3f && fireClock < ignition ? brass : ink);
@@ -176,7 +223,8 @@ namespace rage {
             const int seconds = static_cast<int>(std::ceil(std::max(0.0f, garageDeadline - ElapsedSeconds())));
             const auto body = GetPlayer().Bounds();
             const char *action = hasKey ? "KEY IN HAND" : "GAS LEAK";
-            if (CheckCollisionRecs(body, Objects().Get("side-door")->Bounds())) action = "E  OPEN EXIT";
+            if (CheckCollisionRecs(body, Objects().Get("garage-door")->Bounds()) ||
+                CheckCollisionRecs(body, Objects().Get("doors-trap")->Bounds())) action = "E  OPEN";
             if (CheckCollisionRecs(body, Objects().Get("exit-garage")->Bounds()))
                 action = Objects().IsActive("exit-garage") ? "W  LEAVE" : hasKey ? "E  UNLOCK" : "LOCKED";
             label = TextFormat("%s    %02ds", action, seconds);

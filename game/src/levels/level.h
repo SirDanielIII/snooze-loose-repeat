@@ -13,6 +13,7 @@
 #include "player/player.h"
 #include "player/jump_particles.h"
 #include "player/death_effect.h"
+#include "engine/graphics/pixel_debris.h"
 #include "ui/dialogue/dialogue.h"
 #include "engine/resources/resources.h"
 #include <memory>
@@ -132,9 +133,10 @@ namespace rage {
         virtual bool ShowPlayer() const { return true; }
         void Die(std::string source, Vector2 impulse = {});
         virtual void OnPlayerDeath() {}
-        virtual void OnDeathUpdate() {}
+        virtual void OnDeathUpdate(float) {}
         virtual void OnRespawn() { player.Reset(respawnPoint); }
-        virtual float CameraVerticalOffset() const { return 12.0f; }
+        virtual float CameraVerticalOffset() const { return -18.0f; }
+        virtual Vector2 CameraFocus() const;
         virtual bool RecoveringStamina() const { return false; }
         // Scripted animation supplies geometry/identity; detection and entry tracking
         // still use the shared system. Call each frame while the shape exists.
@@ -151,6 +153,7 @@ namespace rage {
         bool ActivateObject(const std::string &id);
         bool DeactivateObject(const std::string &id);
         bool StartObjectFall(const std::string &id);
+        void ShatterObject(const std::string &id, Color color, float floorY);
         GameObject *SpawnObject(const GameObjectDefinition &definition) { return objects.Spawn(definition); }
         // Moves object `id` so its box's top-left is at the top-left of `bounds`. Used to keep
         // an art-only object on a hitbox the level's own script moves (see Level 1's
@@ -204,7 +207,8 @@ namespace rage {
         virtual void OnTrigger(GameObject &object);
 
     private:
-        void UpdateCamera();
+        void UpdateCamera(float dt = 0, bool snap = false);
+        void PublishObjectCompletions();
         void BeginDeath(Vector2 impulse = {});
         bool CheckHazardsAndTriggers();
         void RefreshColliders();
@@ -224,12 +228,17 @@ namespace rage {
         Player player;
         JumpParticles jumpParticles;
         DeathEffect deathEffect;
+        PixelDebris debris;
         std::string crushingObject;
         Vector2 deathPosition{};
         Vector2 crushingObjectPosition{};
         mutable RenderQueue renderQueue; // Flush empties jobs but retains per-layer storage.
         DialogueBox dialogue;
         Camera2D camera = {};
+        Vector2 cameraPosition{};
+        Vector2 cameraVelocity{};
+        float cameraLookDirection = 0;
+        float cameraLookAhead = 0;
         DialogueCue currentCue;
         bool requestedThisFrame = false;
         bool revealStarted = false;

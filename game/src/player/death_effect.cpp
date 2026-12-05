@@ -17,7 +17,7 @@ namespace rage {
         if (source.find("traffic") != source.npos || source.find("car") != source.npos ||
             source.starts_with("pig-") || source.starts_with("star-")) return DeathKind::Impact;
         if (source.find("wire") != source.npos || source.starts_with("water")) return DeathKind::Electric;
-        if (source.starts_with("fire")) return DeathKind::Fire;
+        if (source.starts_with("fire") || source == "hearth-coals") return DeathKind::Fire;
         return DeathKind::Fall;
     }
 

@@ -54,7 +54,7 @@ namespace rage {
         void OnReset() override;
         void OnRespawn() override;
         void OnPlayerDeath() override;
-        void OnDeathUpdate() override { SyncObjects(); }
+        void OnDeathUpdate(float dt) override { UpdateScript(dt, {}); SyncObjects(); }
         void OnUpdate(float dt, const InputFrame& input) override;
         void OnTrigger(GameObject& object) override;
         void UpdateScript(float dt, const InputFrame& input);
@@ -74,7 +74,7 @@ namespace rage {
         void SubmitSprites(RenderQueue& queue, const Resources& resources) const override;
         void DrawHud(const Resources& resources) const override;
         std::vector<Event> CreateEvents();
-        void Hit(const char* notification, Vector2 impulse = {});
+        void Hit(Vector2 impulse = {});
         void ResetTraffic();
         void CheckHazards(float dt);
         void ResetStars();
@@ -100,13 +100,11 @@ namespace rage {
         float slideProgress = 0.0f;
         float chickenX = 0.0f;
         float anvilLandedAt = 0.0f;
-        int collisionCount = 0;
         bool roadCheckpointReached = false;
         bool skyCheckpointReached = false;
         bool pileupStarted = false;
         bool pileupSettled = false;
         bool sliding = false;
         bool slideFinished = false;
-        bool campusReached = false;
     };
 }

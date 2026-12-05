@@ -23,7 +23,7 @@ Open **Level Select** from the main or pause menu to load a stage directly for t
 
 `ui/menus/menus.cpp` creates buttons that send a `StartLevel` action with the chosen `LevelId`. `Game::Apply` in `main.cpp` handles that action: it calls `CreateLevel`, replaces the active scene, and enters the Playing screen. `CreateLevel` in `main.cpp` constructs the registered stage class and calls `Reset`.
 
-The garage shutter in Level 0 advances to Level 1 and saves the unlock. The `exit-level1` trigger in Level 1 advances to Level 2. The marked rooftop door `exit-level2` advances to Level 3.
+The hidden side door beyond the garage traps in Level 0 advances to Level 1 and saves the unlock. The `exit-level1` trigger in Level 1 advances to Level 2. The marked rooftop door `exit-level2` advances to Level 3.
 
 ## Layout
 

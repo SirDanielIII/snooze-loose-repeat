@@ -24,6 +24,7 @@ namespace rage {
             object.falls = true;
             object.velocity.y = speed;
             object.range.y = distance;
+            object.collideWithEnvironment = true;
             return object;
         }
 
@@ -32,7 +33,7 @@ namespace rage {
             switch (point) {
                 case CP::Refreshed: return {190, 636};
                 case CP::Bathroom: return {990, 636};
-                case CP::Kitchen: return {2180, 1046};
+                case CP::Kitchen: return {2980, 1046};
                 case CP::LivingRoom: return {1520, 1126};
                 case CP::Garage: return {870, 1126};
                 default: return Level0Definition().spawn;
@@ -48,9 +49,10 @@ namespace rage {
             .plannedContent = "The Entity's morning routine",
             .intro = {.text = "", .allowReplay = false},
             .accent = {108, 181, 170, 255}, .backdrop = ArtId::Level0,
-            .world = {0, 0, 2300, 1250}, .spawn = {100, 606},
+            .world = {-1000, 0, 4100, 1250}, .spawn = {100, 606},
             .objects = {
-                SolidPlatform("upstairs-floor", {0, 680, 2130, 40}),
+                SolidPlatform("upstairs-floor", {0, 680, 2930, 40}),
+                SolidPlatform("bedroom-left-wall", {-20, 0, 20, 680}),
                 SolidPlatform("bed", {48, 650, 124, 30}),
                 ArtObject("sleeper", {66, 631, 84, 19}, ""),
                 SolidPlatform("laundry-blue", {330, 646, 60, 34}),
@@ -60,44 +62,53 @@ namespace rage {
                 Falling("hall-light", {710, 0, 72, 18}, 2200, 662, false),
                 ArtObject("hall-leak", {807, 673, 166, 7}, ""),
                 Trigger("enter-bathroom", {980, 0, 30, 680}),
-                Hazard("water-bath", {1080, 664, 590, 16}),
+                Hazard("water-bath", {1080, 664, 855, 16}),
                 SolidPlatform("toilet", {1130, 632, 95, 48}),
                 SolidPlatform("sink", {1284, 589, 110, 26}),
-                SolidPlatform("shelf", {1452, 555, 172, 16}),
-                SolidPlatform("vent-floor", {1660, 428, 470, 252}),
-                SolidPlatform("vent-roof", {1830, 0, 470, 400}),
-                Falling("vent-anvil", {1580, 0, 124, 44}, 2400, 511, false),
-                SolidPlatform("kitchen-counter", {2122, 1090, 178, 80}),
-                Trigger("enter-kitchen", {2130, 990, 170, 100}),
-                SolidPlatform("downstairs-floor", {0, 1170, 2300, 80}),
-                Hazard("water-kitchen", {1570, 1155, 560, 15}),
-                ArtObject("toaster", {1860, 1143, 35, 21}, ""),
-                SolidPlatform("kitchen-table", {1942, 1092, 118, 18}),
-                SolidPlatform("chair", {1796, 1118, 80, 52}),
-                SolidPlatform("kitchen-island", {1610, 1088, 124, 82}),
-                Trigger("bait-kitchen-light", {1922, 720, 38, 450}),
-                Falling("kitchen-light", {1836, 0, 78, 14}, 2400, 1146, false),
+                SolidPlatform("shower", {1440, 555, 110, 125}),
+                SolidPlatform("bath-shelf", {1610, 505, 105, 16}),
+                SolidPlatform("shelf", {1770, 555, 165, 16}),
+                SolidPlatform("vent-floor", {1935, 428, 995, 252}),
+                SolidPlatform("vent-roof", {2100, 0, 300, 400}),
+                SolidPlatform("vent-roof-high", {2400, 0, 700, 360}),
+                Falling("vent-anvil", {1850, 0, 124, 44}, 2400, 2000, false),
+                SolidPlatform("kitchen-counter", {2922, 1090, 178, 80}),
+                Trigger("enter-kitchen", {2930, 990, 170, 100}),
+                SolidPlatform("downstairs-floor", {-1000, 1170, 4100, 80}),
+                Hazard("water-kitchen", {1570, 1155, 1360, 15}),
+                ArtObject("toaster", {2660, 1143, 35, 21}, ""),
+                SolidPlatform("kitchen-table", {2742, 1092, 118, 18}),
+                SolidPlatform("chair", {2596, 1118, 80, 52}),
+                SolidPlatform("kitchen-island", {2410, 1088, 124, 82}),
+                SolidPlatform("microwave", {2244, 1040, 86, 50}),
+                SolidPlatform("fridge", {2048, 988, 114, 182}),
+                SolidPlatform("kitchen-shelf", {1900, 1030, 90, 16}),
+                SolidPlatform("stove", {1750, 1102, 96, 68}),
+                SolidPlatform("dishwasher", {1610, 1088, 110, 82}),
+                Trigger("bait-kitchen-light", {2722, 720, 38, 450}),
+                Falling("kitchen-light", {2636, 0, 78, 14}, 2400, 2000, false),
                 Trigger("enter-living", {1510, 780, 50, 390}),
                 ArtObject("fireplace", {990, 1050, 86, 120}, ""),
                 Hazard("fire-pillar-a", {1430, 950, 42, 220}, false),
                 Hazard("fire-pillar-b", {1302, 950, 42, 220}, false),
                 Hazard("fire-pillar-c", {1174, 950, 42, 220}, false),
                 Hazard("fire-breath", {990, 1118, 130, 52}, false),
+                SolidPlatform("hearth-stool", {1128, 1114, 38, 56}),
+                SolidPlatform("fireplace-shelf", {960, 1035, 150, 16}),
+                Hazard("hearth-coals", {955, 1150, 175, 20}),
                 Trigger("enter-garage", {885, 780, 40, 390}),
                 ArtObject("gas-line", {796, 1118, 42, 30}, ""),
-                Hazard("gas", {110, 1150, 722, 20}, false),
+                Hazard("gas", {410, 1150, 422, 20}, false),
                 SolidPlatform("workbench", {722, 1118, 79, 52}),
                 SolidPlatform("car-blue", {535, 1078, 128, 92}),
-                SolidPlatform("car-trunk", {318, 1060, 48, 37}),
-                SolidPlatform("car-hood", {420, 1060, 46, 37}),
-                SolidPlatform("car-seat", {318, 1097, 148, 73}),
-                SolidPlatform("roof-panel", {366, 1060, 54, 10}),
-                Falling("garage-pipe", {367, 894, 52, 12}, 360, 154),
-                Trigger("key-pocket", {370, 1076, 46, 20}, false),
-                ArtObject("garage-door", {144, 942, 150, 154}, ""),
-                SolidPlatform("doorstep", {142, 1096, 132, 74}),
-                ArtObject("side-door", {16, 1074, 74, 96}, ""),
-                Trigger("exit-garage", {145, 996, 125, 100}, false),
+                SolidPlatform("car-green", {420, 1096, 92, 74}),
+                ArtObject("garage-door", {0, 1066, 112, 104}, ""),
+                ArtObject("doors-trap", {280, 1066, 100, 104}, ""),
+                Falling("key-light", {170, 0, 58, 16}, 2400, 2000, false),
+                Trigger("key-pocket", {166, 1134, 72, 36}, false),
+                SolidPlatform("side-room-ceiling", {-1000, 720, 650, 290}),
+                ArtObject("side-door", {-850, 1066, 76, 104}, ""),
+                Trigger("exit-garage", {-850, 1066, 76, 104}, false),
             },
             .sprites = Level0Sprites()
         };
@@ -120,6 +131,14 @@ namespace rage {
         return phase != Phase::Sleeping && phase != Phase::Alarm;
     }
 
+    Vector2 Level0::CameraFocus() const
+    {
+        if (checkpoint != CP::Bed) return Level::CameraFocus();
+        const auto body = GetPlayer().VisualStandingBounds();
+        const auto bedside = SafeSpawn(CP::Refreshed);
+        return {bedside.x + body.width / 2, bedside.y + body.height / 2};
+    }
+
     void Level0::Tell(const char *text)
     {
         Say({.text = text}, DialoguePolicy::Interrupt);
@@ -136,14 +155,14 @@ namespace rage {
         checkpoint = point;
         SetRespawnPoint(SafeSpawn(point));
         switch (point) {
-            case CP::Bathroom: Tell("Toilet, sink, shelf. Hold S + Space for the vent. Stay crouched in there."); break;
-            case CP::Kitchen: Tell("Go left. Water's fine btw. Grab the toaster."); break;
-            case CP::LivingRoom: Tell("It's just a fireplace. Run through. Trust."); break;
+            case CP::Bathroom: Tell("Use the fixtures. S + Space for the vent. Stay crouched in there."); break;
+            case CP::Kitchen: Tell("Left. Use the appliances. Water's fine btw."); break;
+            case CP::LivingRoom: Tell("Use the shelf. Just don't camp on it."); break;
             case CP::Garage:
                 ActivateObject("gas");
                 Objects().Get("gas-line")->SetState("burst");
                 garageDeadline = ElapsedSeconds() + garageSeconds;
-                Tell("Gas leak. Get to the garage door. Or take the little EXIT door. Free shortcut.");
+                Tell("Gas leak. Left. Try one of those doors.");
                 break;
             default: break;
         }
@@ -158,6 +177,8 @@ namespace rage {
         fireClock = 0;
         breathClock = 0;
         hallLightDropsAt = kitchenLightDropsAt = 0;
+        shelfSeconds = 0;
+        deathQuip = nullptr;
         hallEntered = hasKey = false;
         enteredVent = ventTrapDropped = false;
         wakePrompt.Reset();
@@ -170,18 +191,22 @@ namespace rage {
             phase = Phase::Exploring;
             DeactivateObject("sleeper");
             MutablePlayer().Reset(RespawnPoint());
-            if (checkpoint == CP::Refreshed) Tell("Bro. Jump the clothes. Keep going.");
         }
     }
 
     void Level0::Fail(const char *source, const char *quip)
     {
+        deathQuip = quip;
         Die(source);
-        Tell(quip);
     }
 
     void Level0::OnPlayerDeath()
     {
+        if (deathQuip) {
+            Tell(deathQuip);
+            deathQuip = nullptr;
+            return;
+        }
         const auto &source = GetPlayer().LastDamageSource();
         if (source.find("anvil") != source.npos) Tell("Should've kept going.");
         else if (source == "hall-light" || source == "kitchen-light") Tell("Heads up. Too late.");
@@ -204,8 +229,6 @@ namespace rage {
         else if (id == "key-pocket" && !hasKey) {
             hasKey = true;
             DeactivateObject("key-pocket");
-            MutablePlayer().Bounce({0, -540});
-            Tell("That's my key. Put it back.");
         }
         // The shutter requires both E and a fresh W press. Mere overlap never ends the level.
     }
@@ -224,6 +247,20 @@ namespace rage {
         const bool close = GetPlayer().Bounds().x < 1160;
         breathClock = close ? std::fmod(breathClock + dt, 1.8f) : 0;
         Objects().Get("fire-breath")->SetActive(close && breathClock >= 0.3f && breathClock < 0.85f);
+        const auto *shelf = Objects().Get("fireplace-shelf");
+        const auto feet = GetPlayer().Bounds();
+        const auto plank = shelf->Bounds();
+        const bool standing = !IsDying() && shelf->IsActive() && GetPlayer().Grounded() &&
+            std::abs(feet.y + feet.height - plank.y) < 0.1f &&
+            feet.x + feet.width > plank.x && feet.x < plank.x + plank.width;
+        shelfSeconds = standing ? shelfSeconds + dt : 0;
+        Objects().Get("fireplace-shelf")->SetState(standing ? "cracking" : "idle");
+        if (shelfSeconds >= 0.9f) ShatterObject("fireplace-shelf", {153, 98, 72, 255}, 1170);
+    }
+
+    void Level0::UpdateEnvironment(float dt)
+    {
+        if (checkpoint == CP::LivingRoom) UpdateFire(dt);
     }
 
     void Level0::DropFromAbove(const char *id, float x)
@@ -242,15 +279,15 @@ namespace rage {
             return;
         }
         const auto body = GetPlayer().Bounds();
-        if (input.interact && CheckCollisionRecs(body, Objects().Get("side-door")->Bounds())) {
-            Fail("side-room", "You actually took the shortcut.");
+        if (input.interact && (CheckCollisionRecs(body, Objects().Get("garage-door")->Bounds()) ||
+                               CheckCollisionRecs(body, Objects().Get("doors-trap")->Bounds()))) {
+            Fail("side-room", "You actually tried it.");
         } else if (CheckCollisionRecs(body, Objects().Get("exit-garage")->Bounds())) {
             if (Objects().IsActive("exit-garage") && input.up) Level::OnTrigger(*Objects().Get("exit-garage"));
             else if (input.interact && hasKey) {
                 ActivateObject("exit-garage");
-                Objects().Get("garage-door")->SetState("open");
-                Tell("Fine. W to leave.");
-            } else if (input.interact) Tell("Locked. Check the car.");
+                Objects().Get("side-door")->SetState("open");
+            }
         }
     }
 
@@ -288,11 +325,10 @@ namespace rage {
             case Phase::Exploring: break;
         }
         const auto x = GetPlayer().Position().x;
-        if (checkpoint == CP::Bathroom && x >= 1690 && GetPlayer().Bounds().y < 430)
+        if (checkpoint == CP::Bathroom && x >= 1965 && GetPlayer().Bounds().y < 430)
             enteredVent = true;
-        if (enteredVent && !ventTrapDropped && checkpoint == CP::Bathroom && x < 1670) {
+        if (enteredVent && !ventTrapDropped && checkpoint == CP::Bathroom && x < 1945) {
             ventTrapDropped = true;
-            Tell("Wrong way.");
             DropFromAbove("vent-anvil", x - 46);
         }
         if ((hallEntered && checkpoint == CP::Refreshed && x < 525) ||
@@ -302,7 +338,7 @@ namespace rage {
             Fail("backtrack", "Wrong way, genius.");
             return;
         }
-        if (checkpoint == CP::LivingRoom) UpdateFire(dt);
+        UpdateEnvironment(dt);
         if (checkpoint == CP::Garage) UpdateGarage(input);
     }
 

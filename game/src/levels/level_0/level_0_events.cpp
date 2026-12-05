@@ -39,37 +39,28 @@ namespace rage {
         Events().RegisterEvent({
             .id = "loose-kitchen-light",
             .condition = [this] { return ElapsedSeconds() >= kitchenLightDropsAt; },
-            .execute = [this] { DropFromAbove("kitchen-light", 1836); },
+            .execute = [this] { DropFromAbove("kitchen-light", 2636); },
             .dependencies = {"bait-kitchen-light"}
         });
-        for (const std::string id : {"hall-light", "kitchen-light"}) Events().RegisterEvent({
+        for (const std::string id : {"hall-light", "kitchen-light", "key-light"}) Events().RegisterEvent({
             .id = id + "-shatters",
-            .execute = [this, id] { DeactivateObject(id); },
+            .execute = [this, id] {
+                const auto b = Objects().Get(id)->Bounds();
+                ShatterObject(id, {203, 194, 150, 255}, b.y + b.height);
+                if (id == "key-light") ActivateObject("key-pocket");
+            },
             .matchesNotification = [id](const EventNotification &n) {
                 return n.topic == objectEvents::actionCompleted && n.objectId == id;
-            }
+            },
+            .runDuringDeath = true
         });
         Events().RegisterEvent({
-            .id = "loose-garage-pipe",
+            .id = "key-light-drop",
             .condition = [this] {
                 return phase == Phase::Exploring && checkpoint == TutorialCheckpoint::Garage &&
-                       GetPlayer().Position().x < 285;
+                       GetPlayer().Position().x < 292;
             },
-            .execute = [this] { StartObjectFall("garage-pipe"); }
-        });
-        Events().RegisterEvent({
-            .id = "open-car-roof",
-            .condition = [this] { return phase == Phase::Exploring; },
-            .execute = [this] {
-                DeactivateObject("garage-pipe");
-                DeactivateObject("roof-panel");
-                ActivateObject("key-pocket");
-                Tell("Ignore the hole. Nothing in there.");
-            },
-            .dependencies = {"loose-garage-pipe"},
-            .matchesNotification = [](const EventNotification &n) {
-                return n.topic == objectEvents::actionCompleted && n.objectId == "garage-pipe";
-            }
+            .execute = [this] { DropFromAbove("key-light", 170); }
         });
     }
 }

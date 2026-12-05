@@ -15,6 +15,8 @@ public:
     explicit ScriptedTestLevel(const LevelDefinition& definition) : Level(definition) {}
     using Level::Events;
     using Level::Say;
+    using Level::Die;
+    using Level::MutablePlayer;
     int resets = 0;
     int updates = 0;
 private:
@@ -159,6 +161,7 @@ void TestBedroomOpening()
     Game game(config);
     game.Update(0, ClickAction(game, ActionKind::StartLevel));
     const auto &level = *game.ActiveLevel();
+    const auto sleepingCamera = level.Camera().target;
     game.Update(0.5f, {.move = 1, .jump = true, .interact = true});
     Check(level.AmbientSound().empty() && level.GetPlayer().Position().x == level.Definition().spawn.x,
           "Input woke or moved the sleeping player before the alarm");
@@ -169,6 +172,8 @@ void TestBedroomOpening()
     Check(level.Objects().IsActive("sleeper"), "Woke before the eighth E press");
     game.Update(0, {.interact = true});
     const auto bedside = level.GetPlayer().Position();
+    Check(test::Near(level.Camera().target.x, sleepingCamera.x) && test::Near(level.Camera().target.y, sleepingCamera.y),
+          "Waking up moved the camera");
     Check(!level.Objects().IsActive("sleeper") && level.AmbientSound().empty() && bedside.x > level.Definition().spawn.x,
           "Wake did not swap the sleeper for the bedside player and silence the alarm");
     game.Update(0.2f, {.move = 1, .jump = true});
@@ -237,14 +242,148 @@ void TestAirborneCrush()
     }
 }
 
+void TestCameraFraming()
+{
+    GameConfig config;
+    auto definition = Level0Definition();
+    definition.world = {0, 0, 5000, 1500};
+    definition.spawn = {2400, 606};
+    definition.objects = {SolidPlatform("floor", {0, 650, 5000, 40})};
+    definition.sprites.clear();
+    float previousRunningLead = 0;
+    for (const int fps : {30, 60, 144}) {
+        ScriptedTestLevel scene(definition);
+        scene.Reset(config);
+        const float dt = 1.0f / fps;
+        const auto lead = [&] {
+            const auto body = scene.GetPlayer().VisualStandingBounds();
+            return scene.Camera().target.x - (body.x + body.width / 2);
+        };
+        const auto advance = [&](int frames, float move, bool continuous = true) {
+            for (int i = 0; i < frames; ++i) {
+                const float before = scene.Camera().target.x;
+                scene.Update(dt, {.move = move}, config);
+                Check(!continuous || std::abs(scene.Camera().target.x - before) < 1200 * dt + 1,
+                      "Camera snapped when its forward focus changed direction");
+                Check(scene.Camera().target.x >= 400 && scene.Camera().target.x <= 4600,
+                      "Camera moved beyond the world boundary");
+            }
+        };
+        const float start = scene.Camera().target.x;
+        advance(1, 1);
+        Check(scene.Camera().target.x >= start && scene.Camera().target.x - start < 8,
+              "Camera did not ease into the initial movement");
+        advance(fps / 10 - 1, 1);
+        Check(scene.Camera().target.x - start < 25, "Camera picked up movement too aggressively");
+        advance(fps / 2 - fps / 10, 1);
+        Check(lead() > 90 && lead() < 170, "Camera took too long to reveal space ahead of running");
+        if (previousRunningLead != 0)
+            Check(test::Near(lead(), previousRunningLead, 8), "Camera composition varied too much with frame rate");
+        previousRunningLead = lead();
+
+        advance(1, -1);
+        Check(scene.GetPlayer().Velocity().x > 0 && lead() > 0,
+              "Opposite input reversed the view before the player's momentum changed");
+        advance(fps * 3 / 5, -1);
+        Check(lead() < -85, "Camera did not reveal space ahead after reversing");
+        advance(fps, 0);
+        Check(lead() < -65 && lead() > -95, "Stopping discarded the last forward focus");
+        advance(fps / 2, 0.01f);
+        Check(lead() < -65, "Tiny movement swung the camera across the player");
+
+        scene.Reset(config);
+        scene.Update(0.25f, {}, config);
+        Check(test::Near(scene.Camera().target.x, start), "Restart retained the old camera lead or momentum");
+        config.gravity = 0;
+        scene.MutablePlayer().Reset({2400, 206});
+        scene.Update(0.05f, {}, config);
+        Check(scene.Camera().target.y > 450, "Camera followed a sudden high jump immediately");
+        advance(fps / 2, 0);
+        Check(std::abs(scene.Camera().target.y - (228 - 18)) < 10,
+              "Vertical camera follow took too long to catch up");
+        config.gravity = GameConfig{}.gravity;
+
+        scene.MutablePlayer().SetPosition({4900, 606});
+        advance(fps * 2, 1, false);
+        Check(test::Near(scene.Camera().target.x, 4600, 1), "Camera revealed space outside the right world edge");
+        scene.MutablePlayer().Reset({80, 606});
+        advance(fps * 2, -1, false);
+        Check(test::Near(scene.Camera().target.x, 400, 1), "Camera revealed space outside the left world edge");
+    }
+}
+
+void TestCameraAndDeathMotion()
+{
+    GameConfig config;
+    auto definition = Level0Definition();
+    definition.world = {0, 0, 3000, 1500};
+    definition.spawn = {700, 606};
+    definition.objects = {
+        SolidPlatform("floor", {0, 650, 3000, 40}),
+        {.id = "moving-prop", .type = ObjectType::Moving, .collision = CollisionType::None,
+         .position = {1000, 500}, .size = {50, 20}, .velocity = {80, 0}, .range = {500, 0}}
+    };
+    definition.sprites.clear();
+    ScriptedTestLevel scene(definition);
+    scene.Reset(config);
+    scene.Update(0.1f, {.move = 1}, config);
+    scene.MutablePlayer().Reset({1000, 206});
+    scene.Update(0.05f, {}, config);
+    Check(scene.Camera().target.y > 450, "Camera followed a sudden high jump immediately");
+    scene.Die("traffic");
+    const auto frozenCamera = scene.Camera().target;
+    const auto prop = scene.Objects().Get("moving-prop")->Position();
+    scene.Update(0.5f, {}, config);
+    Check(test::Near(scene.Objects().Get("moving-prop")->Position().x, prop.x + 40),
+          "World objects froze during a death");
+    Check(scene.Camera().target.x == frozenCamera.x && scene.Camera().target.y == frozenCamera.y,
+          "Camera chased the dying player");
+
+    config.highestUnlockedLevel = 1;
+    Game game(config);
+    game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+    game.Update(0, ClickAction(game, ActionKind::StartLevel, 1));
+    auto &player = const_cast<Player &>(game.ActiveLevel()->GetPlayer());
+    player.RecordDamageSource("traffic-1");
+    player.Kill();
+    game.Update(0, {});
+    const auto car = game.ActiveLevel()->Objects().Get("car-2")->Position();
+    for (int i = 0; i < 15; ++i) game.Update(1.0f / 60, {});
+    Check(game.ActiveLevel()->IsDying() && game.ActiveLevel()->Objects().Get("car-2")->Position().x < car.x - 20,
+          "Level 1 traffic stopped during the death animation");
+}
+
+void TestShelfCollapse()
+{
+    ConfigStore store;
+    Check(store.LoadFile(FindResourceDirectory() / "config.yaml", ConfigFile::Tuning), "Packaged tuning unavailable");
+    auto config = store.values;
+    config.gameStarted = true;
+    config.tutorialCheckpoint = TutorialCheckpoint::LivingRoom;
+    Game game(config);
+    game.Update(0, ClickAction(game, ActionKind::ContinueGame));
+    const auto &level = *game.ActiveLevel();
+    const_cast<Player &>(level.GetPlayer()).Reset({1030, 991}, config);
+    game.Update(0, {});
+    game.Update(0.5f, {});
+    Check(level.Objects().IsActive("fireplace-shelf") && level.Objects().Get("fireplace-shelf")->State() == "cracking",
+          "The loaded shelf did not warn before collapsing");
+    game.Update(0.45f, {});
+    Check(!level.Objects().IsActive("fireplace-shelf"), "The shelf supported the player past its breaking time");
+    game.Update(0.5f, {});
+    Check(level.IsDying() && level.GetPlayer().LastDamageSource() == "hearth-coals",
+          "Camping on the shelf did not drop the player into the coals");
+}
+
 // Drive the real controller toward a landing. Tap jump only on takeoff and brake
 // near the target so the next jump starts from a reproducible position.
 template <typename Update>
 void ReachPlayer(const Player &player, float x, bool jump, bool crouch, Update update, float dt = 1.0f / 60)
 {
-    for (int frame = 0; frame < 600; ++frame) {
+    for (int frame = 0; frame < static_cast<int>(30 / dt); ++frame) {
         const float delta = x - player.Position().x;
-        const float steer = std::clamp((delta - player.Velocity().x * 0.055f) / 14.0f, -1.0f, 1.0f);
+        const float steer = std::abs(delta) < 2 ? 0 :
+            std::clamp((delta - player.Velocity().x * 0.055f) / 14.0f, -1.0f, 1.0f);
         update(dt, {.move = steer, .jump = jump && frame == 0, .duck = crouch && (!jump || frame == 0)});
         if (player.IsDead()) break;
         if (player.Grounded() && std::abs(x - player.Position().x) < 2 && std::abs(player.Velocity().x) < 12) return;
@@ -273,7 +412,7 @@ void TestFireplaceFrameRates()
         game.Update(0, ClickAction(game, ActionKind::ContinueGame));
         const auto &level = *game.ActiveLevel();
         for (int i = 0; i < static_cast<int>(delay * fps); ++i) game.Update(dt, {});
-        const auto cross = [&](float waitAt, const char *id, float landAt) {
+        const auto cross = [&](float waitAt, const char *id, float landAt, bool jump = false) {
             Reach(game, waitAt, false, false, dt);
             bool sawFire = false;
             for (int i = 0; i < fps * 6; ++i) {
@@ -282,11 +421,11 @@ void TestFireplaceFrameRates()
                 else if (sawFire) break;
             }
             Check(sawFire && !level.Objects().IsActive(id), "Pillar has no opening");
-            Reach(game, landAt, false, false, dt);
+            Reach(game, landAt, jump, false, dt);
         };
         cross(1500, "fire-pillar-a", 1384);
         cross(1384, "fire-pillar-b", 1270);
-        cross(1270, "fire-pillar-c", 1140);
+        cross(1270, "fire-pillar-c", 1140, true);
         bool lastBreath = level.Objects().IsActive("fire-breath");
         for (int i = 0; i < fps * 3; ++i) {
             game.Update(dt, {});
@@ -295,8 +434,9 @@ void TestFireplaceFrameRates()
             lastBreath = breath;
         }
         Check(level.Objects().IsActive("fire-breath"), "No low breath on approach");
-        Reach(game, 1060, true, false, dt);
-        Reach(game, 918, false, false, dt);
+        Reach(game, 1030, true, false, dt);
+        Check(level.Objects().IsActive("fireplace-shelf"), "Shelf broke before the player could jump off");
+        Reach(game, 918, true, false, dt);
         Check(config.tutorialCheckpoint == TutorialCheckpoint::Garage && !level.IsDying(),
               "Fireplace crossing did not reach the garage");
     }
@@ -331,6 +471,8 @@ void TestHouseRoute()
     game.Update(0.6f, {});
     Check(level.Objects().IsTriggered("hall-light") && !level.Objects().IsActive("hall-light") && !level.GetPlayer().IsDead(),
           "Retreating after baiting the hall light did not leave a safe crossing");
+    const auto hallLight = level.Objects().Get("hall-light")->Bounds();
+    Check(test::Near(hallLight.y + hallLight.height, 680), "Hall light passed through the floor before breaking");
     Reach(game, 994);
     Check(config.tutorialCheckpoint == TutorialCheckpoint::Bathroom, "Bathroom arrival did not checkpoint");
     {
@@ -353,31 +495,43 @@ void TestHouseRoute()
     Reach(game, 1300, true);
     Reach(game, 1360);
     Reach(game, 1465, true);
-    Reach(game, 1590);
+    Reach(game, 1505);
+    Reach(game, 1640, true);
+    Reach(game, 1790, true);
+    Reach(game, 1870);
     game.Update(1.4f, {});
     // A straight ordinary jump peaks below the vent lip even with full stamina.
     game.Update(0.31f, {.jump = true});
     Check(level.GetPlayer().Bounds().y + level.GetPlayer().Bounds().height > 428, "Vent allows a normal jump");
     game.Update(0.7f, {});
-    Reach(game, 1690, true, true);
-    Reach(game, 1800);
-    Reach(game, 2138, false, true);
-    Reach(game, 2180);
+    Reach(game, 1960, true, true);
+    Reach(game, 2070);
+    Reach(game, 2410, false, true);
+    Reach(game, 2938);
+    Reach(game, 2980);
     Check(config.tutorialCheckpoint == TutorialCheckpoint::Kitchen, "Vent did not lead down to the kitchen");
-    Reach(game, 2128);
-    Reach(game, 2010, true);
-    Reach(game, 1950);
-    Reach(game, 1980);
+    Reach(game, 2928);
+    Reach(game, 2810, true);
+    Reach(game, 2750);
+    Reach(game, 2780);
     game.Update(0.7f, {});
     Check(level.Objects().IsTriggered("kitchen-light") && !level.Objects().IsActive("kitchen-light") && !level.GetPlayer().IsDead(),
           "The kitchen light could not be baited from the table");
-    Reach(game, 1950);
-    Reach(game, 1836, true);
-    Reach(game, 1706, true);
+    const auto kitchenLight = level.Objects().Get("kitchen-light")->Bounds();
+    Check(test::Near(kitchenLight.y + kitchenLight.height, 1118), "Kitchen light passed through the chair before breaking");
+    Reach(game, 2750);
+    Reach(game, 2636, true);
+    Reach(game, 2506, true);
+    Reach(game, 2420);
+    Reach(game, 2260, true);
+    Reach(game, 2080, true);
+    Reach(game, 1930, true);
+    Reach(game, 1770, true);
+    Reach(game, 1640, true);
     Reach(game, 1620);
     Reach(game, 1520);
     Check(config.tutorialCheckpoint == TutorialCheckpoint::LivingRoom, "Kitchen route did not clear the water");
-    const auto crossFire = [&](float waitAt, const char *id, float landAt) {
+    const auto crossFire = [&](float waitAt, const char *id, float landAt, bool jump = false) {
         Reach(game, waitAt);
         bool sawFire = false;
         for (int i = 0; i < 300; ++i) {
@@ -386,11 +540,11 @@ void TestHouseRoute()
             else if (sawFire) break;
         }
         Check(sawFire && !level.Objects().IsActive(id), "Fireplace hazard did not cycle");
-        Reach(game, landAt);
+        Reach(game, landAt, jump);
     };
     crossFire(1500, "fire-pillar-a", 1384);
     crossFire(1384, "fire-pillar-b", 1270);
-    crossFire(1270, "fire-pillar-c", 1140);
+    crossFire(1270, "fire-pillar-c", 1140, true);
     bool lastBreath = level.Objects().IsActive("fire-breath");
     for (int i = 0; i < 180; ++i) {
         game.Update(1.0f / 60, {});
@@ -399,8 +553,8 @@ void TestHouseRoute()
         lastBreath = breath;
     }
     Check(level.Objects().IsActive("fire-breath"), "Monster never breathed on approach");
-    Reach(game, 1060, true);
-    Reach(game, 918);
+    Reach(game, 1030, true);
+    Reach(game, 918, true);
     Check(config.tutorialCheckpoint == TutorialCheckpoint::Garage, "Hearth route did not reach the garage");
     game.Update(18.1f, {});
     Check(level.GetPlayer().IsDead() && level.GetPlayer().LastDamageSource() == "garage-timeout", "Point B timer did not expire");
@@ -409,26 +563,31 @@ void TestHouseRoute()
         Reach(game, 744, true);
         Reach(game, 621, true);
         Reach(game, 540);
-        Reach(game, 421, true);
-        Reach(game, 324);
-        Reach(game, 208, true);
+        Reach(game, 455, true);
+        Reach(game, 420);
+        Reach(game, 275);
+        game.Update(0.4f, {});
     };
     crossGarage();
-    Reach(game, 44, true);
     game.Update(0, {.interact = true});
     Check(level.GetPlayer().IsDead() && level.GetPlayer().LastDamageSource() == "side-room",
-          "The signed exit did not lead into the gas cupboard");
+          "The DOORS trap did not kill the player");
     game.Update(2.01f, {});
-    Check(level.Objects().IsActive("roof-panel") && !level.Objects().IsActive("key-pocket"),
-          "Garage respawn retained a hole or a key from the previous attempt");
+    Check(!level.Objects().IsActive("key-light") && !level.Objects().IsActive("key-pocket"),
+          "Garage respawn retained the previous falling light or key");
     crossGarage();
-    game.Update(0.5f, {.up = true, .interact = true});
-    Check(!level.IsComplete() && level.Objects().IsActive("key-pocket"), "Shutter opened without key or pipe failed to open roof");
-    Reach(game, 335, true);
-    Reach(game, 378);
-    Check(!level.Objects().IsActive("key-pocket"), "Dropping into roof hole did not recover key");
-    Reach(game, 327, true);
-    Reach(game, 213, true);
+    Reach(game, 44);
+    game.Update(0, {.interact = true});
+    Check(level.IsDying() && level.GetPlayer().LastDamageSource() == "side-room", "The GARAGE door did not spring its trap");
+    game.Update(2.01f, {});
+    crossGarage();
+    Check(level.Objects().IsActive("key-pocket"), "The light between the doors did not drop its key");
+    const auto side = level.Objects().Get("side-door")->Bounds();
+    Check(side.x + side.width < level.Camera().target.x - worldViewport.width / (2 * level.Camera().zoom),
+          "The camera revealed the side exit while the player was at the trap doors");
+    Reach(game, 180);
+    Check(!level.Objects().IsActive("key-pocket"), "The player could not collect the key between the doors");
+    Reach(game, -810);
     game.Update(0, {.interact = true});
     game.Update(0, {.up = true});
     Check(game.ActiveLevel()->Definition().id == LevelId::Level1 && config.highestUnlockedLevel == 1 &&
@@ -495,6 +654,9 @@ void TestLevelAuthoring()
     TestDialogueEffects();
     TestBedroomOpening();
     TestAirborneCrush();
+    TestCameraFraming();
+    TestCameraAndDeathMotion();
+    TestShelfCollapse();
     TestHouseRoute();
     TestFireplaceFrameRates();
     TestCampusAndRooftopProgression();

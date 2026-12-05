@@ -1,6 +1,7 @@
 #include "engine/assets/animator.h"
 #include "engine/assets/game_data.h"
 #include "engine/assets/render_queue.h"
+#include "engine/graphics/pixel_debris.h"
 #include "engine/resources/resources.h"
 #include "test_support.h"
 
@@ -228,6 +229,30 @@ void TestGameData()
 
 void TestAssetRendering()
 {
+    {
+        PixelDebris debris;
+        debris.Burst({100, 100, 72, 18}, GOLD, 118);
+        debris.Update(0.2f);
+        const test::TestRenderTarget target(320, 180);
+        BeginTextureMode(target.target);
+        ClearBackground(BLACK);
+        debris.Draw();
+        EndTextureMode();
+        Image pixels = LoadImageFromTexture(target.target.texture);
+        int colored = 0;
+        for (int y = 0; y < pixels.height; y += 2) for (int x = 0; x < pixels.width; x += 2) {
+            const auto a = GetImageColor(pixels, x, y);
+            Check(Same(a, GetImageColor(pixels, x + 1, y)) &&
+                  Same(a, GetImageColor(pixels, x, y + 1)) &&
+                  Same(a, GetImageColor(pixels, x + 1, y + 1)),
+                  "Debris fragments left the two-pixel grid");
+            if (!Same(a, BLACK)) ++colored;
+        }
+        UnloadImage(pixels);
+        Check(colored > 30, "Breaking objects did not draw visible pixel fragments");
+        debris.Update(3);
+        Check(debris.Empty(), "Debris fragments never expired");
+    }
     TestDirectory fixture;
     std::filesystem::create_directories((fixture.path / gameDataPath).parent_path());
     std::filesystem::create_directories(fixture.path / staticArtFolder);

@@ -50,7 +50,7 @@ namespace rage {
         bool IsActive(const std::string &id) const;
         bool IsTriggered(const std::string &id) const;
 
-        void UpdateAll(float dt);
+        void UpdateAll(float dt, std::string_view heldObject = {});
         std::vector<Collider> Colliders(std::size_t extraCapacity = 0) const;
         // Queues every visible object's sprite on its Game Data layer.
         // `placeholder` is passed through to each object (see

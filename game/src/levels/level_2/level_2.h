@@ -16,6 +16,7 @@ namespace rage {
     private:
         void OnReset() override;
         void OnUpdate(float dt, const InputFrame& input) override;
+        void OnDeathUpdate(float dt) override { OnUpdate(dt, {}); }
         void SubmitSprites(RenderQueue& queue, const Resources& resources) const override;
         void DrawWorldFront(const Resources &resources) const override;
 

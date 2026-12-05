@@ -9,7 +9,7 @@
 namespace rage {
     inline constexpr int canvasWidth = 1600;
     inline constexpr int canvasHeight = 900;
-    inline constexpr Rectangle worldViewport = {0, 0, 1600, 714};
+    inline constexpr Rectangle worldViewport = {0, 0, 1600, 690};
 
     inline Vector2 WindowPixelScale() {
         // GetScreenWidth/Height are truncated at fractional DPI scales. Their ratio

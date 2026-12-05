@@ -1,5 +1,6 @@
 #include "engine/window/game_window.h"
 #include "levels/progression.h"
+#include "levels/level_0/level_0.h"
 #include "test_support.h"
 #include "ui/dialogue/dialogue.h"
 #include "ui/menus/menus.h"
@@ -1048,6 +1049,25 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         Frame(0, {.pause = true});
         TestNativeScale(resources, game, config.values);
         capture("pause");
+        click(ActionKind::OpenLevels);
+    }
+    if (!captureDirectory.empty()) {
+        click(ActionKind::StartLevel, 0);
+        auto *tutorial = dynamic_cast<Level0 *>(const_cast<Level *>(game.ActiveLevel()));
+        Check(tutorial != nullptr, "Tutorial capture fixture has the wrong level");
+        const auto scene = [&](TutorialCheckpoint checkpoint, Vector2 position, const char *name) {
+            tutorial->ResumeAt(checkpoint);
+            const_cast<Player &>(tutorial->GetPlayer()).Reset(position, config.values);
+            for (int i = 0; i < 120; ++i) Frame(1.0f / 60, {});
+            capture(name);
+        };
+        scene(TutorialCheckpoint::Bathroom, {1500, 511}, "tutorial_bathroom");
+        scene(TutorialCheckpoint::Kitchen, {2080, 944}, "tutorial_kitchen");
+        scene(TutorialCheckpoint::Garage, {260, 1126}, "tutorial_garage");
+        const_cast<Player &>(tutorial->GetPlayer()).Reset({-810, 1126}, config.values);
+        for (int i = 0; i < 120; ++i) Frame(1.0f / 60, {});
+        capture("tutorial_side_exit");
+        Frame(0, {.pause = true});
         click(ActionKind::OpenLevels);
     }
     click(ActionKind::MainMenu);
