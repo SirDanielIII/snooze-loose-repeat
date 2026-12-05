@@ -40,6 +40,8 @@ namespace rage {
         bool Grounded() const { return grounded; }
         bool Climbing() const { return climbing; }
         bool Crouching() const { return crouching; }
+        // Kept through landing so camera follow can settle using the same jump mode.
+        bool LastJumpWasCrouched() const { return lastJumpWasCrouched; }
         bool Exhausted() const { return exhausted; }
         bool LowStamina(const GameConfig &config) const { return StaminaPercent() < config.lowStaminaThreshold; }
         float StaminaPercent() const { return StaminaPercent(staminaCapacity); }
@@ -63,6 +65,7 @@ namespace rage {
         bool grounded = false;
         bool climbing = false;
         bool crouching = false;
+        bool lastJumpWasCrouched = false;
         bool exhausted = false;
         Vector2 standingSize = {GameConfig{}.standingWidth, GameConfig{}.standingHeight};
         float bodyHeight = GameConfig{}.standingHeight;

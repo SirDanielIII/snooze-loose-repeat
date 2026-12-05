@@ -11,6 +11,16 @@ namespace rage {
     // Stable game.yaml values. Append new checkpoints to preserve existing saves.
     enum class TutorialCheckpoint { Bed, Refreshed, Bathroom, Kitchen, LivingRoom, Garage };
 
+    // Developer tuning in config.yaml; excluded from the Settings menu/preferences.
+    struct CameraConfig {
+        float horizontalFollowRate = 0; // Keep horizontal motion tied to the player, without settling drift.
+        float regularJumpFollowRate = 0; // Zero follows directly, as the original camera did.
+        float superJumpFollowRate = 12;
+        float lookAheadChargeDistance = 600; // Signed travel needed to fill the meter from centre.
+        float lookAheadMaxFraction = 0.08f; // Fraction of the visible world width.
+        float lookAheadBlendRate = 0; // Distance already changes continuously; avoid extra time-based drift.
+    };
+
     struct GameConfig {
         int windowWidth = 1600;
         int windowHeight = 900;
@@ -51,6 +61,7 @@ namespace rage {
         float lowStaminaThreshold = 0.3f; // Red bar and horizontal slowdown; fraction of max stamina.
         float exhaustionRecoveryThreshold = 0.15f; // Fraction of max stamina.
         float exhaustedSpeedMultiplier = 0.5f;
+        CameraConfig camera;
         int lastLevel = 0;
         // Persistent progression (game.yaml, `progress:`). All new games
         // begin at Level 0; completing a level unlocks the next one.
@@ -66,7 +77,7 @@ namespace rage {
 
     // A deliberately small YAML subset: section maps containing plain number/bool scalars.
     // Load overlays valid keys onto the current values; bad/missing keys keep their defaults.
-    // Runtime user preferences exclude player tuning so packaged edits always apply.
+    // Runtime user preferences exclude player/camera tuning so packaged edits always apply.
     enum class ConfigFile { All, Tuning, Settings, SaveData };
 
     class ConfigStore {

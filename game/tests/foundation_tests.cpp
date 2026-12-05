@@ -260,6 +260,49 @@ void TestConfig()
     Check(reloaded.SaveFile(saved, ConfigFile::Settings), "Migrated settings save failed");
     { std::ifstream input(saved); const std::string contents((std::istreambuf_iterator<char>(input)), {});
       Check(contents.find("rendering_mode") == std::string::npos, "Obsolete rendering mode persisted"); }
+    // Camera tuning belongs only to config.yaml, with invalid values leaving the
+    // previous tuning intact and user preferences unable to override it.
+    {
+        std::ofstream output(file);
+        output << "camera:\n  horizontal_follow_rate: 9\n  regular_jump_follow_rate: 0\n"
+                  "  super_jump_follow_rate: 11\n  look_ahead_charge_distance: 480\n"
+                  "  look_ahead_max_fraction: 0.15\n  look_ahead_blend_rate: 4\n";
+    }
+    ConfigStore camera;
+    Check(camera.LoadFile(file, ConfigFile::Tuning), "Camera tuning section was rejected");
+    const auto tuningPath = directory.path / "camera.yaml";
+    Check(camera.SaveFile(tuningPath, ConfigFile::Tuning), "Camera tuning save failed");
+    ConfigStore cameraReloaded;
+    Check(cameraReloaded.LoadFile(tuningPath, ConfigFile::Tuning) &&
+          Near(cameraReloaded.values.camera.horizontalFollowRate, 9) &&
+          Near(cameraReloaded.values.camera.regularJumpFollowRate, 0) &&
+          Near(cameraReloaded.values.camera.superJumpFollowRate, 11) &&
+          Near(cameraReloaded.values.camera.lookAheadChargeDistance, 480) &&
+          Near(cameraReloaded.values.camera.lookAheadMaxFraction, 0.15f) &&
+          Near(cameraReloaded.values.camera.lookAheadBlendRate, 4), "Camera tuning round trip failed");
+    ConfigStore preferences;
+    Check(preferences.LoadFile(file, ConfigFile::Settings) &&
+          Near(preferences.values.camera.lookAheadChargeDistance, CameraConfig{}.lookAheadChargeDistance),
+          "A preference file overrode camera tuning");
+    for (const auto kind : {ConfigFile::Settings, ConfigFile::SaveData}) {
+        Check(camera.SaveFile(saved, kind), "Camera file isolation fixture failed to save");
+        std::ifstream input(saved);
+        const std::string contents((std::istreambuf_iterator<char>(input)), {});
+        Check(contents.find("camera:") == std::string::npos, "Camera tuning leaked into preferences or saves");
+    }
+    {
+        std::ofstream output(file);
+        output << "camera:\n  horizontal_follow_rate: nan\n  regular_jump_follow_rate: -1\n"
+                  "  super_jump_follow_rate: 101\n  look_ahead_charge_distance: 0\n"
+                  "  look_ahead_max_fraction: 0.9\n  look_ahead_blend_rate: -2\n";
+    }
+    Check(!cameraReloaded.LoadFile(file, ConfigFile::Tuning) &&
+          Near(cameraReloaded.values.camera.horizontalFollowRate, 9) &&
+          Near(cameraReloaded.values.camera.regularJumpFollowRate, 0) &&
+          Near(cameraReloaded.values.camera.superJumpFollowRate, 11) &&
+          Near(cameraReloaded.values.camera.lookAheadChargeDistance, 480) &&
+          Near(cameraReloaded.values.camera.lookAheadMaxFraction, 0.15f) &&
+          Near(cameraReloaded.values.camera.lookAheadBlendRate, 4), "Invalid camera tuning replaced valid values");
     std::cout << "PASS: defaults, valid/malformed YAML subset and preferences round trip\n";
 }
 

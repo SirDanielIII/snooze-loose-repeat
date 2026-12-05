@@ -237,8 +237,13 @@ namespace rage {
         Camera2D camera = {};
         Vector2 cameraPosition{};
         Vector2 cameraVelocity{};
-        float cameraLookDirection = 0;
+        CameraConfig cameraTuning;
+        float cameraLookCharge = 0;
+        float cameraPreviousPlayerX = 0;
         float cameraLookAhead = 0;
+        bool cameraWasSuperJump = false;
+        float cameraPreviousTargetY = 0;
+        float cameraVerticalCarry = 0;
         DialogueCue currentCue;
         bool requestedThisFrame = false;
         bool revealStarted = false;
