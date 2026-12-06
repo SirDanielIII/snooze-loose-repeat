@@ -255,6 +255,7 @@ namespace rage {
         float dialogueDelay = 0;
         float preferredTextSpeed = 40;
         float elapsedSeconds = 0;
+        bool invincible = false; // debug.invincible, copied from the config each update
         Animator playerAnimator;
         Facing playerFacing = Facing::Right;
         EventManager events;

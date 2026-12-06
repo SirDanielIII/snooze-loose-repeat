@@ -149,6 +149,7 @@ namespace rage {
             else if (fullKey == "audio.sfx_volume") accepted = Volume(value, values.sfxVolume);
             else if (fullKey == "debug.show_hitboxes") accepted = Boolean(value, values.showHitboxes);
             else if (fullKey == "debug.unlock_all_levels") accepted = Boolean(value, values.unlockAllLevels);
+            else if (fullKey == "debug.invincible") accepted = Boolean(value, values.invincible);
             else if (fullKey == "progress.tutorial_checkpoint") {
                 int checkpoint = 0;
                 accepted = Number(value, checkpoint) && checkpoint >= 0 &&
@@ -208,7 +209,8 @@ namespace rage {
             file << "player:\n  max_health: " << values.maxHealth;
             for (const auto &setting : playerSettings) file << "\n  " << setting.key << ": " << values.*(setting.field);
             file << "\ndebug:\n  show_hitboxes: " << (values.showHitboxes ? "true" : "false")
-                 << "\n  unlock_all_levels: " << (values.unlockAllLevels ? "true" : "false") << '\n';
+                 << "\n  unlock_all_levels: " << (values.unlockAllLevels ? "true" : "false")
+                 << "\n  invincible: " << (values.invincible ? "true" : "false") << '\n';
         }
         if (kind == ConfigFile::All || kind == ConfigFile::SaveData)
             file << "session:\n  last_level: " << values.lastLevel

@@ -28,12 +28,12 @@ namespace rage {
                 .dependencies = {"bait-" + room + "-light"}
             });
         }
-        for (const std::string id : {"hall-light", "kitchen-light", "key-light", "vent-anvil", "falling-shelf"}) Events().RegisterEvent({
+        for (const std::string id : {"hall-light", "kitchen-light", "key-light", "vent-anvil"}) Events().RegisterEvent({
             .id = id + "-shatters",
             .execute = [this, id] {
                 const auto b = Objects().Get(id)->Bounds();
                 if (id == "hall-light" || id == "kitchen-light" || id == "key-light") RequestSound("light_break");
-                ShatterObject(id, id == "falling-shelf" ? Color{112, 69, 59, 255} : Color{203, 194, 150, 255}, b.y + b.height);
+                ShatterObject(id, Color{203, 194, 150, 255}, b.y + b.height);
                 if (id == "key-light") {
                     roofBroken = true;
                     DeactivateObject("car-roof-middle");

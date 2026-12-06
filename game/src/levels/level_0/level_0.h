@@ -46,12 +46,10 @@ namespace rage {
         enum class Door { None, SideExit, GarageTrap, TrapDoor };
         Door FocusedDoor() const;
         void Notify(const char *text);
-        void UpdateShelf(float dt);
         void UpdateFireplace(float dt);
         void StartEntityScare();
 
         static constexpr int wakePresses = 8;
-        static constexpr float shelfLifetime = 2.4f;
         static constexpr float garageOpeningSeconds = 0.55f;
         static constexpr float entityKillDelay = 0.22f;
         static constexpr float entityScareSeconds = 0.38f;
@@ -75,8 +73,6 @@ namespace rage {
         std::string notification;
         float notificationUntil = 0;
         float doorOpenedAt = 0;
-        float shelfLoad = 0;
-        float shelfFellAt = -1;
         float phaseStart = 0;
         float entityUntil = 0;
         float fireClock = 0;
