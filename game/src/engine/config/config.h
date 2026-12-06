@@ -51,7 +51,7 @@ namespace rage {
         float lowStaminaThreshold = 0.3f; // Red bar and horizontal slowdown; fraction of max stamina.
         float exhaustionRecoveryThreshold = 0.15f; // Fraction of max stamina.
         float exhaustedSpeedMultiplier = 0.5f;
-        int lastLevel = 0;
+        int lastLevel = 0; // Saved in session.last_level; Continue restarts/resumes this level.
         // Persistent progression (game.yaml, `progress:`). All new games
         // begin at Level 0; completing a level unlocks the next one.
         bool gameStarted = false;

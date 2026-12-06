@@ -87,7 +87,7 @@ namespace rage {
         const float delta = std::isfinite(dt) ? std::clamp(dt, 0.0f, 0.1f) : 0.0f;
         const int previousFps = config.values.EffectiveTargetFps();
         const bool previousFullscreen = config.values.fullscreen;
-        const bool menuAction = game.Update(delta, input);
+        game.Update(delta, input);
         if (previousFullscreen != config.values.fullscreen) ApplyFullscreenPreference();
         if (!smokeTest && previousFps != config.values.EffectiveTargetFps()) SetTargetFPS(config.values.EffectiveTargetFps());
         if (IsAudioDeviceReady()) SetMasterVolume(config.values.muted ? 0.0f : config.values.masterVolume);
@@ -95,10 +95,13 @@ namespace rage {
         auto &audio = resources.Audio();
         audio.SetVolumes(config.values.musicVolume, config.values.sfxVolume);
         audio.SetPaused(game.IsLevelPaused()); // Before the click, so pausing doesn't cut its own click.
-        audio.PlayMusic(game.MusicTrack());
-        audio.SetAmbientSound(game.HasVisibleWorld() ? game.ActiveLevel()->AmbientSound() : std::string_view{});
-        for (const auto &soundId: game.TakeSoundRequests()) audio.Play(soundId);
-        if (menuAction) resources.PlayClick(config.values);
+        const auto music = game.MusicTrack();
+        if (music.empty()) audio.StopMusic(0);
+        else audio.PlayMusic(music);
+        audio.SetSceneSounds(game.HasVisibleWorld() && !game.ActiveLevel()->IsDying()
+            ? game.ActiveLevel()->SceneSounds() : std::vector<SceneSound>{});
+        for (const auto &request: game.TakeSoundRequests())
+            audio.Play(request.id, request.fadeInSeconds, request.fadeOutSeconds, request.maxSeconds);
         audio.Update(delta);
         if (game.TakeSettingsDirty() && !smokeTest) {
             preferencesPending = true;

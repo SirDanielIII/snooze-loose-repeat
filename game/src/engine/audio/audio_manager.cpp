@@ -83,6 +83,9 @@ namespace rage {
     void AudioManager::Unload() {
         UnloadTrack(current);
         UnloadTrack(previous);
+        for (const auto &[id, loop] : sceneSounds) UnloadSoundAlias(loop.sound);
+        sceneSounds.clear();
+        playingSounds.clear();
         for (auto &[path, entry]: files) {
             // Aliases must be released before the sound whose data they share.
             for (std::size_t i = entry.voices.size(); i-- > 1;) UnloadSoundAlias(entry.voices[i]);
@@ -92,12 +95,11 @@ namespace rage {
         soundFiles.clear();
         data.Clear();
         warned.clear();
-        ambientSound.clear();
         requestedMusic.clear();
         paused = false;
     }
 
-    void AudioManager::Play(std::string_view soundId) {
+    void AudioManager::Play(std::string_view soundId, float fadeInSeconds, float fadeOutSeconds, float maxSeconds) {
         const SoundData *sound = data.Find(soundId);
         if (!sound) {
             WarnOnce("unknown:" + std::string(soundId), LOG_WARNING,
@@ -115,18 +117,40 @@ namespace rage {
         std::uniform_int_distribution<std::size_t> pick(0, found->second.size() - 1);
         Voices &entry = files.at(found->second[pick(random)]);
         const Sound &voice = entry.voices[entry.next++ % entry.voices.size()];
-        SetSoundVolume(voice, EffectiveVolume(*sound, CategoryVolume(sound->category)));
+        std::erase_if(playingSounds, [&](const Playback &p) { return p.sound.stream.buffer == voice.stream.buffer; });
+        const float fileDuration = voice.stream.sampleRate > 0 ? static_cast<float>(voice.frameCount) / voice.stream.sampleRate : 0;
+        const float duration = std::isfinite(maxSeconds) && maxSeconds > 0 ? std::min(fileDuration, maxSeconds) : fileDuration;
+        fadeInSeconds = std::isfinite(fadeInSeconds) ? std::clamp(fadeInSeconds, 0.0f, duration) : 0;
+        fadeOutSeconds = fadeOutSeconds < 0 ? std::max(0.0f, duration - fadeInSeconds)
+            : std::isfinite(fadeOutSeconds) ? std::clamp(fadeOutSeconds, 0.0f, duration) : 0;
+        playingSounds.push_back({voice, sound->volume, 0, duration, fadeInSeconds, fadeOutSeconds});
+        SetSoundVolume(voice, fadeInSeconds > 0 ? 0 : EffectiveVolume(*sound, CategoryVolume(sound->category)));
         PlaySound(voice);
     }
 
     void AudioManager::SetAmbientSound(std::string_view soundId) {
-        if (ambientSound != soundId) {
-            if (const auto old = soundFiles.find(ambientSound); old != soundFiles.end())
-                for (const auto &path : old->second)
-                    for (const Sound &voice : files.at(path).voices) StopSound(voice);
-            ambientSound = soundId;
+        SetSceneSounds(soundId.empty() ? std::vector<SceneSound>{} : std::vector<SceneSound>{{std::string(soundId), 1, 0}});
+    }
+
+    void AudioManager::SetSceneSounds(const std::vector<SceneSound> &sounds) {
+        for (auto &[id, loop] : sceneSounds) loop.target = 0;
+        if (paused || !IsAudioDeviceReady()) return;
+        for (const auto &request : sounds) {
+            const float target = std::isfinite(request.volume) ? std::clamp(request.volume, 0.0f, 1.0f) : 0;
+            if (target <= 0) continue;
+            auto found = sceneSounds.find(request.id);
+            if (found == sceneSounds.end()) {
+                const auto paths = soundFiles.find(request.id);
+                const auto *row = data.Find(request.id);
+                if (!row || paths == soundFiles.end() || paths->second.empty()) continue;
+                const Sound alias = LoadSoundAlias(files.at(paths->second.front()).voices.front());
+                if (!IsSoundValid(alias)) continue;
+                SetSoundVolume(alias, 0);
+                found = sceneSounds.emplace(request.id, Loop{alias, row->volume}).first;
+            }
+            found->second.target = target;
+            found->second.fadeSeconds = std::isfinite(request.fadeSeconds) ? std::max(0.0f, request.fadeSeconds) : 0;
         }
-        if (!ambientSound.empty() && !paused && !IsPlaying(ambientSound)) Play(ambientSound);
     }
 
     void AudioManager::PlayMusic(std::string_view soundId, float fadeSeconds) {
@@ -176,6 +200,12 @@ namespace rage {
 
     void AudioManager::StopMusic(float fadeSeconds) {
         requestedMusic.clear();
+        if (fadeSeconds <= 0) {
+            // A death must also cut a stream left over from a menu crossfade.
+            UnloadTrack(current);
+            UnloadTrack(previous);
+            return;
+        }
         MoveCurrentToPrevious(fadeSeconds);
     }
 
@@ -219,6 +249,28 @@ namespace rage {
 
     void AudioManager::Update(float dt) {
         if (!std::isfinite(dt) || dt < 0) dt = 0;
+        std::erase_if(playingSounds, [](const Playback &p) { return !IsSoundPlaying(p.sound); });
+        for (auto &p : playingSounds) {
+            p.age += dt;
+            if (p.age >= p.duration) {
+                StopSound(p.sound);
+                continue;
+            }
+            SetSoundVolume(p.sound, std::clamp(p.rowVolume * sfxVolume * SoundEnvelopeGain(p.age, p.duration, p.fadeIn, p.fadeOut), 0.0f, 1.0f));
+        }
+        for (auto it = sceneSounds.begin(); it != sceneSounds.end();) {
+            auto &loop = it->second;
+            const float step = loop.fadeSeconds > 0 ? dt / loop.fadeSeconds : 1;
+            loop.volume += std::clamp(loop.target - loop.volume, -step, step);
+            if (loop.target == 0 && loop.volume == 0) {
+                UnloadSoundAlias(loop.sound);
+                it = sceneSounds.erase(it);
+                continue;
+            }
+            SetSoundVolume(loop.sound, std::clamp(loop.rowVolume * sfxVolume * loop.volume, 0.0f, 1.0f));
+            if (!paused && !IsSoundPlaying(loop.sound)) PlaySound(loop.sound);
+            ++it;
+        }
         for (Track *track: {&current, &previous}) {
             if (!track->valid) continue;
             UpdateMusicStream(track->music); // Streams the next chunk; music stops without this.
@@ -247,6 +299,9 @@ namespace rage {
             for (auto &[path, entry]: files)
                 for (const Sound &voice: entry.voices)
                     if (IsSoundPlaying(voice)) StopSound(voice);
+            playingSounds.clear();
+            for (const auto &[id, loop] : sceneSounds) UnloadSoundAlias(loop.sound);
+            sceneSounds.clear();
         }
         ApplyMusicVolume(current);
         ApplyMusicVolume(previous);
@@ -258,6 +313,8 @@ namespace rage {
     }
 
     bool AudioManager::IsPlaying(std::string_view soundId) const {
+        if (const auto loop = sceneSounds.find(std::string(soundId)); loop != sceneSounds.end() && IsSoundPlaying(loop->second.sound))
+            return true;
         const auto found = soundFiles.find(std::string(soundId));
         if (found == soundFiles.end()) return false;
         for (const auto &path: found->second)
@@ -267,6 +324,7 @@ namespace rage {
     }
 
     bool AudioManager::IsMusicPlaying() const {
-        return current.valid && IsMusicStreamPlaying(current.music);
+        return (current.valid && IsMusicStreamPlaying(current.music)) ||
+               (previous.valid && IsMusicStreamPlaying(previous.music));
     }
 }

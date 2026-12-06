@@ -92,7 +92,7 @@ After the grace period, movement freezes and a large tilted Entity crop covers t
 | 4 | Dry living-room floor | Cross the kitchen |
 | 5 | Garage entrance | Escape over the fireplace shelf |
 
-The runtime `game.yaml` stores `progress.tutorial_checkpoint`. Continue restores that room while the house is the highest unlocked level. Level Select starts a fresh attempt. New Game and Reset Progress clear progression. Finishing Level 0 clears its checkpoint, unlocks Level 1 and loads the street; replaying earlier levels preserves later unlocks.
+The runtime `game.yaml` stores `session.last_level` and `progress.tutorial_checkpoint`. Continue loads the last played level and restores the saved room when resuming an active tutorial run after relaunch. Confirming a return to the main menu or level selector clears the abandoned run's checkpoint; Continue then starts that level from the beginning. Pausing, changing settings and cancelling an exit warning preserve the checkpoint. New Game and Reset Progress clear progression and reset the last played level to 0. Finishing Level 0 clears its checkpoint, unlocks Level 1 and loads the street; replaying earlier levels preserves later unlocks. Finishing Level 3 leaves it as the last played level, so Continue returns to Level 3.
 
 `debug.unlock_all_levels` controls developer access independently of saves. While enabled, death checkpoints work within the current run, but progression writes are disabled. Check its actual value in `game/resources/config.yaml` when testing saves.
 

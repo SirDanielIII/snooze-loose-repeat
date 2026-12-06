@@ -22,9 +22,23 @@ namespace rage {
     void Menu::SetItems(std::vector<MenuItem> next, bool preserveFocus) {
         items = std::move(next);
         selected = preserveFocus && !items.empty() ? std::clamp(selected, 0, static_cast<int>(items.size()) - 1) : 0;
+        if (!preserveFocus) hovered = -1;
     }
 
     std::optional<Action> Menu::Update(const InputFrame &input) {
+        hoverEntered = clicked = sliderReleased = false;
+        int nextHovered = -1;
+        for (int i = 0; i < static_cast<int>(items.size()); ++i) {
+            const auto *button = std::get_if<Button>(&items[i]);
+            if ((!button || !button->disabled) && Contains(ItemBounds(items[i]), input.mouse)) {
+                nextHovered = i;
+                break;
+            }
+        }
+        const bool overButton = nextHovered >= 0 && std::holds_alternative<Button>(items[nextHovered]);
+        hoverEntered = overButton && nextHovered != hovered;
+        clicked = input.click && overButton;
+        hovered = nextHovered;
         if (items.empty()) return std::nullopt;
         const int count = static_cast<int>(items.size());
         bool dragging = false;
@@ -94,12 +108,18 @@ namespace rage {
                     }
         }
         if (auto *slider = std::get_if<SliderItem>(&items[selected])) {
-            if (slider->slider.Update(input, true)) return Action{slider->action, 0, slider->slider.Value()};
+            const bool wasDragging = slider->slider.IsDragging();
+            const bool changed = slider->slider.Update(input, true);
+            sliderReleased = wasDragging && !slider->slider.IsDragging();
+            if (changed) return Action{slider->action, 0, slider->slider.Value()};
         } else if (const auto *button = std::get_if<Button>(&items[selected])) {
             // A disabled button can be selected (so its description and
             // preview stay visible) but never activated, by mouse or key.
             if (button->disabled) return std::nullopt;
-            if (input.confirm || (input.click && Contains(button->bounds, input.mouse))) return button->action;
+            if (input.confirm || (input.click && Contains(button->bounds, input.mouse))) {
+                clicked = true;
+                return button->action;
+            }
         }
         return std::nullopt;
     }

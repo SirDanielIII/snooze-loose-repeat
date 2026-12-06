@@ -30,25 +30,57 @@ namespace rage {
         };
     }
 
-    std::vector<MenuItem> ConfirmItems(bool newGame) {
+    namespace {
+        struct Confirmation {
+            const char *title;
+            const char *message;
+            const char *button;
+            ActionKind action;
+        };
+
+        Confirmation ConfirmationFor(ConfirmKind kind) {
+            switch (kind) {
+                case ConfirmKind::NewGame:
+                    return {"START A NEW GAME?",
+                        "Your unlocked levels will be lost and you will start over at Level 0. Your audio, display and other settings will be kept.",
+                        "NEW GAME", ActionKind::ConfirmNewGame};
+                case ConfirmKind::ResetProgress:
+                    return {"RESET PROGRESS?",
+                        "Your unlocked levels will be lost. Levels 1-3 will lock again. Your audio, display and other settings will be kept.",
+                        "RESET", ActionKind::ConfirmReset};
+                case ConfirmKind::LeaveRun:
+                    return {"LEAVE CURRENT RUN?",
+                        "Opening level select will end your current run and lose all progress in this run. Your unlocked levels will be kept.",
+                        "LEAVE RUN", ActionKind::ConfirmLeaveRun};
+                case ConfirmKind::MainMenu:
+                    return {"RETURN TO MAIN MENU?",
+                        "Are you sure? Your current run and its checkpoints will be lost. Continue Game restarts this level. Unlocked levels are kept.",
+                        "MAIN MENU", ActionKind::ConfirmMainMenu};
+            }
+            return {};
+        }
+    }
+
+    std::vector<MenuItem> ConfirmItems(ConfirmKind kind) {
+        const auto confirmation = ConfirmationFor(kind);
         return {
             Button{"CANCEL", {ActionKind::CancelDialog}, {560, 480, 180, 64}, theme::panel, ButtonStyle::Filled, false, 22, theme::muted},
-            Button{newGame ? "NEW GAME" : "RESET", newGame ? Action{ActionKind::ConfirmNewGame} : Action{ActionKind::ConfirmReset},
+            Button{confirmation.button, {confirmation.action},
                    {860, 480, 180, 64}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 22, theme::danger}
         };
     }
 
-    void DrawConfirmDialog(const Resources &resources, bool newGame) {
+    void DrawConfirmDialog(const Resources &resources, ConfirmKind kind) {
         using namespace theme;
+        const auto confirmation = ConfirmationFor(kind);
         DrawRectangle(0, 0, canvasWidth, canvasHeight, Color{0, 0, 0, 160});
         constexpr Rectangle panel{480, 300, 640, 260};
         DrawRectangleRec(panel, theme::panel);
         DrawRectangleRec({panel.x, panel.y, panel.width, 4}, theme::danger);
-        DrawTextFit(resources, newGame ? "START A NEW GAME?" : "RESET PROGRESS?",
+        DrawTextFit(resources, confirmation.title,
                     {panel.x + 40, panel.y + 28, panel.width - 80, 36}, 30, paper, FontRole::Heading);
         DrawParagraph(resources,
-                      newGame ? "Your unlocked levels will be lost and you will start over at Level 0. Your audio, display and other settings will be kept."
-                              : "Your unlocked levels will be lost. Levels 1-3 will lock again. Your audio, display and other settings will be kept.",
+                      confirmation.message,
                       {panel.x + 40, panel.y + 84, panel.width - 80, 80}, 20, paper, FontRole::Typewriter);
     }
 

@@ -32,6 +32,7 @@ namespace rage {
             .id = id + "-shatters",
             .execute = [this, id] {
                 const auto b = Objects().Get(id)->Bounds();
+                if (id == "hall-light" || id == "kitchen-light" || id == "key-light") RequestSound("light_break");
                 ShatterObject(id, Color{203, 194, 150, 255}, b.y + b.height);
                 if (id == "key-light") {
                     roofBroken = true;

@@ -67,41 +67,45 @@ namespace rage {
     Game::Game(GameConfig &config) : config(config) { BuildMenu(); }
 
     void Game::Enter(ScreenId next) {
+        if (next == ScreenId::Paused) soundRequests.push_back({"ui_pause"});
         screen = next;
         confirmOpen = false;
-        if (screen == ScreenId::MainMenu || screen == ScreenId::LevelSelect) activeLevel.reset();
+        if (screen == ScreenId::MainMenu || screen == ScreenId::LevelSelect) {
+            if (activeLevel && config.tutorialCheckpoint != TutorialCheckpoint::Bed) {
+                config.tutorialCheckpoint = TutorialCheckpoint::Bed;
+                settingsDirty = true;
+            }
+            CollectLevelSounds();
+            activeLevel.reset();
+        }
         BuildMenu();
     }
 
     void Game::OpenConfirm(ConfirmKind kind) {
         confirmKind = kind;
         confirmOpen = true;
-        BuildMenu();
+        confirmationMenu.SetItems(ConfirmItems(kind));
     }
 
     void Game::CloseConfirm() {
         confirmOpen = false;
-        BuildMenu();
     }
 
     void Game::BuildMenu(bool preserveFocus) {
         std::vector<MenuItem> items;
-        if (confirmOpen) {
-            items = ConfirmItems(confirmKind == ConfirmKind::NewGame);
-        } else {
-            switch (screen) {
-                case ScreenId::MainMenu: items = MainMenuItems(config);
-                    break;
-                case ScreenId::LevelSelect: items = LevelSelectItems(config);
-                    break;
-                case ScreenId::Settings: items = SettingsMenuItems(config);
-                    break;
-                case ScreenId::Paused: items = PauseMenuItems();
-                    break;
-                case ScreenId::Playing: break;
-            }
+        switch (screen) {
+            case ScreenId::MainMenu: items = MainMenuItems(config);
+                break;
+            case ScreenId::LevelSelect: items = LevelSelectItems(config);
+                break;
+            case ScreenId::Settings: items = SettingsMenuItems(config);
+                break;
+            case ScreenId::Paused: items = PauseMenuItems();
+                break;
+            case ScreenId::Playing: break;
         }
         menu.SetItems(std::move(items), preserveFocus);
+        if (confirmOpen) confirmationMenu.SetItems(ConfirmItems(confirmKind), preserveFocus);
     }
 
     bool Game::Update(float dt, const InputFrame &input) {
@@ -132,22 +136,24 @@ namespace rage {
             }
             return false;
         }
+        if (confirmOpen && (input.back || (screen == ScreenId::Paused && input.pause))) {
+            CloseConfirm();
+            return true;
+        }
         if (screen == ScreenId::Paused && (input.pause || input.back)) {
             Enter(ScreenId::Playing);
             return true;
         }
         if (input.back) {
-            // Esc/Backspace cancels the reset confirmation (Cancel is
-            // the safe default) and leaves progression unchanged.
-            if (confirmOpen) {
-                CloseConfirm();
-                return true;
-            }
             if (screen == ScreenId::Settings) Enter(settingsReturn);
             else if (screen == ScreenId::LevelSelect) Enter(ScreenId::MainMenu);
             return true;
         }
-        const auto action = menu.Update(input);
+        auto &navigation = confirmOpen ? confirmationMenu : menu;
+        const auto action = navigation.Update(input);
+        if (navigation.HoverEntered()) soundRequests.push_back({"ui_highlight"});
+        if (navigation.SliderReleased()) soundRequests.push_back({"ui_enable"});
+        if (navigation.Clicked()) soundRequests.push_back({uiClickSound});
         if (!action) return false;
         Apply(*action);
         // Continuous slider changes are silent; ordinary button actions play one click.
@@ -156,7 +162,7 @@ namespace rage {
     }
 
     void Game::SaveTutorialCheckpoint() {
-        if (config.unlockAllLevels || config.highestUnlockedLevel > 0) return;
+        if (config.unlockAllLevels) return;
         const auto *tutorial = dynamic_cast<const Level0 *>(activeLevel.get());
         if (!tutorial) return;
         const auto checkpoint = tutorial->IsComplete() ? TutorialCheckpoint::Bed : tutorial->Checkpoint();
@@ -168,7 +174,9 @@ namespace rage {
 
     void Game::Apply(Action action) {
         const auto startLevel = [&](int levelId, TutorialCheckpoint checkpoint = TutorialCheckpoint::Bed) {
+            CollectLevelSounds();
             activeLevel = CreateLevel(static_cast<LevelId>(levelId), config);
+            soundRequests.push_back({"ui_start_game"});
             if (checkpoint != TutorialCheckpoint::Bed)
                 if (auto *tutorial = dynamic_cast<Level0 *>(activeLevel.get())) tutorial->ResumeAt(checkpoint);
             SaveTutorialCheckpoint();
@@ -188,7 +196,7 @@ namespace rage {
                 return;
             }
             case ActionKind::ContinueGame:
-                startLevel(HighestUnlockedLevel(config, static_cast<int>(LevelCatalog().size())), config.tutorialCheckpoint);
+                startLevel(LastPlayedLevel(config, static_cast<int>(LevelCatalog().size())), config.tutorialCheckpoint);
                 return;
             case ActionKind::NewGame: OpenConfirm(ConfirmKind::NewGame);
                 return;
@@ -209,14 +217,26 @@ namespace rage {
                 confirmOpen = false;
                 BuildMenu();
                 return;
-            case ActionKind::OpenLevels: Enter(ScreenId::LevelSelect);
+            case ActionKind::OpenLevels:
+                if (screen == ScreenId::Paused && activeLevel) OpenConfirm(ConfirmKind::LeaveRun);
+                else Enter(ScreenId::LevelSelect);
+                return;
+            case ActionKind::ConfirmLeaveRun:
+                if (confirmOpen && confirmKind == ConfirmKind::LeaveRun && screen == ScreenId::Paused)
+                    Enter(ScreenId::LevelSelect);
                 return;
             case ActionKind::OpenSettings: settingsReturn = screen;
                 Enter(ScreenId::Settings);
                 return;
             case ActionKind::Back: Enter(settingsReturn);
                 return;
-            case ActionKind::MainMenu: Enter(ScreenId::MainMenu);
+            case ActionKind::MainMenu:
+                if (screen == ScreenId::Paused && activeLevel) OpenConfirm(ConfirmKind::MainMenu);
+                else Enter(ScreenId::MainMenu);
+                return;
+            case ActionKind::ConfirmMainMenu:
+                if (confirmOpen && confirmKind == ConfirmKind::MainMenu && screen == ScreenId::Paused)
+                    Enter(ScreenId::MainMenu);
                 return;
             case ActionKind::Quit: quit = true;
                 return;
@@ -228,12 +248,16 @@ namespace rage {
                 return;
             case ActionKind::ToggleFullscreen:
                 SetFullscreenPreference(!config.fullscreen);
+                soundRequests.push_back({config.fullscreen ? "ui_enable" : "ui_disable"});
                 return;
             case ActionKind::ToggleFps: config.showFps = !config.showFps;
+                soundRequests.push_back({config.showFps ? "ui_enable" : "ui_disable"});
                 break;
             case ActionKind::ToggleMute: config.muted = !config.muted;
+                soundRequests.push_back({config.muted ? "ui_disable" : "ui_enable"});
                 break;
             case ActionKind::ToggleUnlimitedFps: config.unlimitedFps = !config.unlimitedFps;
+                soundRequests.push_back({config.unlimitedFps ? "ui_enable" : "ui_disable"});
                 break;
             case ActionKind::SetTargetFps:
                 config.targetFps = std::clamp(static_cast<int>(action.scalar), minTargetFps, maxTargetFps);
@@ -256,11 +280,24 @@ namespace rage {
         BuildMenu(true);
     }
 
-    std::vector<std::string> Game::TakeSoundRequests() {
-        return activeLevel ? activeLevel->TakeSoundRequests() : std::vector<std::string>{};
+    void Game::CollectLevelSounds() {
+        if (!activeLevel) return;
+        auto requests = activeLevel->TakeSoundRequests();
+        soundRequests.insert(soundRequests.end(), requests.begin(), requests.end());
+    }
+
+    std::vector<SoundRequest> Game::TakeSoundRequests() {
+        CollectLevelSounds();
+        std::vector<SoundRequest> requests;
+        requests.swap(soundRequests);
+        return requests;
     }
 
     std::string Game::MusicTrack() const {
+        if (activeLevel && activeLevel->IsDying()) return {};
+        if (IsLevelPaused()) return "pause_theme";
+        if (screen == ScreenId::LevelSelect || (screen == ScreenId::Settings && settingsReturn == ScreenId::LevelSelect))
+            return "level_select_theme";
         return activeLevel ? activeLevel->MusicTrack() : std::string(menuMusic);
     }
 
@@ -315,8 +352,11 @@ namespace rage {
                 if (activeLevel) DrawPauseMenu(resources, activeLevel->Definition());
                 break;
         }
-        if (confirmOpen) DrawConfirmDialog(resources, confirmKind == ConfirmKind::NewGame);
         menu.Draw(resources);
+        if (confirmOpen) {
+            DrawConfirmDialog(resources, confirmKind);
+            confirmationMenu.Draw(resources);
+        }
     }
 
     // Desktop and browser frame loops. Window/rendering details live in engine/.

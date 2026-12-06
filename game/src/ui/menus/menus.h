@@ -14,8 +14,8 @@ namespace rage {
 
     std::vector<MenuItem> PauseMenuItems();
 
-    // Reset confirmation: Cancel is first, so it is selected by default.
-    std::vector<MenuItem> ConfirmItems(bool newGame);
+    // Cancel is first, so it is selected by default.
+    std::vector<MenuItem> ConfirmItems(ConfirmKind kind);
 
     void DrawMainMenu(const Resources &resources);
 
@@ -26,5 +26,5 @@ namespace rage {
     void DrawPauseMenu(const Resources &resources, const LevelDefinition &level);
 
     // Destructive-action warning panel; its buttons are menu items.
-    void DrawConfirmDialog(const Resources &resources, bool newGame);
+    void DrawConfirmDialog(const Resources &resources, ConfirmKind kind);
 }
