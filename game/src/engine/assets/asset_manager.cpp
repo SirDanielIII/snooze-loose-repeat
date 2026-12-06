@@ -129,11 +129,11 @@ namespace rage {
         return Draw(animation, frame, {target.x + anchorX, target.y + anchorY}, facing, placeholder, scale);
     }
 
-    void AssetManager::DrawFrameSlice(const AnimationData &animation, int frame, Rectangle slice, Rectangle target) const {
+    void AssetManager::DrawFrameSlice(const AnimationData &animation, int frame, Rectangle slice, Rectangle target, Color tint) const {
         const Texture2D *texture = TextureFor(animation);
         if (!texture || animation.invisible) return;
         const FrameRect frameRect = FrameSource(animation, frame);
-        DrawTexturePro(*texture, {frameRect.x + slice.x, frameRect.y + slice.y, slice.width, slice.height}, target, {0, 0}, 0, WHITE);
+        DrawTexturePro(*texture, {frameRect.x + slice.x, frameRect.y + slice.y, slice.width, slice.height}, target, {0, 0}, 0, tint);
     }
 
     void AssetManager::DrawPlaceholderBox(Rectangle bounds, bool flipped, bool directional) {

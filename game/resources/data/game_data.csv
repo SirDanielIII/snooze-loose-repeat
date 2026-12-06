@@ -62,7 +62,7 @@ ceiling_light_idle,ceiling_light,ceiling_light.png,24,6,1,,,,top-left,,Middle,Le
 toaster_idle,toaster,kitchen_toaster.png,12,10,1,,,,bottom-centre,,Middle,Level 0 toaster
 anvil_idle,anvil,falling_anvil.png,36,16,1,,,,bottom-centre,,Middle,Falling anvil (Level 0 vent; also Level 3)
 student_bed_idle,student_bed,bedroom_bed.png,48,32,3,,,,bottom-centre,,Middle,Level 0 bed; frames: eyes closed, eyes open, empty (picked in code)
-fireplace_monster_idle,fireplace_monster,fireplace_monster.png,48,48,1,,,,bottom-centre,,Middle,Level 0 fireplace monster (single frame for now)
+fireplace_monster_idle,fireplace_monster,fireplace_monster.png,48,48,2,,,,bottom-centre,,Middle,Level 0 fireplace monster: two breathing frames, alternated in code
 fire_pillar_idle,fire_pillar,flame_spire.png,32,80,5,,,,bottom-centre,,Middle,Level 0 fire pillars: safe, charging, two quick rising frames, deadly (picked in code)
 parked_car_back_idle,parked_car_back,car_back.png,48,32,1,,,,bottom-centre,,Middle,Level 0 garage car seen from the back
 house_door_idle,house_door,house_door.png,24,48,4,,,,bottom-centre,,Middle,Doors: closed, locked (Level 3), real door open, fake door open (picked in code)
@@ -118,3 +118,6 @@ painted_brick_idle,painted_brick,painted_brick.png,32,20,1,,,,top-left,,Backgrou
 classroom_sign_idle,classroom_sign,classroom_sign.png,80,20,1,,,,top-left,,Background,Level 3 sign above the classroom door; the text is written by the game
 class_desk_idle,class_desk,class_desk.png,32,24,2,,,,top-left,,Background,Level 3 classroom chair and desk: empty, yours (picked in code)
 player_sleepy_idle,player_sleepy,player_sleepy.png,16,32,1,,,,bottom-centre,right,Middle,Level 3 ending: the player asleep with his eyes shut
+house_water_idle,house_water,house_water.png,16,5,11,,,,top-left,,Middle,Level 0 water: left end, three water tiles, then sparks (all picked in code)
+house_gas_idle,house_gas,house_gas.png,16,6,4,,,,top-left,,Middle,Level 0 garage gas on the floor: right end, then three gas tiles (picked in code)
+bedroom_storage_idle,bedroom_storage,bedroom_storage.png,32,32,1,,,,bottom-centre,,Middle,Level 0 bedroom storage shelf (the laundry-red object)

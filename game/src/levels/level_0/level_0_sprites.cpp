@@ -4,7 +4,9 @@
 #include "rlgl.h"
 #include "engine/graphics/placeholder_art.h"
 
+#include <algorithm>
 #include <cmath>
+#include <optional>
 
 namespace rage {
     namespace {
@@ -16,6 +18,45 @@ namespace rage {
             DrawRectangleRec(b, fill);
             DrawRectangleLinesEx(b, 1, ink);
             DrawRectangleRec({b.x + 1, b.y + 1, b.width - 2, 1}, Fade(WHITE, 0.25f));
+        }
+
+        // Floor liquids (house_water, house_gas). Frames: 0 = end piece, 1-3 = liquid, 4 and up =
+        // electricity. Tiles sit on a grid through `gridX`, so strips sharing a grid join without a
+        // seam. The liquid is see-through and swaps frames `rate` times a second; sparks are solid.
+        struct WaterStrip {
+            float from, to, gridX;
+            bool leftEnd, live;
+            bool rightEnd = false;
+            float rate = 2.5f;
+        };
+
+        unsigned Hash(int a, int b)
+        {
+            unsigned h = static_cast<unsigned>(a) * 73856093u ^ static_cast<unsigned>(b) * 19349663u;
+            h ^= h >> 13;
+            return h * 0x5bd1e995u;
+        }
+
+        void DrawWater(const AssetManager &assets, const AnimationData &water, WaterStrip s, float floorY, float time)
+        {
+            const float tw = static_cast<float>(water.frameWidth), th = static_cast<float>(water.frameHeight);
+            const float top = floorY - th;
+            for (float x = s.gridX + std::floor((s.from - s.gridX) / tw) * tw; x < s.to; x += tw) {
+                const int tile = static_cast<int>(std::lround((x - s.gridX) / tw));
+                const float left = std::max(x, s.from), right = std::min(x + tw, s.to);
+                const Rectangle part{left - x, 0, right - left, th}, target{left, top, right - left, th};
+                // Each tile swaps to another water frame now and then, out of step with its neighbours.
+                const int tick = static_cast<int>(time * s.rate + (Hash(tile, 7) % 100) / 100.0f);
+                const bool endPiece = (s.leftEnd && x <= s.from) || (s.rightEnd && x + tw >= s.to);
+                const int frame = endPiece ? 0 : 1 + static_cast<int>(Hash(tile, tick) % 3);
+                assets.DrawFrameSlice(water, frame, part, target, Fade(WHITE, 0.6f));
+                if (!s.live || endPiece) continue; // no sparks on the end piece
+                // Sparks: about half the tiles crackle, flickering fast.
+                const int flicker = static_cast<int>(time * 9);
+                const int sparks = std::max(1, water.frames - 4);
+                if (Hash(tile, flicker) % 2 == 0)
+                    assets.DrawFrameSlice(water, 4 + static_cast<int>(Hash(tile + 31, flicker) % sparks), part, target);
+            }
         }
 
         void Slats(Rectangle b, Color fill)
@@ -44,7 +85,7 @@ namespace rage {
     std::vector<SpriteAssignment> Level0Sprites()
     {
         return {
-            {"laundry-*", "laundry"}, {"bed", "student_bed"}, {"fireplace", "fireplace_monster"}, {"entity", "the_entity"},
+            {"laundry-*", "laundry"}, {"laundry-red", "bedroom_storage"}, {"bed", "student_bed"}, {"fireplace", "fireplace_monster"}, {"entity", "the_entity"},
             {"toilet", "toilet"}, {"sink", "bath_sink"}, {"shower", "shower"}, {"bath-shelf", "bath_shelf"}, {"vent-step", "towels"},
             {"trim-floor-*", "trim_floor"}, {"trim-ceiling-*", "trim_ceiling"}, {"trim-wall-*", "trim_wall"}, {"trim-corner-*", "trim_corner"},
             {"trim-ceiling-vent-*", "vent_ceiling"},
@@ -99,6 +140,27 @@ namespace rage {
                 }
             }
             if (!object->IsActive() || !object->IsVisible()) continue;
+            // Water: the hall leak runs into the bathroom water; both share one tile grid.
+            if (const auto *water = assets.Find("house_water", "")) {
+                const auto &id = object->Id();
+                std::optional<WaterStrip> strip;
+                if (id == "hall-leak") strip = WaterStrip{336, 440, 336, true, false};
+                else if (id == "water-bath") strip = WaterStrip{440, 648, 336, false, true};
+                else if (id == "water-kitchen") strip = WaterStrip{576, 868, 576, true, true}; // stops at the kitchen wall
+                if (strip) {
+                    const float floorY = object->Bounds().y + object->Bounds().height;
+                    queue.Submit(water->layer, [this, &assets, water, s = *strip, floorY] { DrawWater(assets, *water, s, floorY, ElapsedSeconds()); });
+                    continue;
+                }
+            }
+            // Garage gas: end piece on the right, slow random swaps. The grid ends at the right edge.
+            if (object->Id() == "gas")
+                if (const auto *gas = assets.Find("house_gas", "")) {
+                    const auto b = object->Bounds();
+                    const WaterStrip s{b.x, b.x + b.width, b.x + b.width, false, false, true, 0.8f};
+                    queue.Submit(gas->layer, [this, &assets, gas, s, floorY = b.y + b.height] { DrawWater(assets, *gas, s, floorY, ElapsedSeconds()); });
+                    continue;
+                }
             // The bed art already shows the sleeper.
             if (object->Id() == "sleeper" && assets.Find("student_bed", "")) continue;
             if (object->Id() == "sleeper") {
@@ -159,6 +221,8 @@ namespace rage {
                 // Gas pipe: intact until it bursts, then cycles its three leaking frames.
                 if (object->Id() == "gas-line" && object->State() == "burst")
                     frame = 1 + static_cast<int>(ElapsedSeconds() * 10) % 3;
+                // Fireplace monster breathes slowly.
+                if (object->Id() == "fireplace") frame = static_cast<int>(ElapsedSeconds() / 1.2f) % 2;
                 if (object->Id() == "bed") {
                     if (phase == Phase::Alarm && presses >= wakePresses / 2) frame = 1;
                     else if (phase != Phase::Sleeping && phase != Phase::Alarm) frame = 2;

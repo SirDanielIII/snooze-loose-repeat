@@ -97,7 +97,7 @@ namespace rage {
 
         // Draws part of a frame (`slice`, in the frame's own pixels) into `target`. Used to
         // repeat a tile along an edge and cut the last copy short instead of squashing it.
-        void DrawFrameSlice(const AnimationData &animation, int frame, Rectangle slice, Rectangle target) const;
+        void DrawFrameSlice(const AnimationData &animation, int frame, Rectangle slice, Rectangle target, Color tint = WHITE) const;
 
         // The default stand-in for missing art: a translucent box with a cross.
         // `directional` adds a notch on the side the object faces.

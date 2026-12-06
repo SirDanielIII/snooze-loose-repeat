@@ -79,7 +79,7 @@ namespace rage {
                 Fixture("bed", {16, 160, 48, 32}, {0, 22, 44, 10}), // against the left wall; hitbox is the empty mattress
                 ArtObject("sleeper", {42, 162, 32, 16}, ""),
                 Fixture("laundry-blue", {136, 176, 16, 16}, {0, 7, 16, 9}),
-                Fixture("laundry-red", {188, 160, 32, 32}, {0, 14, 32, 18}),
+                Fixture("laundry-red", {188, 160, 32, 32}, {0, 7, 25, 25}), // storage shelf; hitbox is the shelf itself
                 ArtObject("entity", {0, 0, 32, 48}, ""),
                 Trigger("enter-hall", {224, 80, 16, 112}),
                 // Walls above the doorways; the 48px gap below fits the 32px player.
@@ -90,11 +90,11 @@ namespace rage {
                 SolidPlatform("hall-ceiling", {224, 40, 176, 64}, ""),
                 ArtObject("hall-fixture", {288, 104, 24, 6}, ""),
                 Falling("hall-light", {288, 104, 24, 6}, 82),
-                ArtObject("hall-leak", {336, 186, 96, 6}, ""),
+                ArtObject("hall-leak", {336, 186, 104, 6}, ""), // reaches the bath water at x 440
                 Trigger("enter-bathroom", {400, 80, 24, 112}),
                 Hazard("water-bath", {440, 186, 208, 6}),
                 Fixture("toilet", {448, 160, 16, 32}, {0, 5, 15, 27}),
-                Fixture("sink", {480, 144, 32, 32}, {7, 11, 19, 21}),
+                Fixture("sink", {480, 160, 32, 32}, {7, 11, 19, 21}), // standing on the floor (y 192)
                 Fixture("shower", {520, 128, 32, 64}, {0, 11, 32, 53}),
                 Fixture("bath-shelf", {560, 100, 32, 16}, {0, 12, 32, 4}),
                 Fixture("vent-step", {604, 96, 32, 32}, {0, 0, 32, 4}),
@@ -186,16 +186,16 @@ namespace rage {
                 // Each gap fits a standing jump (about 35px up, 60px across).
                 Fixture("fridge", {832, 368, 32, 48}, {4, 7, 24, 41}),
                 Fixture("stove", {796, 352, 32, 32}, {5, 5, 22, 27}),
-                Fixture("kitchen-table", {768, 372, 32, 16}, {0, 0, 32, 16}),
                 ArtObject("chair-front", {776, 356, 16, 32}, ""),
                 Fixture("chair", {752, 356, 16, 32}, {0, 19, 16, 13}),
+                Fixture("kitchen-table", {768, 372, 32, 16}, {0, 0, 32, 16}), // after the chairs so it is drawn in front of them
                 Fixture("dishwasher", {720, 346, 32, 32}, {4, 10, 24, 22}),
                 // High route: microwave, island cupboard, wall cupboard.
                 Fixture("microwave", {680, 324, 32, 16}, {6, 5, 20, 11}),
                 Fixture("kitchen-island", {640, 306, 32, 32}, {5, 11, 23, 21}),
                 Fixture("kitchen-cabinet", {624, 307, 16, 32}, {2, 10, 12, 22}),
                 // Low route under the cupboards.
-                Fixture("kitchen-sink", {640, 378, 48, 32}, {5, 11, 39, 21}),
+                Fixture("kitchen-sink", {640, 384, 48, 32}, {5, 11, 39, 21}), // standing on the floor (y 416)
                 Fixture("kitchen-counter", {592, 374, 32, 32}, {5, 11, 23, 21}),
                 ArtObject("toaster", {824, 406, 12, 10}, ""), // dropped in the flood, between the stove and fridge
                 Trigger("bait-kitchen-light", {800, 336, 32, 64}),
