@@ -23,7 +23,7 @@ namespace rage {
         events.push_back({std::move(event)});
     }
 
-    void EventManager::Update() {
+    void EventManager::Update(bool duringDeath) {
         if (updating) throw std::logic_error("Cannot run a nested event update");
         updating = true;
         resetDuringUpdate = false;
@@ -36,6 +36,7 @@ namespace rage {
         notifications.swap(pendingNotifications);
         for (auto &entry: events) {
             const auto &event = entry.event;
+            if (duringDeath && !event.runDuringDeath) continue;
             if (entry.completed && !event.repeatable) continue;
             if (!std::ranges::all_of(event.dependencies, [this](const auto &id) { return IsCompleted(id); }))
                 continue;

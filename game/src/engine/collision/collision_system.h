@@ -66,7 +66,7 @@ namespace rage {
         std::vector<CollisionEvent> TrackContacts(const std::string &bodyId,
                                                 const std::vector<CollisionContact> &contacts);
         void Reset() { contactsByBody.clear(); colliders.clear(); }
-        void DrawDebug(const Resources &resources) const;
+        void DrawDebug(const Resources &resources, Camera2D camera, Rectangle viewport) const;
         static bool Overlaps(Rectangle a, Rectangle b);
         static bool TouchesDuringMove(Rectangle from, Rectangle to, Rectangle otherFrom, Rectangle otherTo);
 

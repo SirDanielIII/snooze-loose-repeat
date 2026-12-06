@@ -46,6 +46,7 @@ namespace rage {
 
         void Apply(Action action);
 
+        void SaveTutorialCheckpoint();
         void BuildMenu(bool preserveFocus = false);
 
         enum class ConfirmKind { NewGame, ResetProgress };

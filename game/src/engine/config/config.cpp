@@ -149,6 +149,12 @@ namespace rage {
             else if (fullKey == "audio.sfx_volume") accepted = Volume(value, values.sfxVolume);
             else if (fullKey == "debug.show_hitboxes") accepted = Boolean(value, values.showHitboxes);
             else if (fullKey == "debug.unlock_all_levels") accepted = Boolean(value, values.unlockAllLevels);
+            else if (fullKey == "progress.tutorial_checkpoint") {
+                int checkpoint = 0;
+                accepted = Number(value, checkpoint) && checkpoint >= 0 &&
+                           checkpoint <= static_cast<int>(TutorialCheckpoint::Garage);
+                if (accepted) values.tutorialCheckpoint = static_cast<TutorialCheckpoint>(checkpoint);
+            }
             else if (fullKey == "progress.game_started") accepted = Boolean(value, values.gameStarted);
             else if (fullKey == "progress.highest_unlocked_level") {
                 int level = 0;
@@ -207,6 +213,7 @@ namespace rage {
         if (kind == ConfigFile::All || kind == ConfigFile::SaveData)
             file << "session:\n  last_level: " << values.lastLevel
                  << "\nprogress:\n  game_started: " << (values.gameStarted ? "true" : "false")
+                 << "\n  tutorial_checkpoint: " << static_cast<int>(values.tutorialCheckpoint)
                  << "\n  highest_unlocked_level: " << std::max(0, values.highestUnlockedLevel)
                  << "\n  game_completed: " << (values.gameCompleted ? "true" : "false") << '\n';
         file.flush();

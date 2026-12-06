@@ -314,11 +314,14 @@ namespace rage {
                         bounds.y + (bounds.height - ink.height) / 2 - ink.y}, size, spacing, color, role);
     }
 
-    bool Resources::DrawArt(ArtId id, Rectangle bounds, ArtFit fit, Color tint) const {
+    bool Resources::HasArt(ArtId id) const {
         const auto index = static_cast<std::size_t>(id);
-        if (index >= artwork.size()) return false;
-        const Texture2D texture = artwork[index];
-        if (!IsTextureValid(texture)) return false;
+        return index < artwork.size() && IsTextureValid(artwork[index]);
+    }
+
+    bool Resources::DrawArt(ArtId id, Rectangle bounds, ArtFit fit, Color tint) const {
+        if (!HasArt(id)) return false;
+        const Texture2D texture = artwork[static_cast<std::size_t>(id)];
         if (fit == ArtFit::Contain) {
             const float scale = std::min(bounds.width / texture.width, bounds.height / texture.height);
             const Vector2 size{texture.width * scale, texture.height * scale};

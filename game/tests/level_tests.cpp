@@ -1,4 +1,5 @@
 #include "test_support.h"
+#include <algorithm>
 #include <iostream>
 
 namespace rage
@@ -14,6 +15,8 @@ public:
     explicit ScriptedTestLevel(const LevelDefinition& definition) : Level(definition) {}
     using Level::Events;
     using Level::Say;
+    using Level::Die;
+    using Level::MutablePlayer;
     int resets = 0;
     int updates = 0;
 private:
@@ -26,6 +29,8 @@ void TestLevelScripts()
     GameConfig config;
     config.charactersPerSecond = 8;
     auto definition = Level0Definition();
+    definition.world = {-1000, 0, 4100, 1250};
+    definition.spawn = {100, 606};
     definition.intro = {.text = "abcdefgh", .speedMultiplier = 0.5f, .startDelay = 0.25f};
     ScriptedTestLevel scene(definition);
     scene.Reset(config);
@@ -146,112 +151,169 @@ void TestDialogueEffects()
           "Replayed fade depends on frame partition or never released the dialogue slot");
 }
 
-void TestIdleTrap()
+void TestAirborneCrush()
 {
     GameConfig config;
-    config.charactersPerSecond = 8;
-    Game game(config);
-    game.Update(0, ClickAction(game, ActionKind::StartLevel));
-    const auto& level = *game.ActiveLevel();
-    const auto intro = level.CurrentDialogueId();
-    game.Update(9, {.completeDialogue = true});
-    game.Update(0.1f, {.move = 1});
-    // Allow the player to finish sliding before testing idle time.
-    for (int i = 0; i < 4; ++i) {
-        game.Update(0.1f, {});
+    auto definition = Level0Definition();
+    definition.world = {-1000, 0, 4100, 1250};
+    definition.spawn = {180, 300};
+    definition.objects = {
+        SolidPlatform("floor", {0, 650, 1000, 40}),
+        SolidPlatform("landing", {140, 450, 150, 20}),
+        {.id = "falling-anvil", .type = ObjectType::Moving, .collision = CollisionType::Hazard,
+         .position = {155, 150}, .size = {100, 44}, .velocity = {0, 1800},
+         .range = {0, 256}, .falls = true}
+    };
+    definition.sprites.clear();
+    class CrushLevel final : public Level {
+    public:
+        explicit CrushLevel(const LevelDefinition &definition) : Level(definition) {}
+        using Level::StartObjectFall;
+    };
+    for (const int fps : {30, 60, 144}) {
+        CrushLevel scene(definition);
+        scene.Reset(config);
+        scene.StartObjectFall("falling-anvil");
+        for (int i = 0; i < fps && !scene.IsDying(); ++i) scene.Update(1.0f / fps, {}, config);
+        Check(scene.IsDying() && scene.GetPlayer().Bounds().y + scene.GetPlayer().Bounds().height < 440,
+              "Falling anvil did not catch the airborne player");
+        const float hitY = scene.GetPlayer().Position().y;
+        const float objectY = scene.Objects().Get("falling-anvil")->Position().y;
+        scene.Update(0.03f, {}, config);
+        Check(scene.GetPlayer().Position().y > hitY + 20 &&
+              test::Near(scene.GetPlayer().Position().y - hitY,
+                         scene.Objects().Get("falling-anvil")->Position().y - objectY),
+              "Airborne crushing did not push the player and obstacle down together");
+        scene.Update(0.2f, {}, config);
+        Check(test::Near(scene.GetPlayer().Bounds().y + scene.GetPlayer().Bounds().height, 450),
+              "Crushing bypassed the closest landing platform");
+        scene.Update(1.7f, {}, config);
+        Check(scene.IsDying(), "Crushing respawned before two seconds");
+        scene.Update(0.08f, {}, config);
+        Check(!scene.IsDying() && !scene.GetPlayer().IsDead(), "Crushing did not respawn after two seconds");
     }
-    game.Update(9, {});
-    game.Update(0, {.pause = true});
-    game.Update(20, {});
-    game.Update(0, {.pause = true});
-    game.Update(0.75f, {});
-    Check(level.CurrentDialogueId() == intro, "Movement or pause counted towards the idle threshold");
-    game.Update(0.25f, {});
-    const auto taunt = level.CurrentDialogueId();
-    Check(taunt != intro && !level.Dialogue().IsComplete(), "Ten idle seconds did not start the taunt");
-    const float spawn = level.Definition().spawn.x;
-    game.Update(0.1f, {.move = 1});
-    Check(level.GetPlayer().Position().x > spawn && level.CurrentDialogueId() == taunt,
-          "Movement sprung the trap before its taunt was revealed");
-    game.Update(0, {.completeDialogue = true});
-    game.Update(0.1f, {.move = 1});
-    const auto punchline = level.CurrentDialogueId();
-    Check(level.GetPlayer().Position().x == spawn && punchline != taunt, "Revealed taunt did not arm the trap");
-    game.Update(0, {.completeDialogue = true});
-    game.Update(2.75f, {});
-    Check(test::Near(level.Dialogue().Opacity(), 0.5f), "Final quip did not hold and fade");
-    game.Update(0, {.pause = true});
-    game.Update(20, {});
-    game.Update(0, {.pause = true});
-    Check(test::Near(level.Dialogue().Opacity(), 0.5f), "Fade advanced while paused");
-    game.Update(1, {});
-    game.Update(0, {.replayDialogue = true});
-    game.Update(0.1f, {.move = 1, .completeDialogue = true});
-    Check(level.GetPlayer().Position().x > spawn && level.CurrentDialogueId() == punchline && level.Dialogue().Opacity() == 1,
-          "Replaying the faded punchline retriggered the trap or failed to restore the message");
 }
 
-void TestHallwaySequence()
+void TestDeathWorldMotion()
 {
     GameConfig config;
-    config.charactersPerSecond = 1;
+    auto definition = Level0Definition();
+    definition.world = {0, 0, 3000, 1500};
+    definition.spawn = {700, 606};
+    definition.objects = {
+        SolidPlatform("floor", {0, 650, 3000, 40}),
+        {.id = "moving-prop", .type = ObjectType::Moving, .collision = CollisionType::None,
+         .position = {1000, 500}, .size = {50, 20}, .velocity = {80, 0}, .range = {500, 0}}
+    };
+    definition.sprites.clear();
+    ScriptedTestLevel scene(definition);
+    scene.Reset(config);
+    scene.Update(0.1f, {.move = 1}, config);
+    scene.Die("traffic");
+    const auto prop = scene.Objects().Get("moving-prop")->Position();
+    scene.Update(0.5f, {}, config);
+    Check(test::Near(scene.Objects().Get("moving-prop")->Position().x, prop.x + 40),
+          "World objects froze during a death");
+
+    config.highestUnlockedLevel = 1;
     Game game(config);
-    const auto click = [&](ActionKind action, int value = 0) { game.Update(0, ClickAction(game, action, value)); };
-    const auto advance = [&](int frames, InputFrame input = {}) {
-        for (int frame = 0; frame < frames; ++frame) game.Update(0.1f, input);
-    };
-    const auto cue = [&] {
-        Check(game.ActiveLevel() != nullptr, "Hallway test has no active level");
-        return game.ActiveLevel()->CurrentDialogueId();
-    };
-    const InputFrame skip{.completeDialogue = true};
-    click(ActionKind::OpenLevels);
-    click(ActionKind::StartLevel, static_cast<int>(LevelId::Level0));
-    const auto intro = cue();
-    advance(12, {.move = 1});
-    Check(cue() == intro, "Hallway cue interrupted the introduction");
-    game.Update(0, skip);
-    const auto hallway = cue();
-    Check(hallway != intro, "The hallway cue did not start after entering the area and revealing the intro");
-    advance(25);
-    Check(cue() == hallway && !game.ActiveLevel()->Dialogue().IsComplete(), "Follow-up ran before the hallway cue finished");
+    game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+    game.Update(0, ClickAction(game, ActionKind::StartLevel, 1));
+    auto &player = const_cast<Player &>(game.ActiveLevel()->GetPlayer());
+    player.RecordDamageSource("traffic-1");
+    player.Kill();
+    game.Update(0, {});
+    const auto car = game.ActiveLevel()->Objects().Get("car-2")->Position();
+    for (int i = 0; i < 15; ++i) game.Update(1.0f / 60, {});
+    Check(game.ActiveLevel()->IsDying() && game.ActiveLevel()->Objects().Get("car-2")->Position().x < car.x - 20,
+          "Level 1 traffic stopped during the death animation");
+}
 
-    game.Update(0, skip);
-    advance(8);
-    Check(cue() == hallway, "Follow-up ignored its delay");
-    game.Update(0, {.pause = true});
-    advance(30);
-    Check(cue() == hallway, "Follow-up ran while paused");
-    click(ActionKind::Resume);
-    game.Update(0, {.replayDialogue = true});
-    game.Update(0, skip);
-    advance(14);
-    Check(cue() != hallway, "Follow-up did not run on time after resume and replay");
+// Drive the real controller toward a landing. Tap jump only on takeoff and brake
+// near the target so the next jump starts from a reproducible position.
+template <typename Update>
+void ReachPlayer(const Player &player, float x, bool jump, bool crouch, Update update, float dt = 1.0f / 60)
+{
+    for (int frame = 0; frame < static_cast<int>(30 / dt); ++frame) {
+        const float delta = x - player.Position().x;
+        const float steer = std::abs(delta) < 2 ? 0 :
+            std::clamp((delta - player.Velocity().x * 0.055f) / 14.0f, -1.0f, 1.0f);
+        update(dt, {.move = steer, .jump = jump && frame == 0, .duck = crouch && (!jump || frame == 0)});
+        if (player.IsDead()) break;
+        if (player.Grounded() && std::abs(x - player.Position().x) < 2 && std::abs(player.Velocity().x) < 12) return;
+    }
+    throw std::runtime_error("House route toward " + std::to_string(x) + " stopped at (" +
+        std::to_string(player.Position().x) + ", " + std::to_string(player.Position().y) + ") " + player.LastDamageSource());
+}
 
-    game.Update(0, {.resetPlayer = true});
-    const auto restartedIntro = cue();
-    game.Update(0, skip);
-    Check(cue() == restartedIntro, "Restart retained the previous sequence or the hallway cue ignored its location");
-    advance(12, {.move = 1});
-    Check(cue() != restartedIntro, "Hallway trigger did not rearm on restart");
-    game.Update(0, skip); // Leave with a follow-up pending.
-    game.Update(0, {.pause = true});
-    click(ActionKind::OpenLevels);
-    Check(!game.ActiveLevel(), "Leaving the hallway retained the old level");
-    click(ActionKind::StartLevel, static_cast<int>(LevelId::Level0));
-    const auto reloadedIntro = cue();
-    game.Update(0, skip);
-    advance(25);
-    Check(cue() == reloadedIntro, "Reloaded level inherited a pending hallway follow-up");
+void Reach(Game &game, float x, bool jump = false, bool crouch = false, float dt = 1.0f / 60)
+{
+    ReachPlayer(game.ActiveLevel()->GetPlayer(), x, jump, crouch,
+                [&](float seconds, InputFrame input) { game.Update(seconds, input); }, dt);
+}
+
+void TestCampusAndRooftopProgression()
+{
+    ConfigStore store;
+    Check(store.LoadFile(FindResourceDirectory() / "config.yaml", ConfigFile::Tuning), "Packaged tuning unavailable");
+    auto &config = store.values;
+    config.unlockAllLevels = false;
+    config.highestUnlockedLevel = 1;
+    SetRandomSeed(7);
+    Game game(config);
+    game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+    game.Update(0, ClickAction(game, ActionKind::StartLevel, 1));
+    // This fixture starts at the last cloud to exercise the rainbow, live campus
+    // scripts and surprise anvil without replaying the traffic section.
+    auto &player = const_cast<Player &>(game.ActiveLevel()->GetPlayer());
+    player.Reset({6490, 556}, config);
+    bool landed = false;
+    for (int i = 0; i < 600; ++i) {
+        game.Update(1.0f / 60, {.move = 1});
+        Check(!game.ActiveLevel()->IsDying(), "Rainbow approach killed the player");
+        if (player.Position().x >= 6990 && player.Grounded()) {
+            landed = true;
+            break;
+        }
+    }
+    Check(landed, "Rainbow failed to deliver the player to the campus sidewalk");
+    Reach(game, 7100);
+    Reach(game, 7170);
+    Reach(game, 7110);
+    game.Update(0.6f, {});
+    Check(game.ActiveLevel()->Objects().IsActive("exit-level1"), "Baiting the surprise anvil did not open the lecture hall");
+    for (int i = 0; i < 300 && game.ActiveLevel()->Definition().id == LevelId::Level1; ++i)
+        game.Update(1.0f / 60, {.move = 1});
+    Check(game.ActiveLevel()->Definition().id == LevelId::Level2 && config.highestUnlockedLevel == 2,
+          "The campus doorway did not advance and unlock Level 2");
+
+    Reach(game, 165);
+    for (int i = 0; i < 90; ++i) game.Update(1.0f / 60, {.climb = true});
+    Reach(game, 225);
+    Check(test::Near(game.ActiveLevel()->GetPlayer().Bounds().y + game.ActiveLevel()->GetPlayer().Bounds().height, 1300),
+          "The first wall climb did not reach the awning");
+    // A second fixture covers the last jump and the actual rooftop exit.
+    const_cast<Player &>(game.ActiveLevel()->GetPlayer()).Reset({700, 106}, config);
+    game.Update(0, {});
+    Reach(game, 515, true, true);
+    const auto rooftopBody = game.ActiveLevel()->GetPlayer().Bounds();
+    Check(test::Near(rooftopBody.y + rooftopBody.height, 70), "Last ledge could not reach the rooftop exit");
+    for (int i = 0; i < 180 && game.ActiveLevel()->Definition().id == LevelId::Level2; ++i)
+        game.Update(1.0f / 60, {.move = -1});
+    Check(game.ActiveLevel()->Definition().id == LevelId::Level3 && config.highestUnlockedLevel == 3 && config.lastLevel == 3,
+          "The rooftop exit did not advance and save Level 3");
 }
 }
+void TestLevel0();
 void TestLevelAuthoring()
 {
     TestLevelScripts();
     TestDialogueEvents();
     TestDialogueEffects();
-    TestIdleTrap();
-    TestHallwaySequence();
-    std::cout << "PASS: dialogue milestones, effects, idle trap and hallway sequence\n";
+    TestAirborneCrush();
+    TestDeathWorldMotion();
+    TestLevel0();
+    TestCampusAndRooftopProgression();
+    std::cout << "PASS: dialogue milestones, house traps, checkpoints, house route and Level 1 handoff\n";
 }
 }

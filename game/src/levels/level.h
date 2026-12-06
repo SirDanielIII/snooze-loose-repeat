@@ -12,6 +12,8 @@
 #include <string_view>
 #include "player/player.h"
 #include "player/jump_particles.h"
+#include "player/death_effect.h"
+#include "engine/graphics/pixel_debris.h"
 #include "ui/dialogue/dialogue.h"
 #include "engine/resources/resources.h"
 #include <memory>
@@ -82,6 +84,8 @@ namespace rage {
         // Asset IDs for the objects above, from the level's sprites file. These
         // replace an object's own .assetId when the level loads.
         std::vector<SpriteAssignment> sprites;
+        float cameraZoom = 2.0f;
+        float playerSpriteScale = pixelScale;
     };
 
     class Level {
@@ -112,6 +116,7 @@ namespace rage {
         ObjectManager &Objects() { return objects; }
         const ObjectManager &Objects() const { return objects; }
         bool IsComplete() const { return levelComplete; }
+        bool IsDying() const { return deathEffect.Active(); }
         Vector2 RespawnPoint() const { return respawnPoint; }
 
         // Sound IDs requested since the last call, oldest first. The level never plays audio
@@ -121,9 +126,21 @@ namespace rage {
         // This level's music: "level_<number>_theme" (an Audio Data Sound ID) unless a level
         // overrides it. Return "" for silence.
         virtual std::string MusicTrack() const;
+        virtual std::string_view AmbientSound() const { return {}; }
 
     protected:
         void Restart();
+        void SetRespawnPoint(Vector2 point) { respawnPoint = point; }
+        virtual bool SimulatePlayer() const { return true; }
+        virtual GameConfig PlayerTuning(const GameConfig &config) const { return config; }
+        virtual InputFrame PlayerControls(const InputFrame &input) const { return input; }
+        virtual Rectangle CameraRegion() const { return definition.world; }
+        virtual bool ShowPlayer() const { return true; }
+        void Die(std::string source, Vector2 impulse = {});
+        virtual void OnPlayerDeath() {}
+        virtual void OnDeathUpdate(float) {}
+        virtual void OnRespawn() { player.Reset(respawnPoint); }
+        virtual bool RecoveringStamina() const { return false; }
         // Scripted animation supplies geometry/identity; detection and entry tracking
         // still use the shared system. Call each frame while the shape exists.
         // obstacleSensor marks a non-blocking obstacle for the debug overlay only.
@@ -139,6 +156,7 @@ namespace rage {
         bool ActivateObject(const std::string &id);
         bool DeactivateObject(const std::string &id);
         bool StartObjectFall(const std::string &id);
+        void ShatterObject(const std::string &id, Color color, float floorY);
         GameObject *SpawnObject(const GameObjectDefinition &definition) { return objects.Spawn(definition); }
         // Moves object `id` so its box's top-left is at the top-left of `bounds`. Used to keep
         // an art-only object on a hitbox the level's own script moves (see Level 1's
@@ -179,6 +197,9 @@ namespace rage {
         virtual void DrawHud(const Resources &) const {
         }
 
+        virtual void DrawOverlay(const Resources &) const {
+        }
+
         // Queue this level's Game Data sprites (hazards, props, effects). Each is drawn on its
         // configured layer; Middle-layer sprites appear behind the player.
         // The base implementation queues the level's game objects;
@@ -193,6 +214,8 @@ namespace rage {
 
     private:
         void UpdateCamera();
+        void PublishObjectCompletions();
+        void BeginDeath(Vector2 impulse = {});
         bool CheckHazardsAndTriggers();
         void RefreshColliders();
         void NotifyObject(const GameObject &object, const char *topic);
@@ -210,6 +233,11 @@ namespace rage {
         const LevelDefinition &definition;
         Player player;
         JumpParticles jumpParticles;
+        DeathEffect deathEffect;
+        PixelDebris debris;
+        std::string crushingObject;
+        Vector2 deathPosition{};
+        Vector2 crushingObjectPosition{};
         mutable RenderQueue renderQueue; // Flush empties jobs but retains per-layer storage.
         DialogueBox dialogue;
         Camera2D camera = {};

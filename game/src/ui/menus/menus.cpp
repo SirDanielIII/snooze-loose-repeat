@@ -57,9 +57,9 @@ namespace rage {
         art::MenuBackdrop(resources, "menu_main");
         // Cover art on the right, at a whole-number scale (144 x 192 at 4x).
         art::DrawMenuArt(resources, "menu_cover", {900, 66, 576, 768});
-        DrawTextFit(resources, "UNTITLED", {80, 149, 555, 78}, 68, paper, FontRole::Heading);
-        DrawTextFit(resources, "RAGEBAIT", {80, 227, 555, 78}, 68, danger, FontRole::Heading);
-        DrawTextFit(resources, "GAME", {84, 307, 540, 57}, 50, paper, FontRole::Heading);
+        DrawTextFit(resources, "SNOOZE.", {80, 149, 555, 78}, 68, paper, FontRole::Heading);
+        DrawTextFit(resources, "LOSE.", {80, 227, 555, 78}, 68, danger, FontRole::Heading);
+        DrawTextFit(resources, "REPEAT", {84, 307, 540, 57}, 50, paper, FontRole::Heading);
         DrawParagraph(resources, "University simulator ahhh.", {86, 378, 530, 52}, 22, muted);
     }
 

@@ -50,7 +50,7 @@ Every PNG must follow these rules:
 3. **Animations go in one image, frames side by side**, left to right in play order, all the same size, with **no gaps or borders** between them. Four 32×32 frames make one 128×32 PNG.
 4. **Grids** (for example a tile set) fill each row left to right, then the next row down. Every cell is one frame of the same size.
 5. **Draw characters facing right** (or consistently left). The game mirrors them when they turn around, so never draw a separate left-facing version.
-6. **Size:** export at **100%**. The game draws every PNG pixel as `pixelScale` (2) game pixels, set in `asset_manager.h`, and the level camera then zooms 2×, so each art pixel ends up 4×4 on screen (the same as Stardew Valley). Enter the PNG's real size as Frame Width and Height. If you ever do scale pixel art, use a whole number (200%, 300%) and **nearest-neighbour** scaling; other modes blur it.
+6. **Size:** export at **100%** and enter the PNG's actual frame dimensions. Standard world sprites default to `pixelScale` 2 with camera zoom 2. Level 0 instead uses native-size furniture/player art with zoom 4; its cars are fitted at 1.5x size. Both approaches keep art pixels on a whole logical screen grid. Keep source PNGs at native size and control placement through the level's sprite scale or fitted bounds. See [the supplied house sprites](../../../../docs/ART_ASSETS.md#level-0-supplied-sprites).
 
 Where to find this in common programs:
 
@@ -229,20 +229,22 @@ The sprite keeps its shape (it is never stretched), its size is rounded down so 
 
 ### Choosing coordinates
 
-Positions are **world pixels**, the same units as the level's `.world`, `.spawn` and `.objects` at the top of the same file (Level 0 shown):
+Positions are **world pixels**, the same units as the level's `.world`, `.spawn` and `.objects` (an excerpt from Level 0):
 
 ```cpp
-.world = {0, 0, 1500, 700},                         // level is 1500 wide, 700 tall
-.spawn = {100, 606},                                // where the player starts
+.world = {-384, -96, 1280, 544},                    // negative coordinates are allowed
+.spawn = {48, 146},                                // sleeping player pose
 .objects = {
-    SolidPlatform("floor", {0, 650, 1500, 50}),     // the floor; its top is y = 650
-    SolidPlatform("step-1", {350, 550, 180, 24}),   // a step from x 350 to 530, top at y = 550
+    SolidPlatform("upstairs-floor", {-384, 192, 1032, 32}, ""),
+    SolidPlatform("downstairs-floor", {-384, 416, 1280, 32}, ""),
+    SolidPlatform("bath-shelf", {560, 112, 32, 4}, ""),
+},
 ```
 
-- `x` grows to the right from 0. `y` grows **downward** from 0 at the top.
-- For an object, `{x, y}` is the top-left of its box. To stand it on the floor, use `y = 650 − height`.
-- In `SubmitSprites`, the position is where the **pivot** goes. For `bottom-centre`, use the top `y` of whatever it stands on: `{600, 650}` stands on Level 0's floor. For `top-left` it is the image's top-left corner; for `centre`, its middle.
-- Each level has its own size: Level 1's floor is at y 1480, not 650.
+- `x` grows to the right; `y` grows **downward**. A world can extend left or above zero.
+- For an object, `{x, y}` is the top-left of its visual box. To stand it on a floor, use `y = floorTop − height`; house kitchen furniture ends at y = 416.
+- In `SubmitSprites`, the position is where the **pivot** goes. A bottom-centre pivot at `{-176, 416}` sits on the house's downstairs floor. A top-left pivot marks the image's top-left corner; a centre pivot marks its middle.
+- Each level defines its own bounds and floor heights; do not reuse house coordinates in another level.
 - Expect some trial and error: change the numbers, build, look.
 
 ### Making it solid
@@ -302,12 +304,13 @@ Both levels use `objects/bird.*` and Asset ID `bird`. The exported Game Data inc
 
 ## How sprites are scaled
 
-Sprites are always scaled **uniformly** (the same amount across and down), so art is never stretched or squashed, and always with **nearest-neighbour** filtering, so pixels stay hard-edged instead of blurring.
+World prop sprites use **uniform** scaling and **nearest-neighbour** filtering. Fitted drawings preserve the frame's proportions. The player can compress standing art while crouching if a dedicated crouch frame is missing; legacy backgrounds and panels can also stretch explicitly.
 
 | Setting | Where | Effect |
 | --- | --- | --- |
-| `pixelScale` (2) | `engine/assets/asset_manager.h` | Every Game Data sprite is drawn this many times its PNG size. Artists export at 100%. |
-| Camera zoom (2) | `Level::Level` in `levels/level.cpp` | Levels are magnified on screen. With `pixelScale` 2, each art pixel is 4×4 canvas pixels. |
+| `pixelScale` (2) | `engine/assets/asset_manager.h` | Default scale for standard object drawing. Fitted drawings choose their own scale. |
+| Camera zoom (2 by default; 4 in Level 0) | `LevelDefinition.cameraZoom` | Magnifies world pixels on the logical canvas. |
+| Player scale (2 by default; 1 in Level 0) | `LevelDefinition.playerSpriteScale` | Scales player art independently of its collision box. |
 | Best fit (optional) | `queue.SubmitFitted` / `assets.DrawFitted` | Fits a sprite inside a rectangle without stretching, rounded to whole pixels (see above). |
 
 Keep `pixelScale × camera zoom` a whole number (with zoom 2, any whole `pixelScale` works). Otherwise art pixels come out uneven, some columns wider than others.
@@ -346,7 +349,7 @@ Placement in levels stays the same because positions refer to the pivot, not the
 | `row N ...` warnings at startup | A bad value in that sheet row. The message says which column and what was used instead. |
 | `... is 64x32 but ... needs at least 128x32` | The PNG has fewer frames than the Frames column, or Frame Width is wrong. |
 | Sprite floats above the ground | Empty space at the bottom of the PNG; crop it. Or the Pivot isn't `bottom-centre`. |
-| Sprite is the wrong size | Frame Width and Height must match the PNG exported at 100%. The overall size is set by `pixelScale` in `asset_manager.h`. |
+| Sprite is the wrong size | Check frame dimensions, fitted target bounds and per-level player scale. Standard object drawing defaults to `pixelScale` 2; Level 0 fits complete frames at its authored furniture bounds. |
 | Sprite is blurry | The PNG was resized in the art program. Export at 100%, or use nearest-neighbour scaling if you must resize. |
 | Some art pixels are wider than others | `pixelScale × camera zoom` is not a whole number. See [How sprites are scaled](#how-sprites-are-scaled). |
 | Level objects disappeared after adding `SubmitSprites` | The override doesn't call `Level::SubmitSprites(queue, resources)` first. |
@@ -391,7 +394,7 @@ The tests are in `game/tests/asset_tests.cpp`. `--self-test` checks CSV import, 
 
 ```powershell
 ctest --test-dir build --output-on-failure
-& './build/untitled-ragebait-game/untitled-ragebait-game.exe' --smoke-test
+& './build/snooze-lose-repeat/snooze-lose-repeat.exe' --smoke-test
 ```
 
 ## Committing

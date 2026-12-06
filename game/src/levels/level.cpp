@@ -3,6 +3,7 @@
 #include "engine/graphics/placeholder_art.h"
 #include "ui/text/text.h"
 #include "ui/hud/gameplay_hud.h"
+#include "ui/theme.h"
 #include "rlgl.h"
 
 #include <algorithm>
@@ -12,7 +13,7 @@
 namespace rage {
     Level::Level(const LevelDefinition &definition) : definition(definition) {
         camera.offset = {worldViewport.width / 2, worldViewport.y + worldViewport.height / 2};
-        camera.zoom = 2.0f;
+        camera.zoom = definition.cameraZoom;
         // Objects are initialised when the level loads, from its
         // definitions. Leaving a level destroys the Level (and this
         // manager with it), so no object can outlive its level.
@@ -40,7 +41,7 @@ namespace rage {
 
     void Level::Reset(const GameConfig &config) {
         preferredTextSpeed = config.charactersPerSecond;
-        player.Reset(definition.spawn, config);
+        player.Reset(definition.spawn, PlayerTuning(config));
         Restart();
     }
 
@@ -49,6 +50,9 @@ namespace rage {
         player.RecordDamageSource({});
         player.Reset(definition.spawn);
         jumpParticles.Clear();
+        deathEffect.Clear();
+        debris.Clear();
+        crushingObject.clear();
         respawnPoint = definition.spawn;
         levelComplete = false;
         objects.ResetAll();
@@ -77,6 +81,7 @@ namespace rage {
             return;
         }
         if (!std::isfinite(dt) || dt < 0) return;
+        debris.Update(dt);
         elapsedSeconds += dt;
         requestedThisFrame = false;
         preferredTextSpeed = config.charactersPerSecond;
@@ -95,7 +100,40 @@ namespace rage {
         dialogueDelay = std::max(0.0f, dialogueDelay - dt);
         dialogue.writer.Update(revealTime);
         PublishDialogueMilestones(revealMethod);
-        InputFrame playerInput = input;
+        if (deathEffect.Active()) {
+            float remaining = dt;
+            do {
+                const float step = std::min(remaining, 1.0f / 120);
+                objects.UpdateAll(step, crushingObject);
+                RefreshColliders();
+                PublishObjectCompletions();
+                remaining -= step;
+            } while (remaining > 0);
+            deathEffect.Update(dt);
+            const float drop = deathEffect.DropOffset();
+            if (drop > 0) {
+                player.SetPosition({deathPosition.x, deathPosition.y + drop});
+                if (auto *object = objects.Get(crushingObject))
+                    object->SetPosition({crushingObjectPosition.x, crushingObjectPosition.y + drop});
+            }
+            if (!deathEffect.Slamming()) crushingObject.clear();
+            OnDeathUpdate(dt);
+            events.Update(true);
+            if (deathEffect.Finished()) {
+                deathEffect.Clear();
+                crushingObject.clear();
+                OnRespawn();
+                collisions.Reset();
+                scriptCollisions.Reset();
+                scriptBounds.clear();
+                previousScriptContacts.clear();
+                trackingPlayerSounds = false;
+            }
+            UpdateCamera();
+            return;
+        }
+        InputFrame playerInput = PlayerControls(input);
+        const auto playerConfig = PlayerTuning(config);
         playerInput.climb = input.climb && CanClimb();
         // Objects and actors advance on the same clock, including long frames.
         scriptPlayerFrom = player.Bounds();
@@ -104,7 +142,9 @@ namespace rage {
             const float step = std::min(remaining, 1.0f / 120.0f);
             objects.UpdateAll(step);
             RefreshColliders();
-            player.Update(step, playerInput, config, collisions);
+            // A zero-time contact query keeps scripted poses supported without advancing
+            // movement or stamina. Objects and dialogue keep their normal clock.
+            player.Update(SimulatePlayer() ? step : 0.0f, playerInput, playerConfig, collisions);
             if (CheckHazardsAndTriggers()) break;
             remaining -= step;
         } while (remaining > 0);
@@ -114,7 +154,9 @@ namespace rage {
         UpdatePlayerSounds(dt);
         scriptShapes.clear();
         scriptContacts.clear();
-        OnUpdate(dt, input);
+        if (!IsDying()) OnUpdate(dt, input);
+        // Stage scripts can kill through the shared player API as well as Die().
+        if (player.IsDead() && !IsDying()) BeginDeath();
         scriptBounds.clear();
         for (const auto &shape : scriptShapes) scriptBounds[shape.id] = shape;
         for (const auto &event : scriptCollisions.TrackContacts("player", scriptContacts)) {
@@ -124,11 +166,12 @@ namespace rage {
         }
         previousScriptContacts = scriptContacts;
         scriptCollisions.SetColliders(scriptShapes);
-        events.Update();
+        if (!IsDying()) events.Update();
         UpdateCamera();
     }
 
     bool Level::ScriptContact(const std::string &id, Rectangle bounds, CollisionType type, bool enabled, bool obstacleSensor) {
+        if (IsDying()) return false;
         auto previous = bounds;
         if (const auto old = scriptBounds.find(id); old != scriptBounds.end() && old->second.type != CollisionType::None)
             previous = old->second.bounds;
@@ -168,6 +211,13 @@ namespace rage {
         return objects.StartFall(id);
     }
 
+    void Level::ShatterObject(const std::string &id, Color color, float floorY) {
+        const auto *object = objects.Get(id);
+        if (!object || !object->IsActive()) return;
+        debris.Burst(object->Bounds(), color, floorY);
+        DeactivateObject(id);
+    }
+
     void Level::NotifyObject(const GameObject &object, const char *topic) {
         events.Notify({topic, ObjectNotificationId(object.Id()), DialogueRevealMethod::None, object.Id()});
     }
@@ -196,10 +246,14 @@ namespace rage {
         collisions.SetColliders(std::move(scene));
     }
 
-    bool Level::CheckHazardsAndTriggers() {
+    void Level::PublishObjectCompletions() {
         for (const auto &object : objects.Objects()) {
             if (object->TakeActionCompleted()) NotifyObject(*object, objectEvents::actionCompleted);
         }
+    }
+
+    bool Level::CheckHazardsAndTriggers() {
+        PublishObjectCompletions();
         const auto contactEvents = collisions.TrackContacts("player", player.LastCollision().contacts);
         for (const auto &event : contactEvents) {
             const auto &contact = event.contact;
@@ -227,7 +281,7 @@ namespace rage {
                 RequestSound(player.IsDead() ? playerSounds::death : playerSounds::hurt);
                 lastHealth = player.GetHealth();
                 if (player.IsDead()) {
-                    player.Reset(respawnPoint);
+                    BeginDeath(object ? object->Velocity() : Vector2{});
                     scriptPlayerFrom = player.Bounds();
                     trackingPlayerSounds = false;
                     return true;
@@ -239,12 +293,54 @@ namespace rage {
             player.RecordDamageSource(contacts.empty() ? "crush" : contacts.front().objectId);
             player.Kill();
             RequestSound(playerSounds::death);
-            player.Reset(respawnPoint);
+            BeginDeath();
             scriptPlayerFrom = player.Bounds();
             trackingPlayerSounds = false;
             return true;
         }
         return false;
+    }
+
+    void Level::Die(std::string source, Vector2 impulse) {
+        if (IsDying()) return;
+        player.RecordDamageSource(std::move(source));
+        player.Kill();
+        RequestSound(playerSounds::death);
+        BeginDeath(impulse);
+    }
+
+    void Level::BeginDeath(Vector2 impulse) {
+        if (IsDying()) return;
+        const auto kind = player.LastCollision().crushed ? DeathKind::Crush
+            : DeathEffect::FromSource(player.LastDamageSource());
+        float dropDistance = 0;
+        crushingObject.clear();
+        deathPosition = player.Position();
+        const auto *attacker = objects.Get(player.LastDamageSource());
+        if (kind == DeathKind::Crush && !player.Grounded() && attacker &&
+            (attacker->Falls() || attacker->Velocity().y > 0)) {
+            Rectangle ground = player.Bounds();
+            Vector2 downward{0, std::max(1600.0f, attacker->Velocity().y)};
+            const auto scene = collisions.Slice(1, 1);
+            const auto result = scene.Move(ground, downward, (definition.world.height + 2000) / downward.y);
+            if (result.grounded) {
+                dropDistance = std::max(0.0f, ground.y - player.Bounds().y);
+                crushingObject = attacker->Id();
+                crushingObjectPosition = attacker->Position();
+                impulse.y = std::max(1600.0f, attacker->Velocity().y);
+            }
+        }
+        if (kind == DeathKind::Impact) {
+            if (impulse.x == 0) impulse.x = player.Velocity().x < 0 ? -260.0f : 260.0f;
+            impulse.y = -360.0f;
+        } else if (impulse.x == 0) {
+            impulse.x = player.Velocity().x < 0 || playerFacing == Facing::Left ? -1.0f : 1.0f;
+        }
+        deathEffect.Start(player.VisualStandingBounds(), kind, impulse, dropDistance);
+        levelComplete = false;
+        jumpParticles.Clear();
+        lastHealth = player.GetHealth();
+        OnPlayerDeath();
     }
 
     void Level::SubmitSprites(RenderQueue &queue, const Resources &resources) const {
@@ -388,7 +484,7 @@ namespace rage {
                 rlTranslatef(-feet.x, -feet.y, 0.0f);
                 if (animation) {
                     assets.Draw(*animation, playerAnimator.Frame(*animation), feet, playerFacing,
-                                [&resources](Rectangle b, bool) { art::Student(resources, b); });
+                                [&resources](Rectangle b, bool) { art::Student(resources, b); }, definition.playerSpriteScale);
                 } else {
                     art::Student(resources, standing);
                 }
@@ -402,8 +498,10 @@ namespace rage {
             return;
         }
         const Vector2 feet = SnapToPixels({body.x + body.width / 2, body.y + body.height});
-        queue.Submit(assets, *animation, playerAnimator.Frame(*animation), feet, playerFacing,
-                     [&resources](Rectangle bounds, bool) { art::Student(resources, bounds); });
+        queue.Submit(animation->layer, [this, &assets, &resources, animation, feet] {
+            assets.Draw(*animation, playerAnimator.Frame(*animation), feet, playerFacing,
+                        [&resources](Rectangle bounds, bool) { art::Student(resources, bounds); }, definition.playerSpriteScale);
+        });
     }
 
     Vector2 Level::SnapToPixels(Vector2 point) const {
@@ -412,7 +510,7 @@ namespace rage {
 
     void Level::UpdateCamera() {
         const auto body = player.VisualStandingBounds();
-        const auto world = definition.world;
+        const auto world = CameraRegion();
         auto follow = [](float target, float start, float length, float halfView) {
             if (length <= halfView * 2) return start + length / 2;
             return std::clamp(target, start + halfView, start + length - halfView);
@@ -440,22 +538,27 @@ namespace rage {
                 DrawWorldFront(resources);
             });
             jumpParticles.SubmitSprites(queue, camera.zoom);
-            SubmitPlayer(queue, resources);
+            queue.Submit(Layer::Middle, [this] { debris.Draw(); });
+            if (IsDying())
+                queue.Submit(Layer::Middle, [&] { deathEffect.Draw(resources, playerAnimator, playerFacing, definition.playerSpriteScale); });
+            else if (ShowPlayer()) SubmitPlayer(queue, resources);
             queue.Flush();
-            if (config.showHitboxes) {
-                collisions.DrawDebug(resources);
-                scriptCollisions.DrawDebug(resources);
-            }
         } // Restore the native viewport before ending world clipping.
+        if (config.showHitboxes) {
+            collisions.DrawDebug(resources, camera, worldViewport);
+            scriptCollisions.DrawDebug(resources, camera, worldViewport);
+        }
         EndScissorMode();
     }
 
     void Level::DrawUi(const Resources &resources, const GameConfig &config) const {
-        DrawPlayerCard(resources, player, config);
+        DrawRectangleRec({0, worldViewport.height, canvasWidth, canvasHeight - worldViewport.height}, theme::background);
+        DrawPlayerCard(resources, player, config, RecoveringStamina());
         DrawHud(resources);
-        dialogue.Draw(resources, {40, 714, 1520, 162}, currentCue.speaker.c_str(), currentCue.fontSize,
-                      currentCue.allowSkip, currentCue.allowReplay);
-        DrawTextFit(resources, definition.description, {40, 678, 1500, 28}, 22, Color{173, 165, 190, 255});
+        if (!currentCue.text.empty())
+            dialogue.Draw(resources, {40, 714, 1520, 162}, currentCue.speaker.c_str(), currentCue.fontSize,
+                          currentCue.allowSkip, currentCue.allowReplay);
+        DrawOverlay(resources);
     }
 
 }

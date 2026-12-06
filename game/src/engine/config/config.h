@@ -8,6 +8,9 @@ namespace rage {
     inline constexpr int minTargetFps = 30;
     inline constexpr int maxTargetFps = 360;
 
+    // Stable game.yaml values. Append new checkpoints to preserve existing saves.
+    enum class TutorialCheckpoint { Bed, Refreshed, Bathroom, Kitchen, LivingRoom, Garage };
+
     struct GameConfig {
         int windowWidth = 1600;
         int windowHeight = 900;
@@ -52,6 +55,7 @@ namespace rage {
         // Persistent progression (game.yaml, `progress:`). All new games
         // begin at Level 0; completing a level unlocks the next one.
         bool gameStarted = false;
+        TutorialCheckpoint tutorialCheckpoint = TutorialCheckpoint::Bed;
         int highestUnlockedLevel = 0;
         bool gameCompleted = false;
         // Debug override (config.yaml, `debug.unlock_all_levels`).

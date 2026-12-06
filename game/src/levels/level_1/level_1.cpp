@@ -1,6 +1,7 @@
 #include "levels/level_1/level_1.h"
 
 #include "engine/graphics/layout.h"
+#include "engine/graphics/placeholder_art.h"
 #include "rlgl.h"
 
 #include <algorithm>
@@ -44,6 +45,7 @@ namespace rage {
         constexpr char anvilId[] = "doorway-anvil";
         constexpr float anvilPoofDuration = 0.45f;
         constexpr char exitId[] = "exit-level1";
+        constexpr Rectangle lectureDoor{7260, 1375, 84, 105};
         // Signs are much smaller than menu text. Fit to their actual world-space
         // bounds without the UI helper's 10-logical-pixel minimum.
         void DrawSignText(const Resources &resources, std::string_view text, Rectangle bounds,
@@ -58,18 +60,10 @@ namespace rage {
             resources.DrawText(text, {bounds.x + (bounds.width - width) / 2,
                                      bounds.y + (bounds.height - size) / 2}, size, spacing, color, role);
         }
-        void DrawAnvil(Rectangle b) {
-            const Color steel{62, 73, 92, 255};
-            DrawTriangle({b.x, b.y + 2}, {b.x + 37, b.y + 22}, {b.x + 37, b.y + 2}, steel);
-            DrawRectangleRec({b.x + 32, b.y, b.width - 32, 16}, steel);
-            DrawRectangleRec({b.x + 32, b.y, b.width - 32, 4}, LIGHTGRAY);
-            DrawRectangleRec({b.x + 55, b.y + 14, 34, b.height - 22}, steel);
-            DrawRectangleRounded({b.x + 36, b.y + b.height - 11, 74, 11}, 0.3f, 4, steel);
-        }
         void DrawAnvilPoof(Rectangle b, float elapsed) {
             const float t = elapsed / anvilPoofDuration;
             if (t >= 1) return;
-            if (t < 0.2f) DrawAnvil(b);
+            if (t < 0.2f) art::Anvil(b);
             const float center = b.x + b.width * 0.5f;
             for (int i = -3; i <= 3; ++i) {
                 const float spread = i / 3.0f;
@@ -122,7 +116,7 @@ namespace rage {
         constexpr Rectangle firstCloud{4690, 700, 170, 22};
         constexpr Rectangle rainbowEntrance{6610, 785, 160, 22};
         // The stripe marks the near edge of the trigger. Its depth catches fast crossings.
-        constexpr Rectangle rainbowGate{rainbowEntrance.x + 20, 400, rainbowEntrance.width - 20, 500};
+        constexpr Rectangle rainbowGate{rainbowEntrance.x + 20, rainbowEntrance.y - 64, rainbowEntrance.width - 20, 84};
         bool InCloudSection(float x) {
             return x >= firstCloud.x && x < rainbowEntrance.x;
         }
@@ -139,8 +133,8 @@ namespace rage {
             DrawLineEx({x, y - 8}, {x, y + 2}, 4, DARKBROWN);
             DrawCircleV({x, y + 7}, 2, DARKBROWN);
         }
-        constexpr Vector2 slideStart{rainbowGate.x - 15, rainbowEntrance.y - 44};
-        constexpr Vector2 slideEnd{6930.0f, 1436.0f};
+        constexpr Vector2 slideStart{rainbowGate.x, rainbowEntrance.y - 44};
+        constexpr Vector2 slideEnd{6990.0f, 1436.0f};
         constexpr float slideDuration = 1.8f;
         constexpr std::array<Rectangle, 3> wires{{
             {3850.0f, 796.0f, 240.0f, 12.0f},
@@ -750,10 +744,10 @@ namespace rage {
             add("rainbow-slide", SlideArea());
             add("rainbow-gate", {rainbowGate.x - 2, rainbowGate.y - 2, 12, rainbowGate.height + 4});
             add("sign-rainbow", {rainbowGate.x + 6, rainbowEntrance.y - 38, 132, 24});
-            add("campus-path", {6880, floorY, 325, 120});
-            add("lecture-hall", {6975, 1245, 250, floorY - 1245});
-            add("anvil", {7049, 1200, 124, 44}, false);
-            add("anvil-poof", {7019, 1160, 184, 84}, false);
+            add("campus-path", {6880, floorY, 670, 120});
+            add("lecture-hall", {7190, 1245, 360, floorY - 1245});
+            add("anvil", {7240, 1200, 124, 44}, false);
+            add("anvil-poof", {7210, 1160, 184, 84}, false);
             return objects;
         }
     }
@@ -767,8 +761,7 @@ namespace rage {
                               "dodge birds on the poles, cross live wires, duck flying pigs (hold S or Shift), "
                               "dodge falling stars, then ride the rainbow to campus.",
             .intro = {
-                .text = "The school is right down the road. Just keep walking.\n"
-                        "The traffic lights are extremely trustworthy. I promise.",
+                .text = "School's down the road. Jump the bins. Green means go. Obviously.",
                 .speaker = "The Entity",
                 .speedMultiplier = 1.0f,
                 .startDelay = 0.0f,
@@ -779,7 +772,7 @@ namespace rage {
             },
             .accent = {119, 167, 209, 255},
             .backdrop = ArtId::Level1,
-            .world = {0.0f, 0.0f, 7205.0f, 1600.0f},
+            .world = {0.0f, 0.0f, 7550.0f, 1600.0f},
             .spawn = {100.0f, 1436.0f},
             // The merged GameObject system replaces LevelDefinition::platforms.
             // Authored collision geometry is independent of the procedural artwork.
@@ -826,12 +819,13 @@ namespace rage {
                 CloudPlatform("cloud-lower-6", {6240, 810, 195, 22}),
                 CloudPlatform("cloud-lower-7", {6510, 855, 145, 22}),
                 CloudPlatform("rainbow-entrance", rainbowEntrance),
-                SolidPlatform("campus-sidewalk", {6880, floorY, 325, 120}, ""),
+                SolidPlatform("campus-sidewalk", {6880, floorY, 670, 120}, ""),
                 {.id = anvilId, .type = ObjectType::Moving, .collision = CollisionType::None,
-                 .position = {7049, 1200}, .size = {124, 44}, .velocity = {0, 660},
+                 .position = {7240, 1200}, .size = {124, 44}, .velocity = {0, 660},
                  .range = {0, floorY - 44 - 1200}, .falls = true, .active = false},
                 {.id = exitId, .type = ObjectType::Trigger, .collision = CollisionType::Trigger,
-                 .position = {7080, 1375}, .size = {75, 105}, .active = false, .triggerOnce = true}
+                 .position = {lectureDoor.x, lectureDoor.y}, .size = {lectureDoor.width, lectureDoor.height},
+                 .active = false, .triggerOnce = true}
             }),
             // Asset IDs for the objects above: level_1_sprites.cpp.
             .sprites = Level1Sprites()
@@ -887,16 +881,36 @@ namespace rage {
         collisionCooldown = 0.0f;
         roadSpringEndsAt = 0.0f;
         slideProgress = 0.0f;
-        collisionCount = 0;
         roadCheckpointReached = false;
         skyCheckpointReached = false;
         sliding = false;
         slideFinished = false;
-        campusReached = false;
         SyncObjects();
     }
 
-    void Level1::Respawn(const char* notification) {
+    void Level1::Hit(Vector2 impulse) {
+        const std::string source = GetPlayer().LastDamageSource();
+        Die(source, impulse);
+    }
+
+    void Level1::OnPlayerDeath() {
+        const auto kind = DeathEffect::FromSource(GetPlayer().LastDamageSource());
+        const char *line = "gg.";
+        switch (kind) {
+            case DeathKind::Crush: line = "bonk."; break;
+            case DeathKind::Impact: line = "Bro got launched."; break;
+            case DeathKind::Gas: line = "Should've held your breath."; break;
+            case DeathKind::Electric: line = "Yeah those are live."; break;
+            default: break;
+        }
+        Say({.text = line}, DialoguePolicy::Interrupt);
+    }
+
+    void Level1::OnRespawn() {
+        if (GetPlayer().LastDamageSource() == anvilId) {
+            Restart();
+            return;
+        }
         if (pileupStarted && !crashImpact) ResetTraffic();
         MutablePlayer().Reset(checkpoint);
         collisionCooldown = collisionGraceSeconds;
@@ -904,10 +918,8 @@ namespace rage {
         pigs.clear();
         gasPuffs.clear();
         pigSpawnSeconds = 1.0f;
-        RequestSound(playerSounds::death);
-        ++collisionCount;
-        Events().Notify({notification, static_cast<std::uint64_t>(collisionCount)});
         timer.Reset(60.0f, false); // Reset the countdown without repeating the entrance on each death.
+        SyncObjects();
     }
 
     void Level1::ResetStars() {
@@ -978,7 +990,7 @@ namespace rage {
         }
         if (anvil->IsActive() && !Objects().IsActive(exitId) && !IsComplete()) {
             if (ScriptContact(anvilId, anvil->CollisionBounds())) {
-                Events().Notify({"level1.anvil_hit"});
+                Hit();
                 return;
             }
             if (anvil->IsTriggered()) {
@@ -987,7 +999,7 @@ namespace rage {
                 ActivateObject(exitId);
             }
         }
-        if (ScriptContact("campus-fall", {0, 1564, 7200, 1000})) Respawn("level1.fall_hit");
+        if (ScriptContact("campus-fall", {0, 1564, 7550, 1000})) Hit();
     }
 
     void Level1::OnUpdate(float dt, const InputFrame& input) {
@@ -1085,6 +1097,7 @@ namespace rage {
         UpdatePigs(dt);
         // Slide motion stays inside the level rather than changing shared movement code.
         if (sliding) {
+            if (IsDying()) return;
             slideProgress = std::min(1.0f, slideProgress + dt / slideDuration);
             MutablePlayer().Reset(SlidePoint(slideProgress));
             if (slideProgress >= 1.0f) {
@@ -1189,7 +1202,7 @@ namespace rage {
             return;
         }
         if (collisionCooldown == 0.0f) CheckHazards(dt);
-        // A fatal hit on the impact frame cancels the chicken trigger in Respawn.
+        // A fatal hit on the impact frame cancels the chicken trigger on respawn.
         if (carsMet && pileupStarted) {
             crashImpact = true;
             pileupSeconds = 0;
@@ -1212,7 +1225,7 @@ namespace rage {
         const bool trashHit = ScriptContact("trash-can", trashCan);
         const bool hydrantHit = ScriptContact("hydrant", hydrant);
         if (trashHit || hydrantHit) {
-            Respawn("level1.obstacle_hit");
+            Hit();
             return;
         }
         // Cars approach from the RIGHT and move LEFT across the roadway.
@@ -1220,7 +1233,7 @@ namespace rage {
             for (const auto& car : traffic) {
                 const Rectangle visibleCar = VisibleRoadCar(car.bounds);
                 if (ScriptContact("traffic-" + std::to_string(&car - traffic.data()), visibleCar, CollisionType::Hazard, visibleCar.width > 0)) {
-                    Respawn("level1.traffic_hit");
+                    Hit({car.speed * 1.6f, -360});
                     return;
                 }
             }
@@ -1232,7 +1245,7 @@ namespace rage {
             const bool standingOnWire = ScriptContact("live-wire-" + std::to_string(i),
                 {wire.x, wire.y - 4, wire.width, 4}, CollisionType::Hazard, GetPlayer().Grounded());
             if (standingOnWire) {
-                Respawn("level1.wire_hit");
+                Hit();
                 return;
             }
         }
@@ -1240,7 +1253,7 @@ namespace rage {
             const Rectangle body{pig.bounds.x + 5 * pigScale, pig.bounds.y + 6 * pigScale,
                                  78 * pigScale, 29 * pigScale};
             if (ScriptContact("pig-" + std::to_string(pig.id), body)) {
-                Respawn("level1.pig_hit");
+                Hit({-pig.speed * 1.4f, -300});
                 return;
             }
         }
@@ -1248,20 +1261,20 @@ namespace rage {
             const float radius = GasRadius(puff.age);
             if (ScriptContact("pig-gas-" + std::to_string(puff.id),
                 {puff.center.x - radius, puff.center.y - radius, 2 * radius, 2 * radius})) {
-                Respawn("level1.pig_gas_hit");
+                Hit();
                 return;
             }
         }
         for (const auto& star : stars) {
             if (ScriptContact("star-" + std::to_string(&star - stars.data()),
                 {star.x - starHitWidth / 2, star.y - 18.0f, starHitWidth, 38.0f}, CollisionType::Hazard, star.falling)) {
-                Respawn("level1.star_hit");
+                Hit();
                 return;
             }
         }
         // No collision floor exists beneath the suspended sky section.
         if (ScriptContact("sky-fall", {0, 1564, 7200, 1000})) {
-            Respawn("level1.fall_hit");
+            Hit();
         }
     }
 
@@ -1488,34 +1501,36 @@ namespace rage {
             }
         });
         stand("rainbow-gate", [](Rectangle) {
-            DrawRectangleRec({rainbowGate.x - 2, rainbowGate.y - 2, 12, rainbowGate.height + 4}, gateTrim);
-            for (int stripe = 0; stripe * 12 < rainbowGate.height; ++stripe) {
+            DrawRectangleRec({rainbowGate.x - 2, rainbowGate.y - 2, 12, 66}, gateTrim);
+            for (int stripe = 0; stripe < 5; ++stripe) {
                 const float offset = stripe * 12.0f;
-                DrawRectangleRec({rainbowGate.x, rainbowGate.y + offset, 8, std::min(12.0f, rainbowGate.height - offset)},
+                DrawRectangleRec({rainbowGate.x, rainbowGate.y + offset, 8, 12},
                                  rainbowColors[stripe % 6]);
             }
         });
         stand("sign-rainbow", [](Rectangle) {
             DrawRectangleRounded({rainbowGate.x + 6, rainbowEntrance.y - 38, 132, 24}, 0.2f, 4, gateTrim);
         });
-        stand("campus-path", [](Rectangle) {
-            DrawRectangleRec({6880, floorY, 325, 120}, {116, 130, 140, 255});
-            DrawRectangleRec({6880, floorY, 325, 8}, {202, 212, 216, 255});
+        stand("campus-path", [](Rectangle b) {
+            DrawRectangleRec(b, {116, 130, 140, 255});
+            DrawRectangleRec({b.x, b.y, b.width, 8}, {202, 212, 216, 255});
+            for (float x = b.x + 32; x < b.x + b.width; x += 64)
+                DrawRectangleRec({x, b.y + 12, 2, 26}, {91, 109, 126, 255});
         });
         stand("lecture-hall", [](Rectangle) {
-            DrawRectangleRec({6995, 1300, 210, 180}, {157, 139, 127, 255});
-            DrawTriangle({6975, 1300}, {7100, 1245}, {7225, 1300}, {83, 79, 103, 255});
-            DrawRectangleRec({6995, 1300, 210, 12}, {221, 204, 181, 255});
-            for (int x : {7012, 7161}) {
+            DrawRectangleRec({7190, 1300, 360, 180}, {157, 139, 127, 255});
+            DrawTriangle({7170, 1300}, {7360, 1245}, {7570, 1300}, {83, 79, 103, 255});
+            DrawRectangleRec({7190, 1300, 360, 12}, {221, 204, 181, 255});
+            for (int x : {7204, 7390, 7460}) {
                 DrawRectangleRec({static_cast<float>(x), 1335, 30, 50}, {69, 113, 143, 255});
                 DrawRectangleRec({static_cast<float>(x + 13), 1335, 3, 50}, {210, 218, 224, 255});
             }
-            for (int x : {7045, 7145}) DrawRectangleRec({static_cast<float>(x), 1320, 9, 160}, {224, 211, 188, 255});
-            DrawRectangleRec({7080, 1375, 75, 105}, {38, 55, 74, 255});
-            DrawRectangleLinesEx({7080, 1375, 75, 105}, 3, {223, 210, 186, 255});
-            DrawCircle(7142, 1430, 3, GOLD);
+            for (int x : {7244, 7350}) DrawRectangleRec({static_cast<float>(x), 1320, 9, 160}, {224, 211, 188, 255});
+            DrawRectangleRec(lectureDoor, {38, 55, 74, 255});
+            DrawRectangleLinesEx(lectureDoor, 3, {223, 210, 186, 255});
+            DrawCircle(static_cast<int>(lectureDoor.x + lectureDoor.width - 12), 1430, 3, GOLD);
         });
-        stand("anvil", [this](Rectangle) { DrawAnvil(Objects().Get(anvilId)->Bounds()); });
+        stand("anvil", [this](Rectangle) { art::Anvil(Objects().Get(anvilId)->Bounds()); });
         stand("anvil-poof", [this](Rectangle) {
             DrawAnvilPoof(Objects().Get(anvilId)->Bounds(), ElapsedSeconds() - anvilLandedAt);
         });
@@ -1554,8 +1569,8 @@ namespace rage {
             resources.DrawText("HOLD S!", {p.x - 12, p.y - 50}, 14, 1, GOLD);
         }
         DrawSignText(resources, "RAINBOW SLIDE >", {rainbowGate.x + 13, rainbowEntrance.y - 32, 118, 18}, 14, RAYWHITE);
-        DrawSignText(resources, "LECTURE HALL", {7019, 1308, 162, 18}, 18, {44, 48, 66, 255});
-        if (campusReached) resources.DrawText("YOU MADE IT!", {6915, 1420}, 15, 1, {160, 237, 179, 255});
+        DrawSignText(resources, "LECTURE HALL", {7210, 1308, 212, 18}, 18, {44, 48, 66, 255});
+        DrawSignText(resources, "ENTRANCE", {lectureDoor.x - 8, 1351, lectureDoor.width + 16, 18}, 14, RAYWHITE);
     }
 
     void Level1::DrawHud(const Resources& resources) const {

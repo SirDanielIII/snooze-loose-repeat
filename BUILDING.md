@@ -321,12 +321,12 @@ build/vscode/
 For a single-configuration Windows build, the executable is:
 
 ```text
-build/vscode/untitled-ragebait-game/untitled-ragebait-game.exe
+build/vscode/snooze-lose-repeat/snooze-lose-repeat.exe
 ```
 
 ## Run and Debug with CMake Tools
 
-Use `CMake: Set Launch/Debug Target` to select `untitled-ragebait-game`, then run `CMake: Run Without Debugging` or `CMake: Debug` from the Command Palette.
+Use `CMake: Set Launch/Debug Target` to select `snooze-lose-repeat`, then run `CMake: Run Without Debugging` or `CMake: Debug` from the Command Palette.
 
 The existing root `.vscode/tasks.json` and `.vscode/launch.json` invoke the legacy Makefile. Use the CMake Tools commands above for the current workflow.
 
@@ -553,7 +553,7 @@ instead.
 
 ## Runtime assets and source layout
 
-CMake stages `game/resources/` on every build of the game target, including asset-only edits. Desktop builds copy it beside the executable. With an Emscripten toolchain and `PLATFORM=Web`, CMake stages it in `${CMAKE_BINARY_DIR}/resources` for preloading and emits `untitled-ragebait-game.html`. Desktop is the tested target; browser persistence still needs IDBFS integration. The UI font is `game/resources/fonts/ARCADEPI.TTF`; runtime PNGs belong in `game/resources/art/`. Archival source artwork stays in the root `assets/` folder. See [ART_ASSETS.md](docs/ART_ASSETS.md) for filenames and [LEVEL_AUTHORING.md](docs/LEVEL_AUTHORING.md) for level code.
+CMake stages `game/resources/` on every build of the game target, including asset-only edits. Desktop builds copy it beside the executable. With an Emscripten toolchain and `PLATFORM=Web`, CMake stages it in `${CMAKE_BINARY_DIR}/resources` for preloading and emits `snooze-lose-repeat.html`. Desktop is the tested target; browser persistence still needs IDBFS integration. Fonts are `Silkscreen-Regular.ttf`, `Silkscreen-Bold.ttf` and `Jersey10-Regular.ttf` under `game/resources/fonts/`; runtime PNGs belong in `game/resources/art/`. Archival source artwork stays in the root `assets/` folder. See [ART_ASSETS.md](docs/ART_ASSETS.md) for filenames and [LEVEL_AUTHORING.md](docs/LEVEL_AUTHORING.md) for level code.
 
 Start at `game/src/main.cpp` for the level handler and frame loop. Level code is in `game/src/levels/`, menus and dialogue are in `game/src/ui/`, and window/settings/rendering support is in `game/src/engine/`. Player movement lives in `game/src/player/player.cpp`. Tests are in `game/tests`. CMake recursively discovers sources and headers under `game/src/`, including new feature folders, and test `.cpp` files under `game/tests/`. Add files and build normally; no manual source list is needed. Levels use numbered folders `level_0/` through `level_3/`. The original VS2022 template projects are not maintained; use the CMake workflow above.
 
@@ -566,9 +566,9 @@ After configuring a desktop build, run from the repository root with your compil
 ```powershell
 cmake --build build/clion --parallel 4
 ctest --test-dir build/clion --output-on-failure
-& './build/clion/untitled-ragebait-game/untitled-ragebait-game.exe' --smoke-test --capture-dir './build/test-captures'
+& './build/clion/snooze-lose-repeat/snooze-lose-repeat.exe' --smoke-test --capture-dir './build/test-captures'
 ```
 
-Use `build/vscode` instead if that is your configured build directory. These commands assume a single-configuration Windows build. Multi-configuration generators add a folder such as `Debug` below `untitled-ragebait-game`; pass `--config Debug` to the build and `-C Debug` to CTest, and adjust the executable path.
+Use `build/vscode` instead if that is your configured build directory. These commands assume a single-configuration Windows build. Multi-configuration generators add a folder such as `Debug` below `snooze-lose-repeat`; pass `--config Debug` to the build and `-C Debug` to CTest, and adjust the executable path.
 
 CTest registers `game_self_tests` when `BUILD_TESTING=ON` (the default) and `PLATFORM` is not `Web`. It runs the same window-free checks as the executable's `--self-test` option. If your desktop build has testing disabled, reconfigure with `-DBUILD_TESTING=ON` to register the test. Test sources and the executable's test options are compiled regardless of `BUILD_TESTING`. The smoke test creates a hidden window and checks rendering, menu interactions and all four levels without writing user preferences. See the [code guide](docs/CODE_GUIDE.md) for test coverage.

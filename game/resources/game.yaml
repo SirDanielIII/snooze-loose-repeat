@@ -3,6 +3,7 @@
 session:
   last_level: 0
 progress:
+  tutorial_checkpoint: 0
   game_started: false
   highest_unlocked_level: 0
   game_completed: false

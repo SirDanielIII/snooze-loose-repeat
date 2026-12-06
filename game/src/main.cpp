@@ -3,6 +3,7 @@
 #include "game.h"
 #include "engine/window/game_window.h"
 #include "levels/progression.h"
+#include "levels/level_0/level_0.h"
 #include "ui/menus/menus.h"
 
 #include <algorithm>
@@ -117,6 +118,7 @@ namespace rage {
             }
             if (activeLevel) {
                 activeLevel->Update(dt, input, config);
+                SaveTutorialCheckpoint();
                 if (activeLevel->IsComplete()) {
                     // Completing a level unlocks the next one and saves.
                     // Replaying an earlier level cannot reduce progress,
@@ -153,9 +155,23 @@ namespace rage {
                && action->kind != ActionKind::SetSfxVolume && action->kind != ActionKind::SetTargetFps;
     }
 
+    void Game::SaveTutorialCheckpoint() {
+        if (config.unlockAllLevels || config.highestUnlockedLevel > 0) return;
+        const auto *tutorial = dynamic_cast<const Level0 *>(activeLevel.get());
+        if (!tutorial) return;
+        const auto checkpoint = tutorial->IsComplete() ? TutorialCheckpoint::Bed : tutorial->Checkpoint();
+        if (config.tutorialCheckpoint != checkpoint) {
+            config.tutorialCheckpoint = checkpoint;
+            settingsDirty = true;
+        }
+    }
+
     void Game::Apply(Action action) {
-        const auto startLevel = [&](int levelId) {
+        const auto startLevel = [&](int levelId, TutorialCheckpoint checkpoint = TutorialCheckpoint::Bed) {
             activeLevel = CreateLevel(static_cast<LevelId>(levelId), config);
+            if (checkpoint != TutorialCheckpoint::Bed)
+                if (auto *tutorial = dynamic_cast<Level0 *>(activeLevel.get())) tutorial->ResumeAt(checkpoint);
+            SaveTutorialCheckpoint();
             config.lastLevel = levelId;
             config.gameStarted = true;
             settingsDirty = true;
@@ -172,7 +188,7 @@ namespace rage {
                 return;
             }
             case ActionKind::ContinueGame:
-                startLevel(HighestUnlockedLevel(config, static_cast<int>(LevelCatalog().size())));
+                startLevel(HighestUnlockedLevel(config, static_cast<int>(LevelCatalog().size())), config.tutorialCheckpoint);
                 return;
             case ActionKind::NewGame: OpenConfirm(ConfirmKind::NewGame);
                 return;
@@ -207,6 +223,7 @@ namespace rage {
             case ActionKind::Resume: Enter(ScreenId::Playing);
                 return;
             case ActionKind::Restart: if (activeLevel) activeLevel->Reset(config);
+                SaveTutorialCheckpoint();
                 Enter(ScreenId::Playing);
                 return;
             case ActionKind::ToggleFullscreen:
@@ -348,7 +365,7 @@ int main(int argc, char **argv) {
                 else if (argument == "--settings") settingsPath = value;
                 else captures = value;
             } else {
-                std::cerr << "Usage: untitled-ragebait-game [--self-test | --smoke-test] [--config file] [--settings file] [--capture-dir dir]\n";
+                std::cerr << "Usage: snooze-lose-repeat [--self-test | --smoke-test] [--config file] [--settings file] [--capture-dir dir]\n";
                 return 2;
             }
         }

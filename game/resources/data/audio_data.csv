@@ -1,4 +1,5 @@
 Sound ID,File Name,Category,Volume,Loops,Variants,Notes
+morning_alarm,morning_alarm.mp3,SFX,0.8,,,Bedroom alarm until the student wakes
 ui_click,click.wav,UI,1,,,Menu button click
 player_jump,,SFX,1,,,Player leaves the ground
 player_land,,SFX,1,,,Player lands

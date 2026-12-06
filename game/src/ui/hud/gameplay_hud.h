@@ -9,5 +9,6 @@ namespace rage {
 
     // Square pixels, stepped corners and a hard shadow, shared by gameplay overlays.
     void DrawHudPanel(Rectangle bounds, Color border, Color fill);
-    void DrawPlayerCard(const Resources &resources, const Player &player, const GameConfig &config);
+    void DrawPlayerCard(const Resources &resources, const Player &player, const GameConfig &config,
+                        bool recoveringStamina = false);
 }

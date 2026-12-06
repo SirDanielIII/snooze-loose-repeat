@@ -13,7 +13,7 @@
 namespace rage {
     RaylibContext::RaylibContext(const GameConfig &config, bool hidden) {
         SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI | (hidden ? FLAG_WINDOW_HIDDEN : 0));
-        InitWindow(config.windowWidth, config.windowHeight, "Untitled Ragebait Game");
+        InitWindow(config.windowWidth, config.windowHeight, "Snooze. Lose. Repeat");
         if (!IsWindowReady()) throw std::runtime_error("Raylib could not create a window");
         SetWindowMinSize(640, 360);
 #if defined(RAGE_DESKTOP_GLFW)
@@ -96,6 +96,7 @@ namespace rage {
         audio.SetVolumes(config.values.musicVolume, config.values.sfxVolume);
         audio.SetPaused(game.IsLevelPaused()); // Before the click, so pausing doesn't cut its own click.
         audio.PlayMusic(game.MusicTrack());
+        audio.SetAmbientSound(game.HasVisibleWorld() ? game.ActiveLevel()->AmbientSound() : std::string_view{});
         for (const auto &soundId: game.TakeSoundRequests()) audio.Play(soundId);
         if (menuAction) resources.PlayClick(config.values);
         audio.Update(delta);

@@ -1,63 +1,49 @@
 #include "levels/level_0/level_0.h"
 
 namespace rage {
-    std::vector<Event> Level0::CreateEvents() {
-        return {
-            // Standing still arms the attendance trap once the taunt has been revealed.
-            {
-                .id = "idle-taunt",
-                .condition = [this] { return stillSeconds >= 10 && CanSay(); },
-                .execute = [this] {
-                    idleCue = Say({
-                        .text = "Why have you been standing still for 10 seconds? I'll touch you.",
-                        .speedMultiplier = 1.35f,
-                        .effects = {.shakePixels = 2.5f, .shakeHz = 9, .holdSeconds = 3, .fadeSeconds = 1}
-                    });
-                }
-            },
-            {
-                .id = "attendance-trap-armed",
-                .execute = [] {}, // Its completion arms the movement event below.
-                .dependencies = {"idle-taunt"},
-                .matchesNotification = [this](const EventNotification &notice) {
-                    return notice.topic == dialogueEvents::revealCompleted && notice.sourceId == idleCue;
-                }
-            },
-            {
-                .id = "back-to-bed",
-                .condition = [this] { return movedThisFrame; },
-                .execute = [this] {
-                    MutablePlayer().Reset(Definition().spawn);
-                    previousPosition = Definition().spawn;
-                    Say({.text = "Present! In bed. I've corrected the attendance sheet.",
-                         .effects = {.holdSeconds = 2, .fadeSeconds = 1.5f}}, DialoguePolicy::Interrupt);
+    void Level0::RegisterEvents()
+    {
+        for (const std::string room : {"hall", "kitchen"}) {
+            Events().RegisterEvent({
+                .id = "bait-" + room + "-light",
+                .condition = [this] { return phase == Phase::Exploring; },
+                .execute = [this, room] {
+                    (room == "hall" ? hallLightDropsAt : kitchenLightDropsAt) = ElapsedSeconds() + 0.65f;
+                    Objects().Get(room + "-fixture")->SetState("rattle");
                 },
-                .dependencies = {"attendance-trap-armed"}
-            },
-
-            // Entering the hallway starts a cue and a delayed follow-up.
-            {
-                .id = "hallway-cue",
-                .condition = [this] { return GetPlayer().Position().x >= 350.0f && CanSay(); },
-                .execute = [this] { hallwayCue = Say({.text = "Wait here a moment. Let your eyes adjust."}); }
-            },
-            {
-                .id = "hallway-cue-revealed",
-                .execute = [this] { followUpTime = ElapsedSeconds() + 2.0f; },
-                .dependencies = {"hallway-cue"},
-                .matchesNotification = [this](const EventNotification &notice) {
-                    return notice.topic == dialogueEvents::revealCompleted && notice.sourceId == hallwayCue;
+                .matchesNotification = [room](const EventNotification &n) {
+                    return n.topic == objectEvents::triggerEntered && n.objectId == "bait-" + room + "-light";
+                }
+            });
+            Events().RegisterEvent({
+                .id = "loose-" + room + "-light",
+                .condition = [this, room] {
+                    return ElapsedSeconds() >= (room == "hall" ? hallLightDropsAt : kitchenLightDropsAt);
+                },
+                .execute = [this, room] {
+                    DeactivateObject(room + "-fixture");
+                    ActivateObject(room + "-light");
+                    StartObjectFall(room + "-light");
+                },
+                .dependencies = {"bait-" + room + "-light"}
+            });
+        }
+        for (const std::string id : {"hall-light", "kitchen-light", "key-light", "vent-anvil", "falling-shelf"}) Events().RegisterEvent({
+            .id = id + "-shatters",
+            .execute = [this, id] {
+                const auto b = Objects().Get(id)->Bounds();
+                ShatterObject(id, id == "falling-shelf" ? Color{112, 69, 59, 255} : Color{203, 194, 150, 255}, b.y + b.height);
+                if (id == "key-light") {
+                    roofBroken = true;
+                    DeactivateObject("car-roof-middle");
+                    ActivateObject("car-hole");
+                    ActivateObject("key-pocket");
                 }
             },
-            {
-                .id = "hallway-follow-up",
-                .condition = [this] { return ElapsedSeconds() >= followUpTime && CanSay(); },
-                .execute = [this] {
-                    Say({.text = "That should do it. The front door is still ahead.",
-                         .effects = {.holdSeconds = 3, .fadeSeconds = 1}});
-                },
-                .dependencies = {"hallway-cue-revealed"}
+            .matchesNotification = [id](const EventNotification &n) {
+                return n.topic == objectEvents::actionCompleted && n.objectId == id;
             },
-        };
+            .runDuringDeath = true
+        });
     }
 }

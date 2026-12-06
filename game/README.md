@@ -1,10 +1,11 @@
-# Untitled Ragebait Game
+# Snooze. Lose. Repeat
 
 CISC 320 Group 7 project. C++20 and raylib.
 
 A sleep-deprived student has to get to class while hallucinating obstacles and listening to the Entity's unreliable advice.
 
 - [Build instructions](../BUILDING.md)
+- [House walkthrough, key-gated doors and checkpoints](../docs/TUTORIAL.md)
 - [Level development](../docs/LEVEL_AUTHORING.md)
 - [Assets](../docs/ART_ASSETS.md)
 - [Code guide and tests](../docs/CODE_GUIDE.md)
