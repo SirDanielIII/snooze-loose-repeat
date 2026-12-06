@@ -403,6 +403,7 @@ namespace rage {
 
 
             if (ScriptContact(BirdId(i) + "-hit", box, CollisionType::Trigger, true, true)) {
+                RequestSound("goose_honk");
                 const float direction = playerX < birdPosition[i].x ? -1.0f : 1.0f;
                 MutablePlayer().ApplyKnockback({direction * 320.0f, -180.0f});
                 birdHasPushed = true;

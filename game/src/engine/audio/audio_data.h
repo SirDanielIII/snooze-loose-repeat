@@ -20,7 +20,7 @@ namespace rage {
     // One row of the Audio tab.
     struct SoundData {
         std::string soundId;     // What code asks for, e.g. "player_jump". Unique.
-        std::string fileName;    // e.g. "jump.wav". Empty: no file yet, so it stays silent.
+        std::string fileName;    // e.g. "jump.wav", or explicit alternatives separated by '|'. Empty: silent.
         AudioCategory category = AudioCategory::Sfx;
         float volume = 1;        // 0-1, multiplied by the category's slider.
         bool loops = false;      // Music loops by default; sound effects play once.
@@ -32,7 +32,8 @@ namespace rage {
     };
 
     // The file names to load for a row. With one variant this is just fileName; with three,
-    // "jump.wav" becomes jump_1.wav, jump_2.wav and jump_3.wav. Empty when fileName is empty.
+    // "jump.wav" becomes jump_1.wav, jump_2.wav and jump_3.wav. A '|' list uses the exact
+    // paths instead, allowing mixed extensions. Empty when fileName is empty.
     std::vector<std::string> VariantFileNames(const SoundData &sound);
 
     // Final volume for one sound before the master volume: row volume x its category's

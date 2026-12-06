@@ -33,16 +33,17 @@ namespace rage {
         bool TakeSettingsDirty();
         void SetFullscreenPreference(bool enabled);
 
-        // Sound IDs the active level requested since the last call (none outside a level).
-        std::vector<std::string> TakeSoundRequests();
-        // Music for the current screen: the level's track while a level is loaded, otherwise
-        // the menu theme. GameWindow passes it to AudioManager::PlayMusic every frame.
+        // Menu and gameplay cues since the last call, including outgoing level cues.
+        std::vector<SoundRequest> TakeSoundRequests();
+        // Music for the current screen: main menu, level selector, pause, or active level.
+        // Settings retain the track of the screen they were opened from.
         std::string MusicTrack() const;
         // True while a level is loaded but not being played (paused, or Settings from pause).
         bool IsLevelPaused() const { return activeLevel && screen != ScreenId::Playing; }
 
     private:
         void Enter(ScreenId next);
+        void CollectLevelSounds();
 
         void Apply(Action action);
 
@@ -59,6 +60,7 @@ namespace rage {
         ScreenId settingsReturn = ScreenId::MainMenu;
         std::unique_ptr<Level> activeLevel;
         Menu menu;
+        std::vector<SoundRequest> soundRequests;
         bool quit = false;
         bool settingsDirty = false;
         // Reset confirmation state. Both New Game and Reset Progress

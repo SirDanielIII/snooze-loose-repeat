@@ -2,6 +2,9 @@
 #include "engine/audio/audio_manager.h"
 #include "engine/config/config.h"
 #include "engine/resources/resources.h"
+#include "levels/level_1/level_1.h"
+#include "levels/level_0/level_0.h"
+#include "levels/level_2/level_2.h"
 #include "test_support.h"
 
 #include <algorithm>
@@ -10,6 +13,7 @@
 #include <iostream>
 #include <string>
 #include <vector>
+#include <unordered_set>
 
 namespace rage
 {
@@ -26,9 +30,9 @@ bool HasProblem(const AudioData& data, const std::string& fragment)
                        [&](const std::string& problem) { return problem.find(fragment) != std::string::npos; });
 }
 
-bool Contains(const std::vector<std::string>& list, const std::string& value)
+bool Contains(const std::vector<SoundRequest>& list, const std::string& value)
 {
-    return std::find(list.begin(), list.end(), value) != list.end();
+    return std::ranges::any_of(list, [&](const SoundRequest &request) { return request.id == value; });
 }
 
 const char* sampleAudioCsv =
@@ -64,6 +68,9 @@ void TestAudioImport()
     folder.variants = 2;
     Check(VariantFileNames(folder) == std::vector<std::string>{"my.folder/rain_1", "my.folder/rain_2"},
           "A dot in a folder name was treated as an extension");
+    folder.fileName = "sfx/player/death_variation_1.mp3 | sfx/player/death_variation_2.wav";
+    Check(VariantFileNames(folder) == std::vector<std::string>{"sfx/player/death_variation_1.mp3", "sfx/player/death_variation_2.wav"},
+          "Explicit variants with mixed formats were not resolved");
 
     Check(Near(EffectiveVolume(*click, 0.5f), 0.4f, 0.001f) && EffectiveVolume(*jump, 2.0f) == 1,
           "Row and category volumes did not combine and clamp");
@@ -131,6 +138,8 @@ public:
     explicit SoundTestLevel(const LevelDefinition& definition) : Level(definition) {}
     using Level::MutablePlayer;
     using Level::RequestSound;
+    using Level::Die;
+    using Level::StartObjectFall;
 };
 
 void TestSoundRequests()
@@ -140,9 +149,9 @@ void TestSoundRequests()
     Check(game.MusicTrack() == menuMusic && game.TakeSoundRequests().empty() && !game.IsLevelPaused(),
           "Menus should play the menu theme and request no sounds");
     game.Update(0, ClickAction(game, ActionKind::StartLevel, static_cast<int>(LevelId::Level0)));
-    Check(game.MusicTrack() == "level_0_theme" && !game.IsLevelPaused(), "A level should play its own track");
+    Check(game.MusicTrack().empty() && !game.IsLevelPaused(), "Level 0 music must wait for stamina recovery");
     game.Update(0, {.pause = true});
-    Check(game.IsLevelPaused() && game.MusicTrack() == "level_0_theme", "Pause should keep the level's (ducked) music");
+    Check(game.IsLevelPaused() && game.MusicTrack() == "pause_theme", "Pause should switch to its looping theme");
 
     const LevelDefinition& definition = Level0Definition();
     SoundTestLevel level(definition);
@@ -174,8 +183,229 @@ void TestSoundRequests()
 
     level.RequestSound("door_creak");
     level.RequestSound("");
-    Check(level.TakeSoundRequests() == std::vector<std::string>{"door_creak"}, "Scripted sound requests failed");
+    Check(level.TakeSoundRequests() == std::vector<SoundRequest>{{"door_creak"}}, "Scripted sound requests failed");
     Check(level.MusicTrack() == "level_0_theme", "Default level music ID is wrong");
+}
+
+void TestPackagedAudio()
+{
+    const auto directory = FindResourceDirectory();
+    AudioData data;
+    Check(data.LoadFile(directory / audioDataPath), "Packaged audio registry has invalid rows");
+    std::unordered_set<std::string> registered;
+    for (const auto *sound : data.All()) {
+        if (sound->IsMusic()) Check(sound->loops, "A packaged music track does not loop");
+        for (const auto &name : VariantFileNames(*sound)) {
+            Check(std::filesystem::exists(directory / "audio" / name), "A registered audio file does not exist");
+            registered.insert(name);
+        }
+    }
+    // A resource copy can retain removed assets. Audit source assets when available.
+    const auto sourceAudio = std::filesystem::path(__FILE__).parent_path().parent_path() / "resources/audio";
+    const auto inventory = std::filesystem::is_directory(sourceAudio) ? sourceAudio : directory / "audio";
+    for (const auto &entry : std::filesystem::recursive_directory_iterator(inventory)) {
+        const auto extension = entry.path().extension().string();
+        if (extension != ".mp3" && extension != ".wav" && extension != ".ogg") continue;
+        const auto name = std::filesystem::relative(entry.path(), inventory).generic_string();
+        Check(registered.contains(name), "A supplied audio asset was omitted from the registry");
+    }
+    const auto fallback = VariantFileNames(*data.Find(playerSounds::death));
+    Check(fallback.size() == 2 && fallback[0].ends_with("death_variation_1.mp3") && fallback[1].ends_with("death_variation_2.wav"),
+          "Fallback deaths must choose between both supplied variations");
+
+    Check(SoundEnvelopeGain(0, 4, 1, -1) == 0 && SoundEnvelopeGain(1, 4, 1, -1) == 1 &&
+          Near(SoundEnvelopeGain(0.5f, 4, 1, -1), 0.5f) && Near(SoundEnvelopeGain(2.5f, 4, 1, -1), 0.5f) &&
+          SoundEnvelopeGain(4, 4, 1, -1) == 0, "Speedy car must peak at one second and fade to silence");
+}
+
+void TestDeathCues()
+{
+    GameConfig config;
+    SoundTestLevel level(Level0Definition());
+    for (const auto &[source, cue] : {std::pair{"bedroom-trip", "death_trip"}, {"entity-backtrack", "death_entity_jumpscare"},
+                                    {"fireball-0", "death_fire"}, {"hearth-embers", "death_fire"},
+                                    {"traffic-0", "player_death"}, {"live-wire-0", "death_electric"}, {"fall", "player_death"},
+                                    {"vent-anvil", "death_anvil"}, {"hall-light", "player_death"}}) {
+        level.Reset(config);
+        level.TakeSoundRequests();
+        level.Die(source);
+        level.Die(source);
+        level.Update(0, {}, config);
+        const auto requests = level.TakeSoundRequests();
+        Check(std::ranges::count_if(requests, [&](const SoundRequest &r) { return r.id == cue; }) == 1,
+              "A death cue was missing or duplicated");
+        if (std::string_view(cue) != "player_death")
+            Check(!Contains(requests, "player_death"), "A specific death also requested a generic death cue");
+        if (std::string_view(source) == "live-wire-0") {
+            const auto shock = std::ranges::find_if(requests, [](const auto &r) { return r.id == "death_electric"; });
+            Check(shock->maxSeconds == 1.5f && shock->fadeOutSeconds == 0.15f, "Electric death must fade and stop within 1.5 seconds");
+        }
+        level.Update(2.1f, {}, config);
+        Check(Contains(level.TakeSoundRequests(), "respawn"), "Respawning did not request its cue");
+    }
+    level.Reset(config);
+    Check(level.StartObjectFall("vent-anvil"), "Anvil test fixture did not fall");
+    Check(!Contains(level.TakeSoundRequests(), "death_anvil"), "Falling alone must not play the anvil death sound");
+    SoundTestLevel school(Level3Definition());
+    school.Reset(config);
+    school.Die("drop-1");
+    Check(Contains(school.TakeSoundRequests(), "death_anvil"), "Anvil deaths with generic object IDs lost their specific cue");
+}
+
+void TestMenuAudio()
+{
+    GameConfig config;
+    config.unlockAllLevels = true;
+    Game game(config);
+    auto input = ClickAction(game, ActionKind::OpenLevels);
+    input.click = false;
+    input.mouseMoved = true;
+    game.Update(0, input);
+    Check(Contains(game.TakeSoundRequests(), "ui_highlight"), "Entering a menu button did not highlight");
+    input.mouseMoved = false;
+    game.Update(0, input);
+    Check(game.TakeSoundRequests().empty(), "A stationary pointer repeated its highlight");
+    input.click = true;
+    game.Update(0, input);
+    Check(Contains(game.TakeSoundRequests(), "ui_click") && game.MusicTrack() == "level_select_theme", "Level selection click/music missing");
+    game.Update(0, ClickAction(game, ActionKind::StartLevel, 2));
+    Check(Contains(game.TakeSoundRequests(), "ui_start_game"), "Starting a level did not request its cue");
+    const auto *exit = game.ActiveLevel()->Objects().Get("exit-level2");
+    Check(exit != nullptr, "Test level exit missing");
+    const_cast<Player &>(game.ActiveLevel()->GetPlayer()).Reset(exit->Position(), config);
+    game.Update(0, {});
+    Check(game.ActiveLevel()->Definition().id == LevelId::Level3 && Contains(game.TakeSoundRequests(), "door_open"),
+          "Level transition discarded the outgoing door cue");
+    game.Update(0, {.pause = true});
+    Check(game.MusicTrack() == "pause_theme" && Contains(game.TakeSoundRequests(), "ui_pause"), "Pause audio missing");
+    game.Update(0, ClickAction(game, ActionKind::OpenSettings));
+    game.TakeSoundRequests();
+    for (const auto &item : game.Navigation().Items()) {
+        const auto *slider = std::get_if<SliderItem>(&item);
+        if (!slider) continue;
+        const auto b = slider->slider.Bounds();
+        const Vector2 pointer{b.x + b.width / 2, b.y + b.height / 2};
+        game.Update(0, {.mouse = pointer, .click = true, .mouseDown = true});
+        Check(game.TakeSoundRequests().empty(), "Pressing a slider should be silent");
+        game.Update(0, {.mouse = {pointer.x + 10, pointer.y}, .mouseMoved = true, .mouseDown = true});
+        Check(!Contains(game.TakeSoundRequests(), "ui_click"), "Dragging repeated the click");
+        game.Update(0, {.mouse = {-10, -10}});
+        Check(game.TakeSoundRequests() == std::vector<SoundRequest>{{"ui_enable"}}, "Releasing a slider outside its bounds must play enable exactly once");
+        game.Update(0, {});
+        Check(game.TakeSoundRequests().empty(), "Slider release feedback repeated");
+        // A press/release at the current value still gives one release cue.
+        game.Update(0, {.mouse = pointer, .click = true, .mouseDown = true});
+        game.TakeSoundRequests();
+        game.Update(0, {.mouse = pointer});
+        Check(game.TakeSoundRequests() == std::vector<SoundRequest>{{"ui_enable"}}, "A stationary slider release was silent");
+        break;
+    }
+    game.Update(0, {.back = true});
+    game.Update(0, ClickAction(game, ActionKind::MainMenu));
+    Check(!Contains(game.TakeSoundRequests(), "ui_fade_to_menu"), "Disabled transition cue still played");
+}
+
+void TestTrafficAudio()
+{
+    GameConfig config;
+    Level1 level;
+    level.Reset(config);
+    auto &player = const_cast<Player &>(level.GetPlayer());
+    const auto car = level.Objects().Get("car-1")->Bounds();
+    player.SetPosition({car.x + car.width + 40, car.y});
+    const auto near = level.SceneSounds();
+    Check(near.size() == 1 && near[0].id == "car_near_player" && near[0].volume > 0, "Nearby ordinary traffic was silent");
+    player.SetPosition({car.x, car.y - 700});
+    Check(level.SceneSounds().empty(), "Distant traffic was audible");
+    bool speedingCue = false;
+    bool distantSpeeder = false;
+    float previousX = level.Objects().Get("car-5")->Bounds().x;
+    for (int i = 0; i < 600 && !speedingCue; ++i) {
+        // Keep this test above the road while real traffic advances.
+        player.Reset({900, 1180}, config);
+        level.Update(1.0f / 60, {}, config);
+        const auto car = level.Objects().Get("car-5")->Bounds();
+        const float speed = (previousX - car.x) * 60;
+        const float dx = car.x + car.width / 2 - player.Bounds().x - player.Bounds().width / 2;
+        const auto requests = level.TakeSoundRequests();
+        if (speed > 0 && dx > speed) {
+            distantSpeeder = true;
+            Check(!Contains(requests, "spawn_speedy_car"), "Distant green car played its cue at spawn");
+        }
+        for (const auto &request : requests)
+            if (request.id == "spawn_speedy_car") {
+                speedingCue = true;
+                Check(speed > 0 && dx >= 0 && dx / speed <= 1.01f && request.fadeInSeconds <= 1 && request.fadeOutSeconds == -1,
+                      "Green car cue was not aligned with the approaching car");
+            }
+        previousX = car.x;
+    }
+    Check(speedingCue && distantSpeeder, "Green car proximity test never observed a full approach");
+}
+
+void TestMusicLifecycle()
+{
+    GameConfig config;
+    Level0 tutorial;
+    tutorial.Reset(config);
+    Check(tutorial.MusicTrack().empty(), "Sleeping tutorial played music");
+    tutorial.Update(0.81f, {}, config);
+    for (int i = 0; i < 8; ++i) tutorial.Update(0.01f, {.interact = true}, config);
+    tutorial.Update(9.9f, {}, config);
+    Check(tutorial.MusicTrack().empty(), "Tutorial music began during stamina recovery");
+    tutorial.Update(0.2f, {}, config);
+    Check(tutorial.MusicTrack() == "level_0_theme", "Tutorial music did not start after stamina recovery");
+    tutorial.ResumeAt(TutorialCheckpoint::Garage);
+    Check(tutorial.MusicTrack() == "level_0_theme", "A tutorial checkpoint incorrectly repeated the music delay");
+
+    config.unlockAllLevels = true;
+    Game game(config);
+    game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+    game.Update(0, ClickAction(game, ActionKind::StartLevel, 1));
+    auto &player = const_cast<Player &>(game.ActiveLevel()->GetPlayer());
+    player.RecordDamageSource("traffic-0");
+    player.Kill();
+    game.Update(0, {});
+    Check(game.ActiveLevel()->IsDying() && game.MusicTrack().empty(), "Death did not request immediate music silence");
+    game.Update(0, {.pause = true});
+    Check(game.MusicTrack().empty(), "Pause restarted music during a death");
+    game.Update(0, {.pause = true});
+    game.Update(2.1f, {});
+    Check(!game.ActiveLevel()->IsDying() && game.MusicTrack() == "level_1_theme", "Respawn did not restore the level theme");
+}
+
+void TestWireAndBirdAudio()
+{
+    GameConfig config;
+    Level1 road;
+    road.Reset(config);
+    auto &player = const_cast<Player &>(road.GetPlayer());
+    const auto electrified = [&] {
+        const auto sounds = road.SceneSounds();
+        return std::ranges::any_of(sounds, [](const SceneSound &s) { return s.id == "electric_wire"; });
+    };
+    // Just left of wire 1; the other wires are outside hearing range.
+    for (int i = 0; i < 50; ++i) {
+        player.Reset({3730, 650}, config);
+        road.Update(1.0f / 60, {}, config);
+    }
+    Check(!electrified(), "Unpowered nearby wire made electricity noise");
+    for (int i = 0; i < 35; ++i) {
+        player.Reset({3730, 650}, config);
+        road.Update(1.0f / 60, {}, config);
+    }
+    Check(electrified(), "Electrified nearby wire was silent");
+    for (int i = 0; i < 65; ++i) {
+        player.Reset({3730, 650}, config);
+        road.Update(1.0f / 60, {}, config);
+    }
+    Check(!electrified(), "Wire ambience remained after power switched off");
+
+    Level2 stairs;
+    stairs.Reset(config);
+    const_cast<Player &>(stairs.GetPlayer()).Reset({250, 1200}, config);
+    stairs.Update(1.0f / 60, {}, config);
+    Check(Contains(stairs.TakeSoundRequests(), "goose_honk"), "Level 2 bird contact did not honk");
 }
 }
 
@@ -185,6 +415,12 @@ void TestAudioData()
     TestAudioValidation();
     TestAudioSettings();
     TestSoundRequests();
+    TestPackagedAudio();
+    TestDeathCues();
+    TestMenuAudio();
+    TestTrafficAudio();
+    TestMusicLifecycle();
+    TestWireAndBirdAudio();
     std::cout << "PASS: Audio Data import/validation, variants, volumes, settings and level sound requests\n";
 }
 
@@ -248,9 +484,60 @@ void TestAudioPlayback()
           "Pausing should stop sound effects but keep (ducked) music");
     audio.SetPaused(false);
 
+    audio.SetSceneSounds({{"beep", 0.7f}});
+    audio.Update(0.1f);
+    Check(audio.IsPlaying("beep"), "Scene-owned audio did not start");
+    audio.SetSceneSounds({});
+    audio.Update(0.2f);
+    Check(!audio.IsPlaying("beep"), "Released scene audio did not fade out and stop");
+    audio.SetSceneSounds({{"beep", 1}});
+    audio.Update(0.1f);
+    audio.SetPaused(true);
+    Check(!audio.IsPlaying("beep"), "Pausing did not silence scene audio");
+    audio.Play("beep");
+    Check(audio.IsPlaying("beep"), "Menu sounds could not play while paused");
+    audio.SetPaused(false);
+
     audio.StopMusic(0);
     audio.Update(1.0f / 60);
     Check(audio.CurrentMusic().empty() && !audio.IsMusicPlaying(), "Music did not stop");
+    audio.PlayMusic("theme", 0);
+    audio.StopMusic(1);
+    Check(audio.IsMusicPlaying(), "Music fade test did not retain the outgoing stream");
+    audio.StopMusic(0);
+    Check(!audio.IsMusicPlaying(), "Immediate music stop left an outgoing stream playing");
+    audio.PlayMusic("theme", 0);
+    Check(audio.CurrentMusic() == "theme" && audio.IsMusicPlaying(), "The same theme could not restart after a death cut");
+    audio.StopMusic(0);
+    audio.SetPaused(true);
+    audio.SetPaused(false);
+    audio.Play("beep", 0, 0.05f, 0.15f);
+    audio.Update(0.1f);
+    Check(audio.IsPlaying("beep"), "Limited cue stopped before its cutoff");
+    audio.Update(0.051f);
+    Check(!audio.IsPlaying("beep"), "Limited cue played past its cutoff");
+    {
+        AudioManager packaged;
+        const auto directory = FindResourceDirectory();
+        packaged.Load(directory);
+        for (const auto *row : packaged.Data().All()) {
+            if (row->fileName.empty()) continue;
+            if (row->IsMusic()) {
+                packaged.PlayMusic(row->soundId, 0);
+                packaged.Update(0);
+                Check(packaged.IsMusicPlaying(), "A supplied music file could not stream");
+            } else {
+                Check(packaged.IsLoaded(row->soundId), "A supplied effect could not load");
+                if (row->soundId == playerSounds::death)
+                    for (const auto &file : VariantFileNames(*row)) {
+                        const auto wave = LoadWave((directory / "audio" / file).string().c_str());
+                        const bool valid = IsWaveValid(wave);
+                        if (valid) UnloadWave(wave);
+                        Check(valid, "A fallback death variation could not decode");
+                    }
+            }
+        }
+    }
     std::cout << "PASS: audio playback (sound effects, voices, variants, music, pause and missing files)\n";
 }
 }

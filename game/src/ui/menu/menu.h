@@ -65,9 +65,16 @@ namespace rage {
 
         int Selected() const { return selected; }
         const std::vector<MenuItem> &Items() const { return items; }
+        bool HoverEntered() const { return hoverEntered; }
+        bool Clicked() const { return clicked; }
+        bool SliderReleased() const { return sliderReleased; }
 
     private:
         std::vector<MenuItem> items;
         int selected = 0;
+        int hovered = -1;
+        bool hoverEntered = false;
+        bool clicked = false;
+        bool sliderReleased = false;
     };
 }

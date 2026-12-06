@@ -55,6 +55,7 @@ namespace rage {
         crushingObject.clear();
         respawnPoint = definition.spawn;
         levelComplete = false;
+        openedDoors.clear();
         objects.ResetAll();
         collisions.Reset();
         scriptCollisions.Reset();
@@ -123,6 +124,7 @@ namespace rage {
                 deathEffect.Clear();
                 crushingObject.clear();
                 OnRespawn();
+                RequestSound("respawn");
                 collisions.Reset();
                 scriptCollisions.Reset();
                 scriptBounds.clear();
@@ -193,6 +195,7 @@ namespace rage {
         }
         if (const GameObject *object = objects.Get(id)) {
             NotifyObject(*object, objectEvents::activated);
+            if (id.starts_with("exit-") && openedDoors.insert(id).second) RequestSound("door_open");
         }
         return true;
     }
@@ -227,6 +230,7 @@ namespace rage {
         if (object.Id().rfind("checkpoint-", 0) == 0) {
             respawnPoint = object.Position();
         } else if (object.Id().rfind("exit-", 0) == 0) {
+            if (openedDoors.insert(object.Id()).second) RequestSound("door_open");
             levelComplete = true;
         }
     }
@@ -278,7 +282,7 @@ namespace rage {
                 if (object) object->OnTrigger();
                 if (!object || object->Lethal()) player.Kill();
                 else player.TakeDamage(object->Damage());
-                RequestSound(player.IsDead() ? playerSounds::death : playerSounds::hurt);
+                if (!player.IsDead()) RequestSound(playerSounds::hurt);
                 lastHealth = player.GetHealth();
                 if (player.IsDead()) {
                     BeginDeath(object ? object->Velocity() : Vector2{});
@@ -292,7 +296,6 @@ namespace rage {
             const auto &contacts = player.LastCollision().contacts;
             player.RecordDamageSource(contacts.empty() ? "crush" : contacts.front().objectId);
             player.Kill();
-            RequestSound(playerSounds::death);
             BeginDeath();
             scriptPlayerFrom = player.Bounds();
             trackingPlayerSounds = false;
@@ -305,7 +308,6 @@ namespace rage {
         if (IsDying()) return;
         player.RecordDamageSource(std::move(source));
         player.Kill();
-        RequestSound(playerSounds::death);
         BeginDeath(impulse);
     }
 
@@ -313,10 +315,21 @@ namespace rage {
         if (IsDying()) return;
         const auto kind = player.LastCollision().crushed ? DeathKind::Crush
             : DeathEffect::FromSource(player.LastDamageSource());
+        const auto *attacker = objects.Get(player.LastDamageSource());
+        const bool anvil = player.LastDamageSource().find("anvil") != std::string::npos ||
+            (attacker && attacker->AssetId() == "anvil");
+        // One death cue per death, regardless of which collision/script caused it.
+        if (anvil) RequestSound("death_anvil");
+        else switch (DeathEffect::FromSource(player.LastDamageSource())) {
+            case DeathKind::Vanish: RequestSound("death_entity_jumpscare"); break;
+            case DeathKind::Trip: RequestSound("death_trip"); break;
+            case DeathKind::Fire: RequestSound("death_fire"); break;
+            case DeathKind::Electric: RequestSound("death_electric", 0, 0.15f, 1.5f); break;
+            default: RequestSound(playerSounds::death); break;
+        }
         float dropDistance = 0;
         crushingObject.clear();
         deathPosition = player.Position();
-        const auto *attacker = objects.Get(player.LastDamageSource());
         if (kind == DeathKind::Crush && !player.Grounded() && attacker &&
             (attacker->Falls() || attacker->Velocity().y > 0)) {
             Rectangle ground = player.Bounds();
@@ -397,12 +410,12 @@ namespace rage {
         }
     }
 
-    void Level::RequestSound(std::string soundId) {
-        if (!soundId.empty()) soundRequests.push_back(std::move(soundId));
+    void Level::RequestSound(std::string soundId, float fadeInSeconds, float fadeOutSeconds, float maxSeconds) {
+        if (!soundId.empty()) soundRequests.push_back({std::move(soundId), fadeInSeconds, fadeOutSeconds, maxSeconds});
     }
 
-    std::vector<std::string> Level::TakeSoundRequests() {
-        std::vector<std::string> requests;
+    std::vector<SoundRequest> Level::TakeSoundRequests() {
+        std::vector<SoundRequest> requests;
         requests.swap(soundRequests);
         return requests;
     }
@@ -441,7 +454,7 @@ namespace rage {
             // Leaving the ground while moving up is a jump; walking off a ledge is not.
             if (wasGrounded && !grounded && player.Velocity().y < 0) RequestSound(playerSounds::jump);
             else if (!wasGrounded && grounded) RequestSound(playerSounds::land);
-            if (health < lastHealth) RequestSound(player.IsDead() ? playerSounds::death : playerSounds::hurt);
+            if (health < lastHealth && !player.IsDead()) RequestSound(playerSounds::hurt);
         }
         trackingPlayerSounds = true;
         wasGrounded = grounded;

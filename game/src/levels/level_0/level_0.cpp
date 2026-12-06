@@ -177,6 +177,7 @@ namespace rage {
     }
 
     std::string_view Level0::AmbientSound() const { return phase == Phase::Alarm ? "morning_alarm" : ""; }
+    std::string Level0::MusicTrack() const { return checkpoint == CP::Bed ? "" : Level::MusicTrack(); }
     Rectangle Level0::CameraRegion() const
     {
         auto region = Definition().world;
@@ -270,6 +271,7 @@ namespace rage {
         else if (id == "key-pocket" && roofBroken && !hasKey) {
             hasKey = true;
             DeactivateObject("key-pocket");
+            RequestSound("key_get");
             Notify("Key get");
         }
     }
@@ -279,7 +281,10 @@ namespace rage {
         if (checkpoint != CP::LivingRoom) return;
         fireClock = std::fmod(fireClock + dt, 3.6f);
         const auto burn = [&](const char *id, float start) {
-            Objects().Get(id)->SetActive(fireClock >= start && fireClock < start + 1.1f);
+            auto *fire = Objects().Get(id);
+            const bool burning = fireClock >= start && fireClock < start + 1.1f;
+            if (burning && !fire->IsActive()) RequestSound("fire");
+            fire->SetActive(burning);
         };
         burn("fire-pillar-a", 0.5f);
         burn("fire-pillar-b", 1.25f);
@@ -306,6 +311,7 @@ namespace rage {
                 ball->SetPosition({352, 394});
                 ball->SetVelocity({132, 0});
                 ActivateObject(id);
+                RequestSound("fireball");
                 break;
             }
             lastFireballAt = ElapsedSeconds();
@@ -386,6 +392,7 @@ namespace rage {
             case Door::TrapDoor:
                 exitQueued = false;
                 if (input.interact) {
+                    RequestSound(door == Door::GarageTrap ? "door_open_garage" : "door_open");
                     Objects().Get(door == Door::GarageTrap ? "garage-door" : "doors-trap")->SetState("open");
                     ActivateObject("side-gas");
                     MutablePlayer().SetPosition({-144, 384});

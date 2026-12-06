@@ -67,9 +67,13 @@ namespace rage {
     Game::Game(GameConfig &config) : config(config) { BuildMenu(); }
 
     void Game::Enter(ScreenId next) {
+        if (next == ScreenId::Paused) soundRequests.push_back({"ui_pause"});
         screen = next;
         confirmOpen = false;
-        if (screen == ScreenId::MainMenu || screen == ScreenId::LevelSelect) activeLevel.reset();
+        if (screen == ScreenId::MainMenu || screen == ScreenId::LevelSelect) {
+            CollectLevelSounds();
+            activeLevel.reset();
+        }
         BuildMenu();
     }
 
@@ -148,6 +152,9 @@ namespace rage {
             return true;
         }
         const auto action = menu.Update(input);
+        if (menu.HoverEntered()) soundRequests.push_back({"ui_highlight"});
+        if (menu.SliderReleased()) soundRequests.push_back({"ui_enable"});
+        if (menu.Clicked()) soundRequests.push_back({uiClickSound});
         if (!action) return false;
         Apply(*action);
         // Continuous slider changes are silent; ordinary button actions play one click.
@@ -168,7 +175,9 @@ namespace rage {
 
     void Game::Apply(Action action) {
         const auto startLevel = [&](int levelId, TutorialCheckpoint checkpoint = TutorialCheckpoint::Bed) {
+            CollectLevelSounds();
             activeLevel = CreateLevel(static_cast<LevelId>(levelId), config);
+            soundRequests.push_back({"ui_start_game"});
             if (checkpoint != TutorialCheckpoint::Bed)
                 if (auto *tutorial = dynamic_cast<Level0 *>(activeLevel.get())) tutorial->ResumeAt(checkpoint);
             SaveTutorialCheckpoint();
@@ -228,12 +237,16 @@ namespace rage {
                 return;
             case ActionKind::ToggleFullscreen:
                 SetFullscreenPreference(!config.fullscreen);
+                soundRequests.push_back({config.fullscreen ? "ui_enable" : "ui_disable"});
                 return;
             case ActionKind::ToggleFps: config.showFps = !config.showFps;
+                soundRequests.push_back({config.showFps ? "ui_enable" : "ui_disable"});
                 break;
             case ActionKind::ToggleMute: config.muted = !config.muted;
+                soundRequests.push_back({config.muted ? "ui_disable" : "ui_enable"});
                 break;
             case ActionKind::ToggleUnlimitedFps: config.unlimitedFps = !config.unlimitedFps;
+                soundRequests.push_back({config.unlimitedFps ? "ui_enable" : "ui_disable"});
                 break;
             case ActionKind::SetTargetFps:
                 config.targetFps = std::clamp(static_cast<int>(action.scalar), minTargetFps, maxTargetFps);
@@ -256,11 +269,24 @@ namespace rage {
         BuildMenu(true);
     }
 
-    std::vector<std::string> Game::TakeSoundRequests() {
-        return activeLevel ? activeLevel->TakeSoundRequests() : std::vector<std::string>{};
+    void Game::CollectLevelSounds() {
+        if (!activeLevel) return;
+        auto requests = activeLevel->TakeSoundRequests();
+        soundRequests.insert(soundRequests.end(), requests.begin(), requests.end());
+    }
+
+    std::vector<SoundRequest> Game::TakeSoundRequests() {
+        CollectLevelSounds();
+        std::vector<SoundRequest> requests;
+        requests.swap(soundRequests);
+        return requests;
     }
 
     std::string Game::MusicTrack() const {
+        if (activeLevel && activeLevel->IsDying()) return {};
+        if (IsLevelPaused()) return "pause_theme";
+        if (screen == ScreenId::LevelSelect || (screen == ScreenId::Settings && settingsReturn == ScreenId::LevelSelect))
+            return "level_select_theme";
         return activeLevel ? activeLevel->MusicTrack() : std::string(menuMusic);
     }
 

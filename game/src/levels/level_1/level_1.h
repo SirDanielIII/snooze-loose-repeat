@@ -15,6 +15,7 @@ namespace rage {
     class Level1 final : public Level {
     public:
         Level1();
+        std::vector<SceneSound> SceneSounds() const override;
 
     private:
         struct Vehicle {
@@ -76,6 +77,7 @@ namespace rage {
         std::vector<Event> CreateEvents();
         void Hit(Vector2 impulse = {});
         void ResetTraffic();
+        void UpdateSpeederSound();
         void CheckHazards(float dt);
         void ResetStars();
         void UpdatePigs(float dt);
@@ -83,6 +85,7 @@ namespace rage {
 
         std::array<Vehicle, 5> traffic = {}; // The last car waits in the tunnel between speeding runs.
         float speederDelay = 0.0f;
+        bool speederSoundPlayed = false;
         std::vector<FlyingPig> pigs;
         std::vector<GasPuff> gasPuffs;
         std::array<Bird, 3> birds;
