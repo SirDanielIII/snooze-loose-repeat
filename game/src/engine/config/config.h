@@ -61,6 +61,8 @@ namespace rage {
         // Debug override (config.yaml, `debug.unlock_all_levels`).
         // Unlocks every level in Level Select without touching the save.
         bool unlockAllLevels = false;
+        // Debug (config.yaml, `debug.invincible`): hazards and falls can't kill the player.
+        bool invincible = false;
         int EffectiveTargetFps() const { return unlimitedFps ? 0 : targetFps; }
     };
 

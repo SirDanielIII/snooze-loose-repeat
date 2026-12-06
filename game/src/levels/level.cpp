@@ -76,6 +76,7 @@ namespace rage {
     }
 
     void Level::Update(float dt, const InputFrame &input, const GameConfig &config) {
+        invincible = config.invincible;
         if (input.resetPlayer) {
             Reset(config);
             return;
@@ -271,7 +272,7 @@ namespace rage {
                 NotifyObject(*object, objectEvents::triggerEntered);
                 OnTrigger(*object);
             }
-            if (contact.type == CollisionType::Hazard) {
+            if (contact.type == CollisionType::Hazard && !invincible) {
                 player.RecordDamageSource(contact.objectId);
                 events.Notify({objectEvents::hazardHit, ObjectNotificationId(contact.objectId),
                                DialogueRevealMethod::None, contact.objectId});
@@ -288,7 +289,7 @@ namespace rage {
                 }
             }
         }
-        if (player.LastCollision().crushed) {
+        if (player.LastCollision().crushed && !invincible) {
             const auto &contacts = player.LastCollision().contacts;
             player.RecordDamageSource(contacts.empty() ? "crush" : contacts.front().objectId);
             player.Kill();
@@ -302,7 +303,7 @@ namespace rage {
     }
 
     void Level::Die(std::string source, Vector2 impulse) {
-        if (IsDying()) return;
+        if (IsDying() || invincible) return;
         player.RecordDamageSource(std::move(source));
         player.Kill();
         RequestSound(playerSounds::death);
