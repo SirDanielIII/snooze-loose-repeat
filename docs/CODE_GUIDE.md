@@ -93,7 +93,7 @@ CMake stages `game/resources/` on every build of the game target, including asse
 4. `Game::Update()` in `main.cpp` updates the active level or reads a menu action. `Game::Apply()` handles transitions.
 5. `Game::Draw()` in `main.cpp` draws the active level or selected menu. `ui/menus/menus.cpp` defines how menus look.
 
-`Game` is declared in `game.h` and implemented in `main.cpp`, so all level routing is in one place. It owns the active `Level` and menu state. Starting a level constructs its registered class and resets it after construction. Pause and Settings retain it; Main Menu and Level Select release it. Level 1 completion automatically opens Level 2; other level-to-level transitions and the ending are not yet wired.
+`Game` is declared in `game.h` and implemented in `main.cpp`, so all level routing is in one place. It owns the active `Level` and menu state. Starting a level constructs its registered class and resets it after construction. Pause and Settings retain it; Main Menu and Level Select release it. The house's keyed side exit loads Level 1, the street exit loads Level 2, and the rooftop exit loads Level 3. The final encounter layout remains preliminary.
 
 `GameWindow` handles platform and rendering details. It owns configuration, the Raylib context, resources and `Game`. Destruction releases the level first, then GPU/audio resources, then the context. Navigation tests can create `Game` without opening a window.
 
@@ -105,7 +105,7 @@ Each frame captures input, limits `dt` to 0-0.1 seconds, updates the current scr
 
 Scene updates run dialogue, shared object/player physics substeps and contact handling, player animation/audio, the stage's `OnUpdate`, scripted contact/event processing, then camera follow. Pause and Settings suspend this sequence. R/Restart resets the player, opening dialogue and elapsed time, then calls `OnReset`. Desktop focus loss pauses play.
 
-Camera tracking matches `master`: direct follow of the player's standing visual centre, clamped to the world and snapped to pixels. There are no jump modes, camera offsets, look-ahead, tracking delays or camera tuning settings.
+Camera tracking directly follows the player's standing visual centre, clamped to `CameraRegion()` and snapped to pixels. Level 0 narrows upstairs framing to the house and includes the side corridor downstairs. There are no jump modes, look-ahead or tracking delays. Camera zoom comes from the level definition.
 
 Define scripted events in the stage's events file. Use `OnReset` to restore stage state and `OnUpdate` to track values the events need, such as time spent standing still. See [LEVEL_AUTHORING.md](LEVEL_AUTHORING.md).
 
@@ -114,6 +114,8 @@ Define scripted events in the stage's events file. Use `OnReset` to restore stag
 The game draws directly to the physical framebuffer, using 1600×900 logical coordinates. `GameWindow::Draw` passes the aspect-fitted viewport to `Game::DrawFrame`. Normal desktop windows keep a 16:9 resize constraint; non-16:9 outputs letterbox. `MouseOnCanvas` reverses the same mapping, including display DPI.
 
 Draw UI in logical coordinates. `Level::DrawScene` composes the world camera with the native viewport using `ScopedModelview` and `CameraModelview`; ordinary `BeginMode2D` would replace the viewport. The render queue retains its layer-vector storage between frames and clears draw jobs after flushing. Sprite assignment files, stand-ins and `DrawWorldFront` preserve world layering. Opaque menus, including Pause, skip drawing the world entirely. `Level::DrawUi` runs after the world. `resources.BeginClip(bounds)` and `EndScissorMode()` use logical clip bounds.
+
+The UI order is player card, `DrawHud`, dialogue, then `DrawOverlay`. Level 0's Entity overlay deliberately covers all of them. Debug collision labels use fixed canvas coordinates and font size while their outlines continue to follow the world camera.
 
 Font files are read once; `Resources` caches bitmap atlases by role and physical size. `MeasureText` uses logical metrics independently of raster size. Use shared text helpers for UI and world labels, with `FontRole::Heading` (Silkscreen Bold) for headings and `FontRole::Typewriter` (Jersey10) for dialogue, level previews and keycap labels. The cache uses a 48-size / 16 MiB soft atlas budget per face and evicts unused sizes between frames; logical text metrics remain independent of raster size. Desktop fullscreen is toggled from Settings, F11 or Alt+Enter. The Controls panel is a read-only keybinding reference.
 
@@ -144,6 +146,8 @@ Up/Down navigation is spatial: it moves to the nearest item in that direction, p
 The player uses seconds and substeps of at most 1/120 second. Objects and the player share those steps. `engine/collision/collision_system.*` resolves swept AABBs, including relative object movement, platform carrying, overlap recovery and crush reporting. Ground support is checked before jump input, including immediately after spawn/reset. Level boundaries are explicit colliders; the bottom is a kill zone rather than a clamp. See the collision authoring notes in [LEVEL_AUTHORING.md](LEVEL_AUTHORING.md).
 
 Tune movement in the `player` section of `game/resources/config.yaml`, then rebuild/restart (or supply a tuning file with `--config`). It includes acceleration, counter-strafe acceleration, starting speed, coasting friction, speed, jump impulse, gravity, climbing, body dimensions, crouch multipliers and all stamina values. `GameConfig` supplies fallback defaults when a key is missing; packaged tuning can override them.
+
+`Level::PlayerTuning` applies per-level overrides. Level 0 uses a 16 x 32 standing collider, native player art at zoom 4, 110-pixel/second walking and approximately 39/89-pixel ordinary/crouch jumps under packaged tuning. Its jump costs are 9/25. The shared values described below apply before those house overrides. A vent checkpoint uses `ResetCrouched` to keep the player's feet on its floor under a low roof. See the [house guide](TUTORIAL.md) for the full layout, fireballs, backtracking grace and key-gated doors.
 
 Hold Space (or W/Up) to jump whenever grounded and enough stamina is available. Climbing is exclusive to Level 2, where W/Up prioritizes climbing beside a wall; the other levels retain W/Up as jump controls. S/Down/Shift (either Shift key) crouches on the ground to half standing height with feet fixed and moves at 20% speed. Airborne duck input is ignored; jumping or leaving a ledge restores standing height as soon as there is headroom. Low ceilings still prevent expanding the collider through geometry. A jump from crouch, including releasing crouch and jumping together, multiplies takeoff speed by 1.5 with the packaged tuning (1.2 in the C++ fallback) and pays the larger crouch jump cost. Successful crouch jumps emit a brief burst of square air particles at the takeoff point, managed by `player/jump_particles.*` and the shared level lifecycle. Add `crouch` and optionally `crouch_walk` player animation states for dedicated art; until then the standing artwork is compressed to the crouch height.
 
@@ -176,15 +180,17 @@ See [BUILDING.md](../BUILDING.md) for compiler and IDE setup. After configuring 
 ```powershell
 cmake --build build/clion --parallel 4
 ctest --test-dir build/clion --output-on-failure
-& './build/clion/untitled-ragebait-game/untitled-ragebait-game.exe' --self-test
-& './build/clion/untitled-ragebait-game/untitled-ragebait-game.exe' --smoke-test --capture-dir './build/test-captures'
+& './build/clion/snooze-lose-repeat/snooze-lose-repeat.exe' --self-test
+& './build/clion/snooze-lose-repeat/snooze-lose-repeat.exe' --smoke-test --capture-dir './build/test-captures'
 ```
 
 Run with the same MinGW runtime used to compile the executable. CLion supplies that environment automatically; a separate terminal may need the toolchain's `bin` directory on `PATH`.
 
-These paths assume a single-configuration Windows build. Use `build/vscode` for a VS Code build. Multi-configuration generators add a configuration folder such as `Debug` below `untitled-ragebait-game`; pass `--config Debug` to the build and `-C Debug` to CTest, and adjust the executable path. `BUILD_TESTING=OFF` disables CTest registration; test sources and the executable's test options are still included.
+These paths assume a single-configuration Windows build. Use `build/vscode` for a VS Code build. Multi-configuration generators add a configuration folder such as `Debug` below `snooze-lose-repeat`; pass `--config Debug` to the build and `-C Debug` to CTest, and adjust the executable path. `BUILD_TESTING=OFF` disables CTest registration; test sources and the executable's test options are still included.
 
 Self-tests cover dialogue, config, movement, sliders, navigation, pause/reset, stage hooks, shared bird flight, swoops and hit cooldowns, sprite mappings, collision filtering and obstacle debug eligibility. Independent test groups continue after a failure and the process returns a failure status if any group fails. The smoke test uses a hidden Raylib window, synthetic input and real rendering. It checks font fallback, texture replacement, bird animation and facing, all screens and stage lifecycles.
+
+`level0_tests.cpp` additionally drives the full house route at 30/60/144 FPS, including the required crouch jump, fireplace projectiles, backtracking grace, car-hole key, all three doors with and without the key, and the Level 1 handoff. `collision_render_tests.cpp` checks fixed-size hitbox labels, small fading blood, the Entity overlay, supplied house textures and scaled anvil bounds. Captured frames have been visually reviewed; manual play feel remains unverified. Recent local smoke runs reached the level captures but failed the separate window-size restoration assertion; see [TUTORIAL.md](TUTORIAL.md#verification).
 
 Rendering tests cover ten framebuffer sizes, including portrait, ultrawide and 16:10, with native geometry, glyph sharpness, sprite transforms, mapped sprite replacement, front text, clipping and input mapping. On Windows the smoke test also exercises native resizing. Tests do not write user preferences.
 

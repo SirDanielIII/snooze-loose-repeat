@@ -1,4 +1,4 @@
-# 🎮 Untitled Ragebait Game
+# 🎮 Snooze. Lose. Repeat
 
 ## About
 

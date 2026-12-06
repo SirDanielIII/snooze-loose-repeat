@@ -67,13 +67,13 @@ namespace rage {
             .plannedContent = "The Entity's morning routine",
             .intro = {.text = "", .allowReplay = false},
             .accent = {108, 181, 170, 255}, .backdrop = ArtId::Level0,
-            .world = {-256, -96, 1152, 544}, .spawn = SafeSpawn(CP::Bed),
+            .world = {-384, -96, 1280, 544}, .spawn = SafeSpawn(CP::Bed),
             .objects = {
                 // This one stepped floor is also the downstairs roof.
                 // Both roof sections share their outer top; the vent has a lower underside.
-                SolidPlatform("house-roof", {-256, -96, 936, 136}, ""),
+                SolidPlatform("house-roof", {-384, -96, 1064, 136}, ""),
                 SolidPlatform("vent-roof", {680, -96, 216, 152}, ""),
-                SolidPlatform("upstairs-floor", {-256, 192, 904, 32}, ""),
+                SolidPlatform("upstairs-floor", {-384, 192, 1032, 32}, ""),
                 SolidPlatform("bedroom-left-wall", {0, 80, 16, 112}, ""),
                 SolidPlatform("bed", {32, 178, 48, 14}, ""),
                 ArtObject("sleeper", {42, 162, 32, 16}, ""),
@@ -95,7 +95,7 @@ namespace rage {
                 SolidPlatform("vent-floor", {648, 80, 184, 144}, ""),
                 Trigger("enter-kitchen", {800, 32, 32, 48}),
                 Falling("vent-anvil", {632, 40, 32, 12}, 140),
-                SolidPlatform("downstairs-floor", {-256, 416, 1152, 32}, ""),
+                SolidPlatform("downstairs-floor", {-384, 416, 1280, 32}, ""),
                 Hazard("water-kitchen", {576, 410, 320, 6}),
                 Fixture("kitchen-counter", {848, 384, 32, 32}, {5, 11, 23, 21}),
                 ArtObject("toaster", {834, 403, 12, 10}, ""),
@@ -143,8 +143,8 @@ namespace rage {
                 ArtObject("garage-door", {-96, 320, 80, 96}, ""),
                 ArtObject("doors-trap", {-124, 368, 24, 48}, ""),
                 Hazard("side-gas", {-160, 368, 64, 48}, false),
-                ArtObject("side-door", {-232, 368, 24, 48}, ""),
-                Trigger("exit-garage", {-240, 368, 40, 48}, false),
+                ArtObject("side-door", {-360, 368, 24, 48}, ""),
+                Trigger("exit-garage", {-376, 368, 48, 48}, false),
             },
             .ceilingBoundary = false,
             .sprites = Level0Sprites(), .cameraZoom = 4, .playerSpriteScale = 1
@@ -342,7 +342,8 @@ namespace rage {
         const auto body = GetPlayer().Bounds();
         if (std::abs(body.y + body.height - 416) > 2) return Door::None;
         const float feetX = body.x + body.width / 2;
-        if (feetX >= -248 && feetX <= -200) return Door::SideExit;
+        const auto exit = Objects().Get("exit-garage")->Bounds();
+        if (feetX >= exit.x && feetX <= exit.x + exit.width) return Door::SideExit;
         if (feetX >= -88 && feetX <= -24) return Door::GarageTrap;
         if (feetX >= -128 && feetX <= -96) return Door::TrapDoor;
         return Door::None;
@@ -374,12 +375,18 @@ namespace rage {
             ActivateObject("key-light");
             StartObjectFall("key-light");
         }
-        switch (FocusedDoor()) {
+        const Door door = FocusedDoor();
+        if (door != Door::None && !hasKey) {
+            exitQueued = false;
+            if (input.interact) Notify("Locked");
+            return;
+        }
+        switch (door) {
             case Door::GarageTrap:
             case Door::TrapDoor:
                 exitQueued = false;
                 if (input.interact) {
-                    Objects().Get(FocusedDoor() == Door::GarageTrap ? "garage-door" : "doors-trap")->SetState("open");
+                    Objects().Get(door == Door::GarageTrap ? "garage-door" : "doors-trap")->SetState("open");
                     ActivateObject("side-gas");
                     MutablePlayer().SetPosition({-144, 384});
                     Fail("side-room", "Gas. More gas.");
@@ -390,14 +397,11 @@ namespace rage {
                 // away cancels it; the player never has to press W at a precise frame.
                 if (garageUnlocked && input.up) exitQueued = true;
                 else if (!garageUnlocked && input.interact) {
-                    if (!hasKey) Notify("Locked");
-                    else {
-                        garageUnlocked = true;
-                        doorOpenedAt = ElapsedSeconds();
-                        ActivateObject("exit-garage");
-                        Objects().Get("side-door")->SetState("open");
-                        notification.clear();
-                    }
+                    garageUnlocked = true;
+                    doorOpenedAt = ElapsedSeconds();
+                    ActivateObject("exit-garage");
+                    Objects().Get("side-door")->SetState("open");
+                    notification.clear();
                 }
                 if (exitQueued && ElapsedSeconds() - doorOpenedAt >= garageOpeningSeconds)
                     Level::OnTrigger(*Objects().Get("exit-garage"));

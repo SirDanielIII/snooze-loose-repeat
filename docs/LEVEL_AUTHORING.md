@@ -23,13 +23,17 @@ Open **Level Select** from the main or pause menu to load a stage directly for t
 
 `ui/menus/menus.cpp` creates buttons that send a `StartLevel` action with the chosen `LevelId`. `Game::Apply` in `main.cpp` handles that action: it calls `CreateLevel`, replaces the active scene, and enters the Playing screen. `CreateLevel` in `main.cpp` constructs the registered stage class and calls `Reset`.
 
-The hidden side door beyond the garage traps in Level 0 advances to Level 1 and saves the unlock. The `exit-level1` trigger in Level 1 advances to Level 2. The marked rooftop door `exit-level2` advances to Level 3.
+The hidden side door beyond the garage traps in Level 0 advances to Level 1 and saves the unlock. All three house doors require the car-hole key. E unlocks the real side door; W/Up requests departure after it opens. The two bait doors lead to lethal gas when opened with the key. The `exit-level1` trigger in Level 1 advances to Level 2, and the marked rooftop door `exit-level2` advances to Level 3.
 
 ## Layout
 
-Edit `.world`, `.spawn` and `.objects` in the stage definition. Coordinates are world pixels. The packaged standing player collision box is 30 by 44 world pixels; crouching reduces its height. Dimensions and offsets are configurable independently of artwork.
+Edit `.world`, `.spawn` and `.objects` in the stage definition. Coordinates are world pixels. The shared packaged standing collider is 30 by 44; Level 0's `PlayerTuning` override uses 16 by 32 to match its supplied artwork. Crouching reduces height with feet fixed. Dimensions and offsets are independent of artwork.
+
+Use `PlayerTuning(const GameConfig&)` for local physics changes, rather than mutating shared configuration. `LevelDefinition.cameraZoom` and `playerSpriteScale` default to 2; Level 0 uses 4 and 1. Its furniture is fitted to complete native sprite frames, with offsets/sizes for opaque supporting surfaces. For a checkpoint inside a low passage, `Player::ResetCrouched(standingSpawn, height)` preserves the standing spawn's foot position and avoids spawning through the roof. See [TUTORIAL.md](TUTORIAL.md#scale-and-movement) for the house's movement envelope.
 
 `.backdrop` selects a legacy world background (not the level-select preview). Collision geometry comes from `.objects`, generated world boundaries and scripted contacts, independently of the image. Add stage-specific drawing in `DrawWorld(const Resources&) const`; it runs inside the world camera. `DrawWorldFront` submits Middle-layer drawings after object submissions and before the player, for text or scenery that should cover Middle-layer objects. The queue still respects Game Data layer order.
+
+`DrawHud` runs in canvas space above the world. `DrawOverlay` runs last, after player HUD and dialogue; Level 0 uses it for its fullscreen Entity scare. `CameraRegion()` can narrow camera bounds without changing physics or world boundaries. Hitbox outlines follow the camera; debug labels are drawn at a fixed canvas size so zooming does not enlarge their text.
 
 ### Game objects
 

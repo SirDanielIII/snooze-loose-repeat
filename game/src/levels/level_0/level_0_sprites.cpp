@@ -247,34 +247,27 @@ namespace rage {
         });
     }
 
-    void Level0::DrawWorld(const Resources &r) const
+    void Level0::DrawWorld(const Resources &) const
     {
-        const auto room = [&](Rectangle b, Color wall, const char *label) {
+        const auto room = [](Rectangle b, Color wall) {
             DrawRectangleRec(b, wall);
             DrawRectangleRec({b.x, b.y + b.height - 3, b.width, 3}, Fade(ink, 0.5f));
             for (float x = b.x + 16; x < b.x + b.width; x += 32)
                 DrawRectangleRec({x, b.y, 1, b.height - 3}, Fade(ink, 0.15f));
-            if (*label) r.DrawText(label, {b.x + 8, b.y + 8}, 6, 0.5f, porcelain, FontRole::Heading);
         };
-        room({16, 48, 208, 144}, {64, 53, 79, 255}, "BEDROOM");
-        room({224, 80, 176, 112}, {59, 66, 77, 255}, "HALLWAY");
-        room({400, 32, 248, 160}, {41, 74, 85, 255}, "BATHROOM");
-        room({576, 224, 320, 192}, {53, 76, 73, 255}, "KITCHEN  <");
-        room({272, 224, 304, 192}, {77, 49, 61, 255}, "LIVING ROOM  <");
-        room({-128, 224, 400, 192}, {52, 57, 73, 255}, "GARAGE  <");
-        room({-256, 224, 128, 192}, {34, 39, 49, 255}, "");
+        room({16, 48, 208, 144}, {64, 53, 79, 255});
+        room({224, 80, 176, 112}, {59, 66, 77, 255});
+        room({400, 32, 248, 160}, {41, 74, 85, 255});
+        room({576, 224, 320, 192}, {53, 76, 73, 255});
+        room({272, 224, 304, 192}, {77, 49, 61, 255});
+        room({-128, 224, 400, 192}, {52, 57, 73, 255});
+        room({-384, 224, 256, 192}, {34, 39, 49, 255});
         DrawRectangleRec({648, 32, 184, 48}, {33, 43, 52, 255});
         for (const auto &o : Objects().Objects()) {
             const auto &id = o->Id();
             if (id == "upstairs-floor" || id == "downstairs-floor") Slats(o->Bounds(), wood);
             else if (id == "bedroom-left-wall" || id == "vent-floor" || id == "house-roof" || id == "vent-roof")
                 Block(o->Bounds(), {55, 65, 78, 255});
-        }
-        r.DrawText("GARAGE", {-80, 308}, 5, 0.5f, porcelain);
-        if (FocusedDoor() != Door::None) {
-            const bool realExit = FocusedDoor() == Door::SideExit;
-            const float x = realExit ? -226.0f : FocusedDoor() == Door::GarageTrap ? -64.0f : -118.0f;
-            r.DrawText(realExit && garageUnlocked ? "W" : "E", {x, 358}, 5, 0.5f, brass);
         }
         DrawRectangleRec({495, 176, 2, 16}, {111, 133, 144, 255});
         // Suspended fittings hang from the actual upper floor, without a separate ceiling strip.
@@ -313,7 +306,7 @@ namespace rage {
                 r.DrawCenteredText(Notification(), {1192, 24, 384, 60}, 24, 1, RAYWHITE, FontRole::Heading);
             }
             const char *action = nullptr;
-            if ((FocusedDoor() == Door::GarageTrap || FocusedDoor() == Door::TrapDoor)) action = "E  Open door";
+            if ((FocusedDoor() == Door::GarageTrap || FocusedDoor() == Door::TrapDoor)) action = hasKey ? "E  Open door" : "E  Door";
             else if (FocusedDoor() == Door::SideExit) action = exitQueued ? "Leaving..." : garageUnlocked ? "W  Exit" : hasKey ? "E  Unlock door" : "E  Door";
             if (action) {
                 const Rectangle panel{1192, toast ? 96.0f : 24.0f, 384, 60};

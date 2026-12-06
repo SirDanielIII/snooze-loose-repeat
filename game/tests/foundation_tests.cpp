@@ -1104,7 +1104,7 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         Frame(0, {});
         capture("tutorial_garage_hitboxes");
         config.values.showHitboxes = false;
-        const_cast<Player &>(tutorial->GetPlayer()).SetPosition({-224, 384});
+        const_cast<Player &>(tutorial->GetPlayer()).SetPosition({-112, 384});
         for (int i = 0; i < 120; ++i) Frame(1.0f / 60, {});
         capture("tutorial_garage_shutter");
         CaptureLevel0Ending(*tutorial, config.values, capture);
