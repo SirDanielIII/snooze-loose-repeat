@@ -385,7 +385,7 @@ namespace rage {
         });
     }
 
-    void Level0::DrawWorld(const Resources &) const
+    void Level0::DrawWorld(const Resources &resources) const
     {
         const auto room = [](Rectangle b, Color wall) {
             DrawRectangleRec(b, wall);
@@ -403,6 +403,13 @@ namespace rage {
         room({-224, 328, 116, 88}, {39, 39, 39, 255});   // #272727, under the dark grey walls
         DrawRectangleRec({648, 32, 184, 48}, {39, 39, 39, 255}); // #272727, vent
         DrawRectangleRec({832, 56, 36, 216}, {39, 39, 39, 255}); // #272727, vent drop shaft down to the kitchen ceiling
+        // Windows (the school window sprite at 1x, 43x52), on clear wall in three rooms.
+        if (const auto *window = resources.Assets().Find("school_window", ""))
+            for (const Vector2 at : {Vector2{80, 100}, Vector2{452, 80}, Vector2{812, 286}}) // bedroom, bathroom, kitchen
+                resources.Assets().Draw(*window, 0, at, Facing::None, {}, 1.0f);
+        // A second, closed garage door behind the right car (image only, no object).
+        if (const auto *door = resources.Assets().Find("garage_door", ""))
+            resources.Assets().Draw(*door, 0, {188, 416}, Facing::None, {}, 1.0f);
         for (const auto &o : Objects().Objects()) {
             const auto &id = o->Id();
             // Structure is solid #131313; its room-facing edges are separate trim objects.
