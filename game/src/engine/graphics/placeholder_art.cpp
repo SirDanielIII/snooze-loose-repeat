@@ -87,10 +87,11 @@ namespace rage::art {
                 DrawRectangleLinesEx({410, static_cast<float>(y + 35), 180, 90}, 1.0f, theme::border);
             }
         } else {
-            DrawRectangle(1200, 300, 280, 350, {52, 49, 65, 255});
-            DrawRectangleLinesEx({1200, 300, 280, 350}, 1.0f, accent);
-            DrawRectangle(1300, 530, 70, 120, theme::background);
-            Entity(resources, {1020, 420, 140, 180});
+            // Level 3 draws its own hallway, lecture hall and Entity (level_3_art.cpp, level_3.cpp).
+            const float hallX = world.width - 400;
+            DrawRectangle(hallX, 300, 280, 350, {52, 49, 65, 255});
+            DrawRectangleLinesEx({hallX, 300, 280, 350}, 1.0f, accent);
+            DrawRectangle(hallX + 100, 530, 70, 120, theme::background);
         }
     }
 

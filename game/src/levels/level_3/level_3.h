@@ -1,9 +1,8 @@
 #pragma once
-
+#include <array>
 #include "levels/level.h"
 
 namespace rage {
-    // Asset IDs for Level 3's things, one organized list: level_3_sprites.cpp.
     std::vector<SpriteAssignment> Level3Sprites();
 
     class Level3 final : public Level {
@@ -12,5 +11,61 @@ namespace rage {
 
     private:
         std::vector<Event> CreateEvents();
+        void OnReset() override;
+        void OnUpdate(float dt, const InputFrame &input) override;
+        void DrawWorld(const Resources &resources) const override;
+        void SetUpStandIns();
+        float BookShake(const std::string &id) const;
+        void UpdateBooks(float dt);
+        void ResetBooks();
+        void UpdateFallingObjects(float dt);
+        void ResetFallingObjects();
+
+        bool AnvilWarningShowing() const;
+        bool StandingOnChair() const;
+        bool PlayerBetween(float left, float right) const;
+        bool InParkour() const;
+        bool InVent() const;
+        bool AboveObject(float x) const;
+        bool InLectureRoom() const;
+        void UpdateDroppingAnvils(float dt);
+        void ResetDroppingAnvils();
+        void UpdateBirds(float dt);
+        void ResetBirds();
+        void AimBird(int i, int point);
+        bool BirdOnScreen(int i) const;
+        void SubmitSprites(RenderQueue &queue, const Resources &resources) const override;
+        void SendEntityToDoor();
+        void SendEntityToRoom();
+
+        Vector2 entityPosition = {};
+        Vector2 entityTarget = {};
+        std::array<float, 14> bookTimers = {};
+        float fallTimer = 0.0f;
+        int fallIndex = 0;
+        std::array<float, 3> fallAge = {-1.0f, -1.0f, -1.0f};
+        int deaths = 0;
+        float secondsSinceBookFell = 999.0f;
+        float secondsSinceDeath = 999.0f;
+
+        float idleTimer = 0.0f;
+        Vector2 idleSpot = {0, 0};
+        int dropNext = 0;
+        std::array<bool, 4> dropTurned = {};
+        std::array<float, 4> dropTargetX = {};
+        bool anvilHasSwerved = false;
+        int anvilDeaths = 0;
+
+        std::array<bool, 3> birdFlying = {};
+        std::array<Vector2, 3> birdPosition = {};
+        std::array<int, 3> birdNextPoint = {};
+        std::array<Vector2, 3> birdTarget = {};
+        std::array<float, 3> birdSpeedNow = {};
+        std::array<bool, 3> birdFacingRight = {true, true, true};
+        bool birdHasPushed = false;
+        bool birdKilledYou = false;
+        float secondsSinceBirdPush = 999.0f;
+        float quietSeconds = 0.0f;
+        bool entityVisible = true;
     };
 }
