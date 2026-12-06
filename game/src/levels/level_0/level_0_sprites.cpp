@@ -44,14 +44,36 @@ namespace rage {
     std::vector<SpriteAssignment> Level0Sprites()
     {
         return {
-            {"laundry-*", "laundry"}, {"entity", "the_entity"},
-            {"toilet", "toilet"}, {"sink", "bath_sink"},
+            {"laundry-*", "laundry"}, {"bed", "student_bed"}, {"fireplace", "fireplace_monster"}, {"entity", "the_entity"},
+            {"toilet", "toilet"}, {"sink", "bath_sink"}, {"shower", "shower"}, {"bath-shelf", "bath_shelf"}, {"vent-step", "towels"},
+            {"trim-floor-*", "trim_floor"}, {"trim-ceiling-*", "trim_ceiling"}, {"trim-wall-*", "trim_wall"}, {"trim-corner-*", "trim_corner"},
+            {"trim-ceiling-vent-*", "vent_ceiling"},
+            {"trim-ceiling-bedroom-ceiling", "popcorn_ceiling"}, {"trim-ceiling-hall-ceiling", "popcorn_ceiling"},
+            {"trim-ceiling-living-ceiling", "popcorn_ceiling"}, {"trim-ceiling-door-wall-bedroom", "popcorn_ceiling"},
+            {"trim-ceiling-house-roof", "smooth_ceiling"}, {"trim-ceiling-kitchen-ceiling", "smooth_ceiling"},
+            {"trim-ceiling-garage-ceiling", "smooth_ceiling"},
+            {"trim-ceiling-exit-ceiling", "dark_stone_ceiling"},
+            // Doorway tops: each half matches the ceiling of the room it faces.
+            {"trim-ceiling-door-wall-bathroom-hall", "popcorn_ceiling"}, {"trim-ceiling-door-wall-bathroom-bath", "smooth_ceiling"},
+            {"trim-ceiling-door-wall-kitchen-living", "popcorn_ceiling"}, {"trim-ceiling-door-wall-kitchen-kitchen", "smooth_ceiling"},
+            {"trim-ceiling-garage-wall-garage", "smooth_ceiling"}, {"trim-ceiling-garage-wall-living", "popcorn_ceiling"},
+            {"trim-ceiling-exit-door-frame-exit", "dark_stone_ceiling"}, {"trim-ceiling-exit-door-frame-garage", "smooth_ceiling"}, {"trim-wall-vent-*", "vent_wall"},
+            // Wall edges per room: trim-wall-<room>-<left|right>-N. Left walls draw the tile mirrored.
+            {"trim-wall-bedroom-*", "bedroom_wall"}, {"trim-wall-hall-*", "hallway_wall"}, {"trim-wall-bathroom-*", "bathroom_wall"},
+            {"trim-wall-kitchen-*", "kitchen_wall"}, {"trim-wall-living-*", "living_room_wall"}, {"trim-wall-garage-*", "garage_wall"},
+            {"trim-wall-exit-*", "garage_hallway_wall"},
+            // Corners use the floor or ceiling they finish off.
+            {"trim-corner-1", "dark_stone_ceiling"}, {"trim-corner-2", "trim_floor_exit"}, {"trim-corner-5", "popcorn_ceiling"},
+            {"trim-corner-6", "trim_floor_bedroom"}, {"trim-corner-12", "smooth_ceiling"}, {"trim-corner-15", "trim_floor_bathroom"},
+            {"trim-corner-16", "vent_ceiling"}, {"trim-corner-17", "vent_ceiling"}, {"trim-corner-18", "trim_floor_kitchen"},
             {"kitchen-counter", "counter"}, {"kitchen-table", "table"}, {"chair", "kitchen_chair"},
             {"chair-front", "kitchen_chair_front"},
             {"kitchen-island", "island"}, {"microwave", "microwave"},
-            {"kitchen-sink", "kitchen_sink"}, {"stove", "stove"},
+            {"kitchen-sink", "kitchen_sink"}, {"stove", "stove"}, {"fridge", "fridge"}, {"toaster", "toaster"}, {"vent-anvil", "anvil"},
+            {"hall-light", "ceiling_light"}, {"kitchen-light", "ceiling_light"}, {"key-light", "ceiling_light"},
+            {"hall-fixture", "ceiling_light"}, {"kitchen-fixture", "ceiling_light"}, {"key-fixture", "ceiling_light"},
             {"dishwasher", "dishwasher"}, {"kitchen-cabinet", "kitchen_cabinet"},
-            {"car-left", "parked_car"}, {"car-right", "parked_car"}
+            {"car-left", "parked_car"}, {"side-door", "house_door"}, {"doors-trap", "house_door"}, {"garage-door", "garage_door"}, {"fireball-*", "fireball"}, {"car-hole", "car_hole"}, {"workbench", "workbench"}, {"gas-line", "gas_pipe"}, {"car-return-step", "return_box"}, {"car-right", "parked_car_back"}
         };
     }
 
@@ -61,7 +83,24 @@ namespace rage {
     {
         const auto &assets = resources.Assets();
         for (const auto &object : Objects().Objects()) {
+            // Fire pillars are drawn even while off: safe embers, a quick charge-up, then the deadly flame.
+            if (object->Id().rfind("fire-pillar-", 0) == 0) {
+                if (const auto *flame = assets.Find("fire_pillar", "")) {
+                    const auto &id = object->Id();
+                    const float start = id == "fire-pillar-a" ? 0.5f : id == "fire-pillar-b" ? 1.25f : 2.0f;
+                    const float lead = start - fireClock; // seconds until it lights
+                    int frame = 0;
+                    if (object->IsActive()) frame = 4;
+                    else if (checkpoint == TutorialCheckpoint::LivingRoom && lead > 0 && lead <= 0.4f)
+                        frame = lead > 0.15f ? 1 : lead > 0.075f ? 2 : 3;
+                    const auto b = object->Bounds();
+                    queue.SubmitFitted(assets, *flame, frame, {b.x + b.width / 2 - 16, b.y, 32, 80}, Facing::None, Camera().zoom);
+                    continue;
+                }
+            }
             if (!object->IsActive() || !object->IsVisible()) continue;
+            // The bed art already shows the sleeper.
+            if (object->Id() == "sleeper" && assets.Find("student_bed", "")) continue;
             if (object->Id() == "sleeper") {
                 if (const auto *player = assets.Find(playerAssetId, "idle")) {
                     const auto b = object->Bounds();
@@ -76,8 +115,56 @@ namespace rage {
                 }
             }
             const auto *animation = assets.Find(object->AssetId(), object->State());
+            // Room floors: trim-floor-kitchen uses trim_floor_kitchen if it exists, else trim_floor.
+            if (object->Id().rfind("trim-floor-", 0) == 0)
+                if (const auto *room = assets.Find("trim_floor_" + object->Id().substr(11), "")) animation = room;
             if (!animation) animation = assets.Find(object->AssetId(), "");
-            if (animation) queue.SubmitFitted(assets, *animation, 0, object->Bounds(), Facing::None, Camera().zoom);
+            auto bounds = object->Bounds();
+            // Loose lights shake before they drop.
+            if (object->State() == "rattle") bounds.x += static_cast<int>(ElapsedSeconds() * 20) % 2;
+            if (animation && object->Id().rfind("trim-", 0) == 0) {
+                // Trim sprites are small tiles repeated left to right (top to bottom on walls) at
+                // full size; the last copy is cut off on its right (bottom) side. Thin edges show
+                // the part of the tile that faces the room.
+                const float fw = static_cast<float>(animation->frameWidth), fh = static_cast<float>(animation->frameHeight);
+                const bool across = bounds.width >= bounds.height;
+                const bool faceDown = object->Id().rfind("trim-ceiling-", 0) == 0;
+                const auto slice = [&queue, &assets, animation](Rectangle part, Rectangle target) {
+                    queue.Submit(animation->layer, [&assets, animation, part, target] { assets.DrawFrameSlice(*animation, 0, part, target); });
+                };
+                if (across && fw > 0) {
+                    const float thick = std::min(fh, bounds.height);
+                    for (float at = 0; at < bounds.width; at += fw) {
+                        const float w = std::min(fw, bounds.width - at);
+                        slice({0, faceDown ? fh - thick : 0, w, thick}, {bounds.x + at, bounds.y, w, thick});
+                    }
+                } else if (fh > 0) {
+                    const float thick = std::min(fw, bounds.width);
+                    for (float at = 0; at < bounds.height; at += fh) {
+                        const float h = std::min(fh, bounds.height - at);
+                        // Wall tiles are drawn for a wall on a room's right side; left walls mirror them.
+                        const bool mirror = object->Id().find("-left-") != std::string::npos;
+                        slice({0, 0, mirror ? -thick : thick, h}, {bounds.x, bounds.y + at, thick, h});
+                    }
+                }
+            } else if (animation) {
+                // Bed: eyes closed, eyes open from halfway through the wake-up presses, then empty once up.
+                int frame = 0;
+                // Doors: closed; once opened, the real exit shows sky and the fake one shows black.
+                if (object->State() == "open") {
+                    if (object->Id() == "side-door") frame = 1;
+                    else if (object->Id() == "doors-trap") frame = 2;
+                    else if (object->Id() == "garage-door") frame = 1;
+                }
+                // Gas pipe: intact until it bursts, then cycles its three leaking frames.
+                if (object->Id() == "gas-line" && object->State() == "burst")
+                    frame = 1 + static_cast<int>(ElapsedSeconds() * 10) % 3;
+                if (object->Id() == "bed") {
+                    if (phase == Phase::Alarm && presses >= wakePresses / 2) frame = 1;
+                    else if (phase != Phase::Sleeping && phase != Phase::Alarm) frame = 2;
+                }
+                queue.SubmitFitted(assets, *animation, frame, bounds, Facing::None, Camera().zoom);
+            }
             else object->SubmitSprites(queue, assets);
         }
     }
@@ -117,6 +204,15 @@ namespace rage {
             art::Anvil({0, 0, 124, 44});
             rlPopMatrix();
         });
+        // Edge colours until the trim tiles are drawn.
+        for (const auto &o : Objects().Objects()) {
+            const auto &id = o->Id();
+            if (id.rfind("trim-", 0) != 0) continue;
+            const Color colour = id.rfind("trim-floor-", 0) == 0 ? Color{138, 72, 54, 255}     // #8a4836
+                               : id.rfind("trim-ceiling-", 0) == 0 ? Color{199, 207, 221, 255} // #c7cfdd
+                               : Color{101, 115, 146, 255};                                     // #657392
+            SetStandIn(id, [colour](Rectangle b) { DrawRectangleRec(b, colour); });
+        }
         SetStandIn("toaster", [](Rectangle b) {
             Block(b, porcelain);
             DrawRectangleRec({b.x + 2, b.y + 2, b.width - 4, 2}, ink);
@@ -212,28 +308,6 @@ namespace rage {
             DrawRectangleRec({b.x + 5, b.y + 4, 9, 2}, brass);
             DrawRectangleRec({b.x + 11, b.y + 5, 2, 3}, brass);
         });
-        SetStandIn("fireplace-shelf", [this](Rectangle b) {
-            if (shelfLoad >= 1.2f) b.y += static_cast<int>(ElapsedSeconds() * 18) % 2;
-            Block(b, wood);
-            DrawRectangleRec({b.x + 2, b.y, b.width - 4, 1}, brass);
-            for (float x : {b.x + 8, b.x + b.width - 12}) {
-                DrawRectangleRec({x, b.y + b.height, 3, 7}, ink);
-                DrawLineEx({x, b.y + b.height + 7}, {x + 6, b.y + b.height}, 1, porcelain);
-            }
-            const int cracks = static_cast<int>(shelfLoad / 0.25f);
-            for (int i = 0; i < cracks; ++i) {
-                const float x = b.x + 12 + i * 11;
-                DrawLineEx({x, b.y}, {x + 3, b.y + 3}, 1, ink);
-                DrawLineEx({x + 3, b.y + 3}, {x + 1, b.y + b.height}, 1, ink);
-            }
-        });
-        SetStandIn("falling-shelf", [this](Rectangle b) {
-            rlPushMatrix();
-            rlTranslatef(b.x + b.width / 2, b.y + b.height / 2, 0);
-            rlRotatef(std::min(18.0f, (ElapsedSeconds() - shelfFellAt) * 45), 0, 0, 1);
-            Block({-b.width / 2, -b.height / 2, b.width, b.height}, wood);
-            rlPopMatrix();
-        });
         SetStandIn("garage-door", [](Rectangle b) { Slats(b, {88, 111, 125, 255}); });
         SetStandIn("doors-trap", [](Rectangle b) {
             Block(b, wood);
@@ -255,26 +329,33 @@ namespace rage {
             for (float x = b.x + 16; x < b.x + b.width; x += 32)
                 DrawRectangleRec({x, b.y, 1, b.height - 3}, Fade(ink, 0.15f));
         };
-        room({16, 48, 208, 144}, {64, 53, 79, 255});
-        room({224, 80, 176, 112}, {59, 66, 77, 255});
-        room({400, 32, 248, 160}, {41, 74, 85, 255});
-        room({576, 224, 320, 192}, {53, 76, 73, 255});
-        room({272, 224, 304, 192}, {77, 49, 61, 255});
-        room({-128, 224, 400, 192}, {52, 57, 73, 255});
-        room({-384, 224, 256, 192}, {34, 39, 49, 255});
-        DrawRectangleRec({648, 32, 184, 48}, {33, 43, 52, 255});
+        // Each background ends in the middle of its doorways, where the wall colours change.
+        room({16, 48, 208, 144}, {42, 47, 78, 255});    // #2a2f4e, under the slate blue walls
+        room({224, 80, 176, 112}, {138, 72, 54, 255});  // #8a4836, under the clay walls
+        room({400, 32, 248, 160}, {0, 57, 109, 255});   // #00396d, under the blue walls
+        room({576, 224, 320, 192}, {30, 111, 80, 255});  // #1e6f50, under the green walls
+        room({292, 224, 284, 192}, {93, 44, 40, 255});  // #5d2c28 dark red; not used anywhere in the fire pillars or fireballs
+        room({-108, 224, 400, 192}, {61, 61, 61, 255}); // #3d3d3d, under the grey walls
+        room({-224, 328, 116, 88}, {39, 39, 39, 255});   // #272727, under the dark grey walls
+        DrawRectangleRec({648, 32, 184, 48}, {39, 39, 39, 255}); // #272727, vent
+        DrawRectangleRec({832, 56, 36, 216}, {39, 39, 39, 255}); // #272727, vent drop shaft down to the kitchen ceiling
         for (const auto &o : Objects().Objects()) {
             const auto &id = o->Id();
-            if (id == "upstairs-floor" || id == "downstairs-floor") Slats(o->Bounds(), wood);
-            else if (id == "bedroom-left-wall" || id == "vent-floor" || id == "house-roof" || id == "vent-roof")
-                Block(o->Bounds(), {55, 65, 78, 255});
+            // Structure is solid #131313; its room-facing edges are separate trim objects.
+            for (const char *solid : {"house-roof", "vent-roof", "upstairs-floor", "downstairs-floor", "bedroom-left-wall",
+                                      "vent-floor", "door-wall-bedroom", "door-wall-bathroom", "hall-ceiling", "kitchen-ceiling",
+                                      "living-ceiling", "door-wall-kitchen", "kitchen-right-wall",
+                                      "garage-wall", "bedroom-ceiling",
+                                      "garage-ceiling", "exit-ceiling", "exit-door-frame", "exit-left-wall"})
+                if (id == solid) DrawRectangleRec(o->Bounds(), {19, 19, 19, 255});
         }
-        DrawRectangleRec({495, 176, 2, 16}, {111, 133, 144, 255});
+        DrawRectangleRec({495, 176, 2, 16}, {133, 133, 133, 255}); // #858585
         // Suspended fittings hang from the actual upper floor, without a separate ceiling strip.
         for (const char *id : {"kitchen-fixture", "key-fixture"}) {
             if (!Objects().IsActive(id)) continue;
             const auto b = Objects().Get(id)->Bounds();
-            DrawLineEx({b.x + b.width / 2, 224}, {b.x + b.width / 2, b.y}, 1, porcelain);
+            const float ceiling = std::string_view(id) == "kitchen-fixture" ? 272.0f : 312.0f;
+            DrawLineEx({b.x + b.width / 2, ceiling}, {b.x + b.width / 2, b.y}, 1, porcelain);
         }
         const auto pilot = [&](const char *id, float start) {
             const auto b = Objects().Get(id)->Bounds();
@@ -283,8 +364,8 @@ namespace rage {
         };
         pilot("fire-pillar-a", 0.5f); pilot("fire-pillar-b", 1.25f); pilot("fire-pillar-c", 2.0f);
         // A visible cable ties the toaster to the electrified flood.
-        DrawLineEx({840, 405}, {846, 408}, 1, brass);
-        DrawLineEx({846, 408}, {850, 402}, 1, brass);
+        const auto toaster = Objects().Get("toaster")->Bounds();
+        DrawLineEx({toaster.x + toaster.width, toaster.y + 3}, {toaster.x + toaster.width + 4, 396}, 1, brass);
     }
 
     void Level0::DrawHud(const Resources &r) const

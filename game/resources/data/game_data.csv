@@ -27,3 +27,41 @@ kitchen_cabinet_idle,kitchen_cabinet,kitchen_single_cabinet.png,16,32,1,,,,botto
 kitchen_sink_idle,kitchen_sink,kitchen_sink.png,48,32,1,,,,bottom-centre,,Middle,Level 0 kitchen sink counter
 toilet_idle,toilet,bathroom_toilet.png,16,32,1,,,,bottom-centre,,Middle,Level 0 toilet
 bath_sink_idle,bath_sink,bathroom_sink.png,32,32,1,,,,bottom-centre,,Middle,Level 0 bathroom sink
+shower_idle,shower,bathroom_shower.png,32,64,1,,,,bottom-centre,,Middle,Level 0 shower
+bath_shelf_idle,bath_shelf,bathroom_shelf.png,32,16,1,,,,bottom-centre,,Middle,Level 0 bathroom shelf
+towels_idle,towels,bathroom_towels.png,32,32,1,,,,top-left,,Foreground,Level 0 towels under the vent step; drawn in front of the player so you pass behind them
+fridge_idle,fridge,kitchen_fridge.png,32,48,1,,,,bottom-centre,,Middle,Level 0 fridge
+ceiling_light_idle,ceiling_light,ceiling_light.png,24,6,1,,,,top-left,,Middle,Level 0 falling ceiling lights
+toaster_idle,toaster,kitchen_toaster.png,12,10,1,,,,bottom-centre,,Middle,Level 0 toaster
+anvil_idle,anvil,falling_anvil.png,36,16,1,,,,bottom-centre,,Middle,Falling anvil (Level 0 vent; also Level 3)
+student_bed_idle,student_bed,bedroom_bed.png,48,32,3,,,,bottom-centre,,Middle,Level 0 bed; frames: eyes closed, eyes open, empty (picked in code)
+fireplace_monster_idle,fireplace_monster,fireplace_monster.png,48,48,1,,,,bottom-centre,,Middle,Level 0 fireplace monster (single frame for now)
+fire_pillar_idle,fire_pillar,flame_spire.png,32,80,5,,,,bottom-centre,,Middle,Level 0 fire pillars: safe, charging, two quick rising frames, deadly (picked in code)
+parked_car_back_idle,parked_car_back,car_back.png,48,32,1,,,,bottom-centre,,Middle,Level 0 garage car seen from the back
+house_door_idle,house_door,house_door.png,24,48,3,,,,bottom-centre,,Middle,Level 0 doors: closed, real door open, fake door open (picked in code)
+garage_door_idle,garage_door,garage_door.png,80,96,2,,,,bottom-centre,,Middle,Level 0 garage door: closed, open (picked in code)
+fireball_idle,fireball,fire_ball.png,12,12,1,,,,centre,,Middle,Level 0 fireplace fireballs
+car_hole_idle,car_hole,car_hole.png,16,21,1,,,,bottom-centre,,Foreground,Level 0 hole in the left car's roof; in front of the player
+workbench_idle,workbench,garage_workbench.png,32,32,1,,,,bottom-centre,,Middle,Level 0 garage workbench
+gas_pipe_idle,gas_pipe,gas_pipe.png,48,16,4,,,,top-left,,Middle,Level 0 garage gas pipe: intact, then three leaking frames that cycle (picked in code)
+return_box_idle,return_box,re_box.png,24,24,1,,,,bottom-centre,,Middle,Level 0 crate by the left car (car-return-step)
+trim_floor_bedroom_idle,trim_floor_bedroom,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 0 bedroom floor edge (wood; tiles along the floor)
+trim_floor_hall_idle,trim_floor_hall,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 0 hall floor edge (wood; tiles along the floor)
+trim_floor_living_idle,trim_floor_living,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 0 living floor edge (wood; tiles along the floor)
+trim_floor_garage_idle,trim_floor_garage,stone_floor.png,32,10,1,,,,top-left,,Middle,Level 0 garage floor edge (stone; tiles along the floor)
+trim_floor_exit_idle,trim_floor_exit,stone_floor.png,32,10,1,,,,top-left,,Middle,Level 0 exit floor edge (stone; tiles along the floor)
+trim_floor_bathroom_idle,trim_floor_bathroom,tile_floor.png,32,10,1,,,,top-left,,Middle,Level 0 bathroom floor edge (tile; tiles along the floor)
+trim_floor_kitchen_idle,trim_floor_kitchen,tile_floor.png,32,10,1,,,,top-left,,Middle,Level 0 kitchen floor edge (tile; tiles along the floor)
+trim_floor_vent_idle,trim_floor_vent,metal_floor.png,32,10,1,,,,top-left,,Middle,Level 0 vent floor edge (metal; tiles along the floor)
+vent_ceiling_idle,vent_ceiling,metal_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 vent ceiling edge (metal; tiles along the ceiling)
+vent_wall_idle,vent_wall,metal_wall.png,10,32,1,,,,top-left,,Middle,Level 0 vent wall edge (metal; drawn for a right-side wall, mirrored for left walls)
+popcorn_ceiling_idle,popcorn_ceiling,popcorn_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 bedroom, hall and living room ceiling edge (tiles along the ceiling)
+smooth_ceiling_idle,smooth_ceiling,smooth_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 bathroom, kitchen and garage ceiling edge (tiles along the ceiling)
+dark_stone_ceiling_idle,dark_stone_ceiling,dark_stone_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 exit hallway ceiling edge (tiles along the ceiling)
+bedroom_wall_idle,bedroom_wall,bedroom_wall.png,10,32,1,,,,top-left,,Middle,Level 0 bedroom wall edge (drawn for a right-side wall, mirrored for left walls)
+hallway_wall_idle,hallway_wall,hallway_wall.png,10,32,1,,,,top-left,,Middle,Level 0 hall wall edge (drawn for a right-side wall, mirrored for left walls)
+bathroom_wall_idle,bathroom_wall,bathroom_wall.png,10,32,1,,,,top-left,,Middle,Level 0 bathroom wall edge (drawn for a right-side wall, mirrored for left walls)
+kitchen_wall_idle,kitchen_wall,kitchen_wall.png,10,32,1,,,,top-left,,Middle,Level 0 kitchen wall edge (drawn for a right-side wall, mirrored for left walls)
+living_room_wall_idle,living_room_wall,living_room_wall.png,10,32,1,,,,top-left,,Middle,Level 0 living room wall edge (drawn for a right-side wall, mirrored for left walls)
+garage_wall_idle,garage_wall,garage_wall.png,10,32,1,,,,top-left,,Middle,Level 0 garage wall edge (drawn for a right-side wall, mirrored for left walls)
+garage_hallway_wall_idle,garage_hallway_wall,garage_hallway_wall.png,10,32,1,,,,top-left,,Middle,Level 0 exit hallway wall edge (drawn for a right-side wall, mirrored for left walls)

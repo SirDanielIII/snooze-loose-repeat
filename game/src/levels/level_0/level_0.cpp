@@ -39,7 +39,7 @@ namespace rage {
 
         GameObjectDefinition Fireball(const char *id)
         {
-            auto object = Hazard(id, {352, 394, 12, 12}, false);
+            auto object = Hazard(id, {354, 396, 12, 12}, false); // the monster's mouth
             object.collisionOffset = {3, 3};
             object.collisionSize = {6, 6};
             object.velocity = {132, 0};
@@ -53,7 +53,7 @@ namespace rage {
                 case CP::Bathroom: return {408, 160};
                 case CP::Kitchen: return {808, 48};
                 case CP::LivingRoom: return {552, 384};
-                case CP::Garage: return {256, 384};
+                case CP::Garage: return {270, 384}; // floor between the workbench and the doorway wall
                 default: return {48, 146};
             }
         }
@@ -67,21 +67,27 @@ namespace rage {
             .plannedContent = "The Entity's morning routine",
             .intro = {.text = "", .allowReplay = false},
             .accent = {108, 181, 170, 255}, .backdrop = ArtId::Level0,
-            .world = {-384, -96, 1280, 544}, .spawn = SafeSpawn(CP::Bed),
+            .world = {-240, -96, 1136, 544}, .spawn = SafeSpawn(CP::Bed),
             .objects = {
                 // This one stepped floor is also the downstairs roof.
                 // Both roof sections share their outer top; the vent has a lower underside.
-                SolidPlatform("house-roof", {-384, -96, 1064, 136}, ""),
+                SolidPlatform("house-roof", {-240, -96, 920, 136}, ""),
                 SolidPlatform("vent-roof", {680, -96, 216, 152}, ""),
-                SolidPlatform("upstairs-floor", {-384, 192, 1032, 32}, ""),
+                SolidPlatform("upstairs-floor", {-240, 192, 888, 32}, ""),
                 SolidPlatform("bedroom-left-wall", {0, 80, 16, 112}, ""),
-                SolidPlatform("bed", {32, 178, 48, 14}, ""),
+                SolidPlatform("bedroom-ceiling", {0, 40, 220, 40}, ""), // lowers the bedroom ceiling to y 80
+                Fixture("bed", {16, 160, 48, 32}, {0, 22, 44, 10}), // against the left wall; hitbox is the empty mattress
                 ArtObject("sleeper", {42, 162, 32, 16}, ""),
                 Fixture("laundry-blue", {136, 176, 16, 16}, {0, 7, 16, 9}),
                 Fixture("laundry-red", {188, 160, 32, 32}, {0, 14, 32, 18}),
                 ArtObject("entity", {0, 0, 32, 48}, ""),
                 Trigger("enter-hall", {224, 80, 16, 112}),
+                // Walls above the doorways; the 48px gap below fits the 32px player.
+                SolidPlatform("door-wall-bedroom", {220, 40, 8, 104}, ""),
+                SolidPlatform("door-wall-bathroom", {396, 40, 8, 104}, ""),
                 Trigger("bait-hall-light", {288, 80, 24, 112}),
+                // Hall ceiling, flush with the top of the light.
+                SolidPlatform("hall-ceiling", {224, 40, 176, 64}, ""),
                 ArtObject("hall-fixture", {288, 104, 24, 6}, ""),
                 Falling("hall-light", {288, 104, 24, 6}, 82),
                 ArtObject("hall-leak", {336, 186, 96, 6}, ""),
@@ -89,62 +95,142 @@ namespace rage {
                 Hazard("water-bath", {440, 186, 208, 6}),
                 Fixture("toilet", {448, 160, 16, 32}, {0, 5, 15, 27}),
                 Fixture("sink", {480, 144, 32, 32}, {7, 11, 19, 21}),
-                SolidPlatform("shower", {520, 128, 32, 64}, ""),
-                SolidPlatform("bath-shelf", {560, 112, 32, 4}, ""),
-                SolidPlatform("vent-step", {604, 96, 32, 4}, ""),
+                Fixture("shower", {520, 128, 32, 64}, {0, 11, 32, 53}),
+                Fixture("bath-shelf", {560, 100, 32, 16}, {0, 12, 32, 4}),
+                Fixture("vent-step", {604, 96, 32, 32}, {0, 0, 32, 4}),
                 SolidPlatform("vent-floor", {648, 80, 184, 144}, ""),
                 Trigger("enter-kitchen", {800, 32, 32, 48}),
-                Falling("vent-anvil", {632, 40, 32, 12}, 140),
-                SolidPlatform("downstairs-floor", {-384, 416, 1280, 32}, ""),
+                Falling("vent-anvil", {630, 36, 36, 16}, 140),
+                SolidPlatform("downstairs-floor", {-240, 416, 1136, 32}, ""),
                 Hazard("water-kitchen", {576, 410, 320, 6}),
-                Fixture("kitchen-counter", {848, 384, 32, 32}, {5, 11, 23, 21}),
-                ArtObject("toaster", {834, 403, 12, 10}, ""),
-                Fixture("kitchen-table", {800, 400, 32, 16}, {0, 0, 32, 16}),
-                ArtObject("chair-front", {804, 384, 16, 32}, ""),
-                Fixture("chair", {768, 384, 16, 32}, {0, 19, 16, 13}),
-                Fixture("kitchen-island", {720, 384, 32, 32}, {5, 11, 23, 21}),
-                Fixture("microwave", {720, 379, 32, 16}, {6, 5, 20, 11}),
-                Fixture("kitchen-sink", {656, 384, 48, 32}, {5, 11, 39, 21}),
-                Fixture("stove", {608, 384, 32, 32}, {5, 5, 22, 27}),
-                Fixture("kitchen-cabinet", {640, 384, 16, 32}, {2, 10, 12, 22}),
-                Fixture("dishwasher", {576, 384, 32, 32}, {4, 10, 24, 22}),
+                // Lowered kitchen ceiling; the shaft from the vent (x 832-896) stays open.
+                SolidPlatform("kitchen-ceiling", {576, 224, 256, 48}, ""),
+                SolidPlatform("living-ceiling", {296, 224, 280, 48}, ""),
+                // Doorway between the kitchen and living room; 64px gap clears the counter.
+                SolidPlatform("door-wall-kitchen", {572, 224, 8, 128}, ""),
+                // Closes the drop shaft so the fall from the vent always lands on the fridge.
+                SolidPlatform("kitchen-right-wall", {868, 56, 28, 360}, ""),
+                // Garage/living room wall with a doorway at the floor (y 368-416).
+                SolidPlatform("garage-wall", {288, 224, 8, 144}, ""),
+                // Garage ceiling sits just above the garage door. The exit hallway to its left
+                // matches the upstairs hall (88px tall), with a door frame between them.
+                SolidPlatform("garage-ceiling", {-104, 224, 392, 88}, ""),
+                SolidPlatform("exit-ceiling", {-224, 224, 120, 104}, ""),
+                SolidPlatform("exit-door-frame", {-112, 224, 8, 144}, ""),
+                SolidPlatform("exit-left-wall", {-240, 224, 16, 192}, ""),
+                // Coloured edges of walls, floors and ceilings where they face a room (10px).
+                // The rest of each structure piece is filled #131313 in DrawWorld.
+                ArtObject("trim-ceiling-house-roof", {396, 30, 252, 10}, ""),
+                // Vent edges (metal). "left"/"right" is which side of the room the wall is on;
+                // left walls draw the wall tile mirrored.
+                ArtObject("trim-ceiling-vent-1", {648, 30, 32, 10}, ""),
+                ArtObject("trim-ceiling-vent-2", {680, 46, 188, 10}, ""),
+                // Floor edges are split per room (split in the middle of each doorway) so each
+                // room can have its own floor tile: trim_floor_<room>, falling back to trim_floor.
+                ArtObject("trim-floor-bedroom", {16, 192, 208, 10}, ""),
+                ArtObject("trim-floor-hall", {224, 192, 176, 10}, ""),
+                ArtObject("trim-floor-bathroom", {400, 192, 248, 10}, ""),
+                ArtObject("trim-ceiling-door-wall-bedroom", {220, 134, 8, 10}, ""),
+                ArtObject("trim-ceiling-door-wall-bathroom-hall", {396, 134, 4, 10}, ""),
+                ArtObject("trim-ceiling-door-wall-bathroom-bath", {400, 134, 4, 10}, ""),
+                ArtObject("trim-ceiling-hall-ceiling", {228, 94, 168, 10}, ""),
+                ArtObject("trim-floor-vent", {648, 80, 184, 10}, ""),
+                ArtObject("trim-floor-exit", {-224, 416, 116, 10}, ""),
+                ArtObject("trim-floor-garage", {-108, 416, 400, 10}, ""),
+                ArtObject("trim-floor-living", {292, 416, 284, 10}, ""),
+                ArtObject("trim-floor-kitchen", {576, 416, 292, 10}, ""),
+                ArtObject("trim-ceiling-kitchen-ceiling", {576, 262, 256, 10}, ""),
+                ArtObject("trim-ceiling-living-ceiling", {288, 262, 288, 10}, ""),
+                ArtObject("trim-ceiling-door-wall-kitchen-living", {572, 342, 4, 10}, ""),
+                ArtObject("trim-ceiling-door-wall-kitchen-kitchen", {576, 342, 4, 10}, ""),
+                ArtObject("trim-ceiling-garage-wall-garage", {288, 358, 4, 10}, ""),
+                ArtObject("trim-ceiling-garage-wall-living", {292, 358, 4, 10}, ""),
+                ArtObject("trim-ceiling-garage-ceiling", {-112, 302, 400, 10}, ""),
+                ArtObject("trim-ceiling-exit-ceiling", {-224, 318, 112, 10}, ""),
+                ArtObject("trim-ceiling-exit-door-frame-exit", {-112, 358, 4, 10}, ""),
+                ArtObject("trim-ceiling-exit-door-frame-garage", {-108, 358, 4, 10}, ""),
+                ArtObject("trim-ceiling-bedroom-ceiling", {16, 70, 212, 10}, ""),
+                ArtObject("trim-wall-vent-right-1", {680, 40, 10, 16}, ""),
+                ArtObject("trim-wall-bedroom-left-1", {6, 80, 10, 112}, ""),
+                ArtObject("trim-wall-bedroom-right-1", {220, 80, 8, 24}, ""), // full width beside the hall ceiling
+                ArtObject("trim-wall-bedroom-right-2", {220, 104, 4, 40}, ""),
+                ArtObject("trim-wall-hall-left-1", {224, 104, 4, 40}, ""),
+                ArtObject("trim-wall-hall-right-1", {396, 104, 4, 40}, ""),
+                ArtObject("trim-wall-bathroom-left-1", {400, 104, 4, 40}, ""),
+                ArtObject("trim-wall-bathroom-left-2", {396, 40, 8, 64}, ""), // full width beside the hall ceiling
+                ArtObject("trim-wall-bathroom-right-1", {648, 90, 10, 102}, ""),
+                ArtObject("trim-wall-vent-left-1", {822, 80, 10, 144}, ""),
+                ArtObject("trim-wall-vent-left-2", {822, 224, 10, 48}, ""),
+                ArtObject("trim-wall-living-right-1", {572, 272, 4, 80}, ""),
+                ArtObject("trim-wall-kitchen-left-1", {576, 272, 4, 80}, ""),
+                // The shaft wall is vent metal down to the kitchen ceiling, kitchen wall below it.
+                ArtObject("trim-wall-vent-right-2", {868, 56, 10, 216}, ""),
+                ArtObject("trim-wall-kitchen-right-1", {868, 272, 10, 144}, ""),
+                ArtObject("trim-wall-garage-right-1", {288, 312, 4, 56}, ""),
+                ArtObject("trim-wall-living-left-1", {292, 312, 4, 56}, ""),
+                ArtObject("trim-wall-living-left-2", {288, 272, 8, 40}, ""), // full width beside the garage ceiling
+                ArtObject("trim-wall-exit-right-1", {-112, 328, 4, 40}, ""),
+                ArtObject("trim-wall-garage-left-2", {-108, 328, 4, 40}, ""),
+                ArtObject("trim-wall-garage-left-3", {-112, 312, 8, 16}, ""), // full width beside the exit ceiling
+                ArtObject("trim-wall-exit-left-1", {-234, 328, 10, 88}, ""),
+                ArtObject("trim-corner-1", {-234, 318, 10, 10}, ""),
+                ArtObject("trim-corner-2", {-234, 416, 10, 10}, ""),
+                ArtObject("trim-corner-5", {6, 70, 10, 10}, ""),
+                ArtObject("trim-corner-6", {6, 192, 10, 10}, ""),
+                ArtObject("trim-corner-12", {400, 30, 4, 10}, ""),
+                ArtObject("trim-corner-15", {648, 192, 10, 10}, ""),
+                ArtObject("trim-corner-16", {680, 30, 10, 10}, ""),
+                ArtObject("trim-corner-17", {868, 46, 10, 10}, ""),
+                ArtObject("trim-corner-18", {868, 416, 10, 10}, ""),
+                // Floating kitchen, right to left. Counters sit low, cupboards hang high.
+                // Each gap fits a standing jump (about 35px up, 60px across).
+                Fixture("fridge", {832, 368, 32, 48}, {4, 7, 24, 41}),
+                Fixture("stove", {796, 352, 32, 32}, {5, 5, 22, 27}),
+                Fixture("kitchen-table", {768, 372, 32, 16}, {0, 0, 32, 16}),
+                ArtObject("chair-front", {776, 356, 16, 32}, ""),
+                Fixture("chair", {752, 356, 16, 32}, {0, 19, 16, 13}),
+                Fixture("dishwasher", {720, 346, 32, 32}, {4, 10, 24, 22}),
+                // High route: microwave, island cupboard, wall cupboard.
+                Fixture("microwave", {680, 324, 32, 16}, {6, 5, 20, 11}),
+                Fixture("kitchen-island", {640, 306, 32, 32}, {5, 11, 23, 21}),
+                Fixture("kitchen-cabinet", {624, 307, 16, 32}, {2, 10, 12, 22}),
+                // Low route under the cupboards.
+                Fixture("kitchen-sink", {640, 378, 48, 32}, {5, 11, 39, 21}),
+                Fixture("kitchen-counter", {592, 374, 32, 32}, {5, 11, 23, 21}),
+                ArtObject("toaster", {824, 406, 12, 10}, ""), // dropped in the flood, between the stove and fridge
                 Trigger("bait-kitchen-light", {800, 336, 32, 64}),
-                ArtObject("kitchen-fixture", {792, 280, 24, 6}, ""),
-                Falling("kitchen-light", {792, 280, 24, 6}, 130),
+                ArtObject("kitchen-fixture", {776, 272, 24, 6}, ""),
+                Falling("kitchen-light", {776, 272, 24, 6}, 94),
                 Trigger("enter-living", {552, 352, 24, 64}),
                 // The chimney is background scenery. The burning hearth blocks the floor route.
-                Fixture("fireplace", {272, 288, 112, 128}, {8, 80, 72, 48}),
-                Hazard("hearth-embers", {280, 360, 72, 56}, false),
+                // 48x48 fireplace monster, just left of the last fire pillar. Its brick body is
+                // solid; jump on top (29px up) to get past while it spits fireballs.
+                Fixture("fireplace", {320, 368, 48, 48}, {2, 1, 44, 47}), // up to the chimney top
+                Hazard("hearth-embers", {322, 376, 44, 40}, false), // unused now; kept for its stand-in
                 Hazard("fire-pillar-a", {508, 336, 12, 80}, false),
                 Hazard("fire-pillar-b", {448, 336, 12, 80}, false),
                 Hazard("fire-pillar-c", {392, 336, 12, 80}, false),
                 Fireball("fireball-0"), Fireball("fireball-1"), Fireball("fireball-2"), Fireball("fireball-3"),
-                // 64px above the floor: a standing jump cannot reach this, a crouch jump can.
-                {.id = "fireplace-shelf", .collision = CollisionType::OneWay,
-                 .position = {272, 352}, .size = {112, 5}},
-                {.id = "falling-shelf", .type = ObjectType::Moving, .collision = CollisionType::None,
-                 .position = {272, 352}, .size = {112, 5}, .velocity = {0, 150}, .range = {0, 59},
-                 .falls = true, .active = false},
-                Trigger("enter-garage", {256, 352, 16, 64}),
-                ArtObject("gas-line", {224, 264, 40, 12}, ""),
-                Hazard("gas", {40, 410, 204, 6}, false),
-                SolidPlatform("workbench", {208, 392, 48, 24}, ""),
-                Fixture("car-right", {128, 368, 72, 48}, {7.5f, 3, 57, 45}),
-                ArtObject("car-left", {40, 368, 72, 48}, ""),
-                SolidPlatform("car-roof-left", {48, 371, 20, 31}, ""),
-                SolidPlatform("car-roof-middle", {68, 371, 24, 31}, ""),
-                SolidPlatform("car-roof-right", {92, 371, 12, 31}, ""),
-                SolidPlatform("car-chassis", {48, 402, 56, 14}, ""),
-                SolidPlatform("car-return-step", {16, 392, 24, 24}, ""),
-                ArtObject("car-hole", {68, 371, 24, 31}, ""),
-                ArtObject("key-fixture", {68, 280, 24, 6}, ""),
-                Falling("key-light", {68, 280, 24, 6}, 85),
-                Trigger("key-pocket", {72, 392, 16, 10}, false),
-                ArtObject("garage-door", {-96, 320, 80, 96}, ""),
-                ArtObject("doors-trap", {-124, 368, 24, 48}, ""),
-                Hazard("side-gas", {-160, 368, 64, 48}, false),
-                ArtObject("side-door", {-360, 368, 24, 48}, ""),
-                Trigger("exit-garage", {-376, 368, 48, 48}, false),
+                Trigger("enter-garage", {280, 368, 8, 48}), // just past the doorway; starts the gas
+                ArtObject("gas-line", {240, 312, 48, 16}, ""), // pipe along the garage ceiling, ending at the wall
+                Hazard("gas", {64, 410, 204, 6}, false),
+                Fixture("workbench", {232, 384, 32, 32}, {0, 8, 32, 24}), // tool board sits above; hitbox unchanged
+                Fixture("car-right", {152, 368, 72, 48}, {6, 0, 60, 48}), // car seen from the back; flat roof
+                ArtObject("car-left", {64, 368, 72, 48}, ""),
+                SolidPlatform("car-roof-left", {72, 371, 20, 31}, ""),
+                SolidPlatform("car-roof-middle", {92, 371, 24, 31}, ""),
+                SolidPlatform("car-roof-right", {116, 371, 12, 31}, ""),
+                SolidPlatform("car-chassis", {72, 402, 56, 14}, ""),
+                SolidPlatform("car-return-step", {40, 392, 24, 24}, ""),
+                ArtObject("car-hole", {92, 371, 24, 32}, ""), // 16x21 art at the cars' 1.5x; drawn in front of the player
+                ArtObject("key-fixture", {92, 312, 24, 6}, ""),
+                Falling("key-light", {92, 312, 24, 6}, 53),
+                Trigger("key-pocket", {96, 392, 16, 10}, false),
+                ArtObject("garage-door", {-72, 320, 80, 96}, ""),
+                ArtObject("doors-trap", {-100, 368, 24, 48}, ""),
+                Hazard("side-gas", {-136, 368, 64, 48}, false),
+                ArtObject("side-door", {-216, 368, 24, 48}, ""),
+                Trigger("exit-garage", {-228, 368, 48, 48}, false),
             },
             .ceilingBoundary = false,
             .sprites = Level0Sprites(), .cameraZoom = 4, .playerSpriteScale = 1
@@ -198,8 +284,8 @@ namespace rage {
             case CP::Bathroom: Tell("The water's live. Up the fixtures, into the vent."); break;
             case CP::Kitchen: Tell("Checkpoint. Down into the kitchen. Watch above you."); break;
             case CP::LivingRoom:
-                ActivateObject("hearth-embers");
-                Tell("Watch the grates. Crouch + jump onto the shelf to clear its fireballs. Keep moving once you're up.");
+                fireballCooldown = 1.0f; // first single fireball shortly after you walk in
+                Tell("Watch the grates and the fireballs. Hop onto the fireplace to get past it.");
                 break;
             case CP::Garage:
                 for (const char *id : {"fire-pillar-a", "fire-pillar-b", "fire-pillar-c", "hearth-embers"}) DeactivateObject(id);
@@ -229,8 +315,7 @@ namespace rage {
         phaseStart = entityUntil = 0;
         wakePrompt.Reset();
         notification.clear();
-        notificationUntil = doorOpenedAt = shelfLoad = 0;
-        shelfFellAt = -1;
+        notificationUntil = doorOpenedAt = 0;
         Objects().Get("car-hole")->SetActive(false);
         Objects().Get("entity")->SetActive(false);
         SetCheckpoint(restartAt);
@@ -284,7 +369,6 @@ namespace rage {
         burn("fire-pillar-a", 0.5f);
         burn("fire-pillar-b", 1.25f);
         burn("fire-pillar-c", 2.0f);
-        UpdateShelf(dt);
         UpdateFireplace(dt);
     }
 
@@ -293,47 +377,23 @@ namespace rage {
         for (const char *id : fireballIds)
             if (Objects().IsActive(id) && Objects().Get(id)->Position().x > 568) DeactivateObject(id);
         if (IsDying()) return;
-        if (!monsterAwake) {
-            if (GetPlayer().Bounds().x >= 388) return;
-            monsterAwake = true;
-            fireballCooldown = 0.7f;
-        }
+        // One fireball every few seconds from when you walk in.
         fireballCooldown -= dt;
         while (fireballCooldown <= 0) {
             for (const char *id : fireballIds) {
                 auto *ball = Objects().Get(id);
                 if (ball->IsActive()) continue;
-                ball->SetPosition({352, 394});
+                ball->SetPosition({354, 396});
                 ball->SetVelocity({132, 0});
                 ActivateObject(id);
                 break;
             }
             lastFireballAt = ElapsedSeconds();
-            fireballInBurst = (fireballInBurst + 1) % 3;
-            fireballCooldown += fireballInBurst == 0 ? 1.8f : 0.28f;
+            fireballCooldown += 2.2f;
         }
         const bool spitting = lastFireballAt >= 0 && ElapsedSeconds() - lastFireballAt < 0.12f;
-        const bool charging = fireballInBurst != 0 || fireballCooldown <= 0.75f;
+        const bool charging = fireballCooldown <= 0.75f;
         Objects().Get("fireplace")->SetState(spitting ? "spitting" : charging ? "warning" : "idle");
-    }
-
-    void Level0::UpdateShelf(float dt)
-    {
-        auto *shelf = Objects().Get("fireplace-shelf");
-        const auto body = GetPlayer().Bounds();
-        const auto plank = shelf->Bounds();
-        const bool supported = !IsDying() && shelf->IsActive() && GetPlayer().Grounded() &&
-            std::abs(body.y + body.height - plank.y) < 0.5f &&
-            body.x < plank.x + plank.width && body.x + body.width > plank.x;
-        // Load is cumulative: little hops don't magically repair a cracked board.
-        if (supported) shelfLoad += dt;
-        shelf->SetState(shelfLoad >= 1.2f ? "cracking" : "idle");
-        if (shelfLoad >= shelfLifetime && shelf->IsActive()) {
-            shelfFellAt = ElapsedSeconds();
-            DeactivateObject("fireplace-shelf");
-            ActivateObject("falling-shelf");
-            StartObjectFall("falling-shelf");
-        }
     }
 
     Level0::Door Level0::FocusedDoor() const
@@ -344,8 +404,8 @@ namespace rage {
         const float feetX = body.x + body.width / 2;
         const auto exit = Objects().Get("exit-garage")->Bounds();
         if (feetX >= exit.x && feetX <= exit.x + exit.width) return Door::SideExit;
-        if (feetX >= -88 && feetX <= -24) return Door::GarageTrap;
-        if (feetX >= -128 && feetX <= -96) return Door::TrapDoor;
+        if (feetX >= -64 && feetX <= 0) return Door::GarageTrap;
+        if (feetX >= -104 && feetX <= -72) return Door::TrapDoor;
         return Door::None;
     }
 
@@ -367,9 +427,10 @@ namespace rage {
     void Level0::UpdateGarage(const InputFrame &input)
     {
         const auto body = GetPlayer().Bounds();
-        if (GetPlayer().Grounded() && body.x + body.width > 48 && body.x < 104 &&
+        if (GetPlayer().Grounded() && body.x + body.width > 72 && body.x < 128 &&
             std::abs(body.y + body.height - 371) < 0.5f) stoodOnCar = true;
-        if (stoodOnCar && !lightDropped && body.x + body.width < 40) {
+        // Drops once you are past the left car, however you crossed it (landing on the roof is not required).
+        if (!lightDropped && body.x + body.width < 64) {
             lightDropped = true;
             DeactivateObject("key-fixture");
             ActivateObject("key-light");
@@ -388,7 +449,7 @@ namespace rage {
                 if (input.interact) {
                     Objects().Get(door == Door::GarageTrap ? "garage-door" : "doors-trap")->SetState("open");
                     ActivateObject("side-gas");
-                    MutablePlayer().SetPosition({-144, 384});
+                    MutablePlayer().SetPosition({-120, 384});
                     Fail("side-room", "Gas. More gas.");
                 }
                 break;

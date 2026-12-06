@@ -85,7 +85,7 @@ namespace rage {
                 {.id = "fall-3", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, 0}, .size = {40, 40}, .velocity = {0, 700}, .range = {0, 610}, .falls = true, .assetId = "anvil", .active = false},
             },
             .sprites = Level3Sprites(),
-            .cameraZoom = 1.5f,
+            .cameraZoom = 2,
         };
         return definition;
     }
