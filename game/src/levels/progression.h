@@ -25,6 +25,14 @@ namespace rage {
         return levelId <= HighestUnlockedLevel(config, levelCount);
     }
 
+    // Continue returns to the last played level, including replays. Clamp old or invalid
+    // save values to the available levels; completing the final level never selects Level 4.
+    inline int LastPlayedLevel(const GameConfig &config, int levelCount) {
+        if (levelCount <= 0) return 0;
+        const int lastAvailable = config.unlockAllLevels ? levelCount - 1 : HighestUnlockedLevel(config, levelCount);
+        return std::clamp(config.lastLevel, 0, lastAvailable);
+    }
+
     // Returns true when the save changed (so the caller can mark it dirty).
     inline bool CompleteLevel(GameConfig &config, int levelId, int levelCount) {
         if (levelCount <= 0 || levelId < 0 || levelId >= levelCount) return false;
@@ -42,6 +50,7 @@ namespace rage {
     }
 
     inline void ResetProgression(GameConfig &config) {
+        config.lastLevel = 0;
         config.tutorialCheckpoint = TutorialCheckpoint::Bed;
         config.gameStarted = false;
         config.highestUnlockedLevel = 0;

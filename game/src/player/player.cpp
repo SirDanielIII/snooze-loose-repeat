@@ -25,6 +25,7 @@ namespace rage {
         lastCollision = {};
         moveInput = 0.0f;
         crouchJumpOrigin.reset();
+        jumpKind.reset();
     }
 
     void Player::Reset(Vector2 spawn, const GameConfig &config) {
@@ -54,6 +55,12 @@ namespace rage {
         const auto origin = crouchJumpOrigin;
         crouchJumpOrigin.reset();
         return origin;
+    }
+
+    std::optional<JumpKind> Player::TakeJump() {
+        const auto jump = jumpKind;
+        jumpKind.reset();
+        return jump;
     }
 
     void Player::TakeDamage(int amount) {
@@ -151,6 +158,7 @@ namespace rage {
                 stamina = std::max(0.0f, stamina - jumpCost);
                 if (stamina == 0.0f) exhausted = true;
                 grounded = false;
+                jumpKind = crouchJump ? JumpKind::Super : JumpKind::Normal;
                 if (crouchJump) crouchJumpOrigin = Vector2{Bounds().x + standingSize.x / 2, Bounds().y + bodyHeight};
                 resizeForCrouch(false);
             }

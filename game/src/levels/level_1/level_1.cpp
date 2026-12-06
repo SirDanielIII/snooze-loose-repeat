@@ -860,6 +860,7 @@ namespace rage {
             {carStart[4], 0.0f, {150, 236, 78, 255}}
         }};
         speederDelay = GetRandomValue(15, 110) / 100.0f;
+        speederSoundPlayed = false;
         chickenX = tunnelEntranceX - 280;
         pileupSeconds = 0.0f;
         pileupStarted = false;
@@ -951,6 +952,7 @@ namespace rage {
             const Vector2 tail{pig.bounds.x + 89 * pigScale, pig.bounds.y + 20 * pigScale};
             if (pig.fartSeconds <= 0 && InCloudSection(tail.x)) {
                 gasPuffs.push_back({tail, 0, nextHazardId++});
+                RequestSound("pig_fart");
                 pig.fartSeconds = GetRandomValue(100, 165) / 100.0f;
             }
         }
@@ -1136,8 +1138,10 @@ namespace rage {
             auto& speeder = traffic.back();
             if (speeder.speed == 0 && position.x >= roadStart) {
                 speederDelay -= dt;
-                if (speederDelay <= 0)
+                if (speederDelay <= 0) {
                     speeder.speed = -static_cast<float>(GetRandomValue(520, 760));
+                    speederSoundPlayed = false;
+                }
             }
             for (auto& car : traffic) {
                 if (MoveRoadCar(car.bounds, car.speed, dt, tunnelSpawnX) && &car == &speeder) {
@@ -1170,6 +1174,7 @@ namespace rage {
                 }
             }
         }
+        UpdateSpeederSound();
         for (auto& star : stars) {
             if (star.finished) continue;
             if (!star.warned && position.x >= star.triggerX && position.x < star.x + 170.0f
@@ -1205,6 +1210,7 @@ namespace rage {
         // A fatal hit on the impact frame cancels the chicken trigger on respawn.
         if (carsMet && pileupStarted) {
             crashImpact = true;
+            RequestSound("car_crash");
             pileupSeconds = 0;
         }
     }
@@ -1215,6 +1221,7 @@ namespace rage {
         for (const auto& bird : birds) {
             const Rectangle b = bird.Bounds();
             if (ScriptContact("pole-bird-" + std::to_string(&bird - birds.data()), b, CollisionType::Trigger, birdCooldown == 0, true)) {
+                RequestSound("goose_honk");
                 const bool left = player.x + player.width / 2 < b.x + b.width / 2;
                 MutablePlayer().Bounce({left ? -390.0f : 390.0f, -315.0f});
                 birdCooldown = 0.6f;
@@ -1276,6 +1283,50 @@ namespace rage {
         if (ScriptContact("sky-fall", {0, 1564, 7200, 1000})) {
             Hit();
         }
+    }
+
+    void Level1::UpdateSpeederSound() {
+        const auto &car = traffic.back();
+        if (speederSoundPlayed || car.speed >= 0) return;
+        const auto player = GetPlayer().Bounds();
+        const float dx = car.bounds.x + car.bounds.width / 2 - player.x - player.width / 2;
+        const float closingSpeed = GetPlayer().Velocity().x - car.speed;
+        const float verticalGap = std::max({car.bounds.y - player.y - player.height,
+            player.y - car.bounds.y - car.bounds.height, 0.0f});
+        // Start one second before the projected pass, when the clip reaches its peak.
+        if (closingSpeed > 0 && dx >= 0 && dx <= closingSpeed && verticalGap < 360) {
+            RequestSound("spawn_speedy_car", dx / closingSpeed, -1.0f);
+            speederSoundPlayed = true;
+        }
+    }
+
+    std::vector<SceneSound> Level1::SceneSounds() const {
+        if (IsDying()) return {};
+        const auto player = GetPlayer().Bounds();
+        std::vector<SceneSound> sounds;
+        float electricVolume = 0;
+        for (std::size_t i = 0; i < wires.size(); ++i) {
+            if (!WireLive(static_cast<int>(i), ElapsedSeconds())) continue;
+            const auto wire = wires[i];
+            const float dx = std::max({wire.x - player.x - player.width, player.x - wire.x - wire.width, 0.0f});
+            const float dy = std::max({wire.y - player.y - player.height, player.y - wire.y - wire.height, 0.0f});
+            electricVolume = std::max(electricVolume, std::clamp(1.0f - std::hypot(dx, dy) / 360, 0.0f, 1.0f));
+        }
+        if (electricVolume > 0) sounds.push_back({"electric_wire", electricVolume, 0.15f});
+        if (crashImpact) return sounds;
+        float volume = 0;
+        // Only ordinary cars contribute; the speeder has its own timed pass-by cue.
+        for (std::size_t i = 0; i + 1 < traffic.size(); ++i) {
+            const auto car = VisibleRoadCar(traffic[i].bounds);
+            const bool crashCar = pileupStarted && pileupSeconds >= 0 && (i == 1 || i == 2);
+            if (car.width <= 0 || (pileupStarted && pileupSeconds >= 0 && !crashCar)) continue;
+            if (traffic[i].speed == 0 && !crashCar) continue;
+            const float dx = std::max({car.x - player.x - player.width, player.x - car.x - car.width, 0.0f});
+            const float dy = std::max({car.y - player.y - player.height, player.y - car.y - car.height, 0.0f});
+            volume = std::max(volume, std::clamp(1.0f - std::hypot(dx, dy) / 360.0f, 0.0f, 1.0f));
+        }
+        if (volume > 0) sounds.push_back({"car_near_player", volume});
+        return sounds;
     }
 
     bool Level1::LightGreen(int x) const {

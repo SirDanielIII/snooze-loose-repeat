@@ -1,12 +1,42 @@
 Sound ID,File Name,Category,Volume,Loops,Variants,Notes
-morning_alarm,morning_alarm.mp3,SFX,0.8,,,Bedroom alarm until the student wakes
-ui_click,click.wav,UI,1,,,Menu button click
-player_jump,,SFX,1,,,Player leaves the ground
-player_land,,SFX,1,,,Player lands
-player_hurt,,SFX,1,,,Player takes damage
-player_death,,SFX,1,,,Player dies or hits a hazard
-menu_theme,,Music,0.8,Yes,,Main menu and settings
-level_0_theme,,Music,0.8,Yes,,Level 0
-level_1_theme,,Music,0.8,Yes,,Level 1
-level_2_theme,,Music,0.8,Yes,,Level 2
-level_3_theme,,Music,0.8,Yes,,Level 3
+morning_alarm,sfx/level/morning_alarm.mp3,SFX,0.8,Yes,,Bedroom alarm until the student wakes
+ui_click,sfx/ui/click.wav,UI,1,No,,Enabled menu buttons
+ui_highlight,sfx/ui/highlight.wav,UI,0.8,No,,Pointer enters an enabled control
+ui_start_game,sfx/ui/start_game.wav,UI,1,No,,Start or continue a level
+ui_pause,sfx/ui/pause.wav,UI,1,No,,Open the pause menu
+ui_fade_to_menu,sfx/ui/fade_to_menu.wav,UI,1,No,,Reserved - transition sound currently disabled
+ui_enable,sfx/ui/enable.wav,UI,1,No,,Enable a settings checkbox or release a slider
+ui_disable,sfx/ui/disable.wav,UI,1,No,,Disable a settings checkbox
+player_jump,sfx/player/jump.mp3,SFX,0.3,No,,Normal jump takeoff
+player_jump_super,sfx/player/jump_super.wav,SFX,0.3,No,,Crouch-jump takeoff
+player_footstep,sfx/player/footstep.mp3,SFX,0.2,No,2,Randomly pick footstep_1.mp3 or footstep_2.mp3 for each step
+player_land,,SFX,1,No,,Planned - no supplied asset
+player_hurt,,SFX,1,No,,Planned - no supplied asset
+player_death,sfx/player/death_variation_1.mp3|sfx/player/death_variation_2.wav,SFX,1,No,2,Random fallback when no specific death cue exists
+death_entity_jumpscare,sfx/player/death_entity_jumpscare.wav,SFX,1,No,,Entity death
+death_fire,sfx/player/death_fire.wav,SFX,1,No,,Fire or fireball death
+death_trip,sfx/player/death_trip.mp3,SFX,1,No,,Trip death
+respawn,sfx/player/respawn.wav,SFX,1,No,,Player returns after a death
+key_get,sfx/player/key_get.wav,SFX,1,No,,Collect the garage key
+death_anvil,sfx/player/death_anvil.mp3,SFX,1,No,,Player killed by an anvil
+death_electric,sfx/level/electric_wire.mp3,SFX,1,No,,Electric death - 1.5 second limit with a quick fade
+car_crash,sfx/level/car_crash.mp3,SFX,1,No,,Traffic pile-up impact
+car_near_player,sfx/level/car_near_player.wav,SFX,0.8,Yes,,Regular traffic - distance gain with smoothed fades
+spawn_speedy_car,sfx/level/spawn_speedy_car.mp3,SFX,1,No,,Start one second before the green car passes the player
+door_open,sfx/level/door_open.wav,SFX,1,No,,Open a regular door
+door_open_garage,sfx/level/door_open_garage.wav,SFX,1,No,,Open the garage door
+electric_wire,sfx/level/electric_wire.mp3,SFX,0.65,Yes,,Level 1 live-wire ambience - fade in and out with electrification
+fire,sfx/level/fire.wav,SFX,0.8,No,,A fire grate erupts
+fireball,sfx/level/fireball.wav,SFX,1,No,,Fireplace monster launches a fireball
+goose_honk,sfx/level/goose_honk.mp3,SFX,1,No,,Player hits a bird
+light_break,sfx/level/light_break.mp3,SFX,1,No,,A falling light shatters
+pig_fart,sfx/level/pig_fart.mp3,SFX,1,No,,A flying pig releases a gas puff
+you_lose,sfx/you lose.mp3,UI,1,No,,Reserved for the future game-over menu
+you_win,sfx/you_win.mp3,UI,1,No,,Reserved for the future game-complete menu
+menu_theme,music/main_menu.mp3,Music,0.8,Yes,,Main menu and its settings
+level_select_theme,music/level_select.wav,Music,0.8,Yes,,Level selection
+pause_theme,music/pause.wav,Music,0.8,Yes,,Pause menu and its settings
+level_0_theme,music/level_0.wav,Music,0.5,Yes,,Level 0 - begins after waking and stamina recovery
+level_1_theme,music/level_1.mp3,Music,0.5,Yes,,Level 1
+level_2_theme,music/level_2.wav,Music,0.5,Yes,,Level 2
+level_3_theme,music/level_3.wav,Music,0.5,Yes,,Level 3

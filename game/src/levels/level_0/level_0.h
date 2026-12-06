@@ -16,6 +16,7 @@ namespace rage {
         }
         void ResumeAt(TutorialCheckpoint point);
         std::string_view AmbientSound() const override;
+        std::string MusicTrack() const override;
 
     private:
         enum class Phase { Sleeping, Alarm, Recovering, Exploring, Jumpscare };

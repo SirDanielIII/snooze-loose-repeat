@@ -359,22 +359,24 @@ void TestConfig()
         Check(game.Screen() == ScreenId::Playing && game.ActiveLevel(), "Level 0 did not launch");
         Check(config.gameStarted && game.TakeSettingsDirty(), "Starting a level did not create a save");
         // A save exists: Continue replaces Start Game, New Game shares its
-        // row with Level Select, and Continue loads the highest level.
+        // row with Level Select, and Continue loads the last played level.
         game.Update(0, {.pause = true});
         game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+        game.Update(0, ClickAction(game, ActionKind::ConfirmLeaveRun));
         game.Update(0, {.back = true});
         Check(game.Screen() == ScreenId::MainMenu, "Back to main menu failed");
         Check(has(game, ActionKind::ContinueGame) && has(game, ActionKind::NewGame) && !has(game, ActionKind::StartLevel),
               "Main menu did not reflect the save");
         game.Update(0, ClickAction(game, ActionKind::ContinueGame));
         Check(game.Screen() == ScreenId::Playing && game.ActiveLevel() && game.ActiveLevel()->Definition().id == LevelId::Level0,
-              "Continue did not load the highest unlocked level");
+              "Continue did not load the last played level");
         // Unlock Level 1, then Reset Progress: Cancel leaves progression
         // alone, Confirm clears it, keeps the player in Level Select and
         // preserves settings.
         game.Update(0, {.pause = true});
         config.highestUnlockedLevel = 1;
         game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+        game.Update(0, ClickAction(game, ActionKind::ConfirmLeaveRun));
         Check(!locked(game, 1), "An unlocked level stayed locked");
         Check(has(game, ActionKind::ResetProgress), "Reset Progress missing with a save");
         game.Update(0, ClickAction(game, ActionKind::ResetProgress));
@@ -394,6 +396,7 @@ void TestConfig()
         config.highestUnlockedLevel = 2;
         game.Update(0, {.pause = true});
         game.Update(0, ClickAction(game, ActionKind::MainMenu));
+        game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
         game.Update(0, ClickAction(game, ActionKind::NewGame));
         Check(game.ConfirmOpen(), "New Game did not ask for confirmation");
         game.Update(0, {.back = true});
@@ -407,6 +410,7 @@ void TestConfig()
         config.unlockAllLevels = true;
         game.Update(0, {.pause = true});
         game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+        game.Update(0, ClickAction(game, ActionKind::ConfirmLeaveRun));
         game.Update(0, ClickAction(game, ActionKind::StartLevel, 3));
         Check(game.Screen() == ScreenId::Playing && game.ActiveLevel() && game.ActiveLevel()->Definition().id == LevelId::Level3,
               "Debug override did not open Level 3");
@@ -800,7 +804,34 @@ void TestMenuRendering(Resources& resources)
               "High-resolution CSV pause art escaped its slot");
         UnloadImage(pause);
     }
-    std::cout << "PASS: centered native key glyphs, solid menu defaults and optional menu art\n";
+    {
+        GameConfig config;
+        config.showFps = false;
+        Game game(config);
+        game.Update(0, ClickAction(game, ActionKind::StartLevel, 0));
+        game.Update(0, {.pause = true});
+        std::vector<Rectangle> pauseButtons;
+        for (const auto &item : game.Navigation().Items())
+            if (const auto *button = std::get_if<Button>(&item)) pauseButtons.push_back(button->bounds);
+        for (const auto action : {ActionKind::OpenLevels, ActionKind::MainMenu}) {
+            game.Update(0, ClickAction(game, action));
+            const test::TestRenderTarget target;
+            BeginTextureMode(target.target);
+            ClearBackground(RED);
+            game.DrawFrame(resources, {0, 0, canvasWidth, canvasHeight});
+            EndTextureMode();
+            Image image = LoadImageFromTexture(target.target.texture);
+            ImageFlipVertical(&image);
+            for (const auto bounds : pauseButtons) {
+                const int y = static_cast<int>(bounds.y + bounds.height / 2);
+                Check(!ColorIsEqual(GetImageColor(image, 100, y), GetImageColor(image, 40, y)),
+                      "Pause buttons disappeared underneath the confirmation");
+            }
+            UnloadImage(image);
+            game.Update(0, {.back = true});
+        }
+    }
+    std::cout << "PASS: centered native key glyphs, menu art and pause buttons behind confirmations\n";
 }
 
 // Render the same game state at many framebuffer sizes, including non-16:9.
@@ -895,14 +926,210 @@ void TestSession()
     Check(game.Screen() == ScreenId::Playing && level && level->GetPlayer().Position().x == definition.spawn.x &&
           level->Dialogue().VisibleBytes() == 0 && level->ElapsedSeconds() == 0, "Restart failed to reset the stage");
 
+    game.Update(0.25f, {});
+    const auto runPosition = level->GetPlayer().Position();
+    const auto runElapsed = level->ElapsedSeconds();
+    const auto unlocked = config.highestUnlockedLevel;
+    game.TakeSettingsDirty();
     game.Update(0, {.pause = true});
+    // Enter defaults to Cancel. Esc, Backspace and P dismiss the warning while staying paused.
+    for (const auto cancel : {InputFrame{.confirm = true}, InputFrame{.pause = true, .back = true},
+                              InputFrame{.back = true}, InputFrame{.pause = true}}) {
+        game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+        Check(game.ConfirmOpen() && game.Screen() == ScreenId::Paused && game.ActiveLevel() == level,
+              "Pause level selection discarded the run before confirmation");
+        game.Update(0.5f, {.move = 1});
+        game.Update(0, cancel);
+        Check(!game.ConfirmOpen() && game.Screen() == ScreenId::Paused && game.ActiveLevel() == level &&
+              level->GetPlayer().Position().x == runPosition.x && level->GetPlayer().Position().y == runPosition.y &&
+              level->ElapsedSeconds() == runElapsed, "Cancelling the leave warning changed or resumed the run");
+    }
     game.Update(0, ClickAction(game, ActionKind::OpenLevels));
-    Check(!game.ActiveLevel(), "Leaving a level retained the scene");
+    game.Update(0, ClickAction(game, ActionKind::CancelDialog));
+    Check(!game.ConfirmOpen() && game.ActiveLevel() == level && game.Screen() == ScreenId::Paused,
+          "Mouse cancellation lost the paused run");
+    // The visible background buttons must not receive clicks through a modal.
+    const auto mainMenuClick = ClickAction(game, ActionKind::MainMenu);
+    game.Update(0, mainMenuClick);
+    Check(game.ConfirmOpen() && game.Screen() == ScreenId::Paused && game.ActiveLevel() == level,
+          "Returning to the main menu did not ask for confirmation");
+    game.Update(0, mainMenuClick);
+    Check(game.ConfirmOpen() && game.Screen() == ScreenId::Paused && game.ActiveLevel() == level,
+          "A background menu button received a click through the confirmation");
+    game.Update(0, {.confirm = true});
+    Check(!game.ConfirmOpen() && game.Screen() == ScreenId::Paused && game.ActiveLevel() == level,
+          "Enter did not default to cancelling the main-menu warning");
+    game.Update(0, ClickAction(game, ActionKind::MainMenu));
+    game.Update(0, {.pause = true, .back = true});
+    Check(!game.ConfirmOpen() && game.Screen() == ScreenId::Paused && game.ActiveLevel() == level,
+          "Escape did not cancel the main-menu warning while staying paused");
+    game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+    game.Update(0, ClickAction(game, ActionKind::ConfirmLeaveRun));
+    Check(game.Screen() == ScreenId::LevelSelect && !game.ActiveLevel() && !game.ConfirmOpen(),
+          "Confirmed level selection retained the scene");
+    Check(config.highestUnlockedLevel == unlocked && config.gameStarted && !game.TakeSettingsDirty(),
+          "Leaving a run changed saved progression");
     game.Update(0, {.back = true});
     Check(game.Screen() == ScreenId::MainMenu, "Selection back navigation failed");
     game.Update(0, ClickAction(game, ActionKind::Quit));
     Check(game.WantsQuit(), "Quit action failed");
     std::cout << "PASS: keyboard/mouse menus, pause, settings, restart and quit\n";
+}
+
+void TestSettingsPreserveCheckpoints()
+{
+    TestDirectory directory;
+    ConfigStore store;
+    auto &config = store.values;
+    config.gameStarted = true;
+    config.tutorialCheckpoint = TutorialCheckpoint::Kitchen;
+    Game game(config);
+    game.Update(0, ClickAction(game, ActionKind::ContinueGame));
+    const auto *level = dynamic_cast<const Level0 *>(game.ActiveLevel());
+    Check(level && level->Checkpoint() == TutorialCheckpoint::Kitchen, "Saved checkpoint fixture did not resume");
+    const auto point = level->RespawnPoint();
+    const auto position = level->GetPlayer().Position();
+    const auto elapsed = level->ElapsedSeconds();
+    game.Update(0, {.pause = true});
+    game.Update(0, ClickAction(game, ActionKind::OpenSettings));
+    const auto verify = [&] {
+        Check(game.ActiveLevel() == level && level->Checkpoint() == TutorialCheckpoint::Kitchen &&
+              level->RespawnPoint().x == point.x && level->RespawnPoint().y == point.y &&
+              level->GetPlayer().Position().x == position.x && level->GetPlayer().Position().y == position.y &&
+              level->ElapsedSeconds() == elapsed && config.tutorialCheckpoint == TutorialCheckpoint::Kitchen,
+              "A settings change moved or reset the active checkpoint");
+        // Match GameWindow's preference-save path and then simulate loading on a new launch.
+        Check(store.SaveFile(directory.path / "settings.yaml", ConfigFile::Settings) &&
+              store.SaveFile(directory.path / "game.yaml", ConfigFile::SaveData), "Checkpoint fixture could not save");
+        ConfigStore reloaded;
+        Check(reloaded.LoadFile(directory.path / "game.yaml", ConfigFile::SaveData) &&
+              reloaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings) &&
+              reloaded.values.tutorialCheckpoint == TutorialCheckpoint::Kitchen && reloaded.values.gameStarted &&
+              reloaded.values.highestUnlockedLevel == 0, "Saving settings deleted checkpoint progress");
+    };
+    std::vector<ActionKind> checkboxes;
+    for (const auto &item : game.Navigation().Items())
+        if (const auto *button = std::get_if<Button>(&item); button && button->style == ButtonStyle::Checkbox)
+            checkboxes.push_back(button->action.kind);
+    Check(!checkboxes.empty(), "No settings checkboxes tested");
+    for (const auto action : checkboxes)
+        for (int i = 0; i < 2; ++i) {
+            game.Update(0, ClickAction(game, action));
+            verify();
+        }
+    for (const auto action : {ActionKind::SetTargetFps, ActionKind::SetVolume, ActionKind::SetMusicVolume, ActionKind::SetSfxVolume}) {
+        game.Update(0, ClickSlider(game, action, 0.4f));
+        game.Update(0, {});
+        verify();
+    }
+    game.Update(0, ClickAction(game, ActionKind::Back));
+    game.Update(0, ClickAction(game, ActionKind::MainMenu));
+    game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
+    Check(game.Screen() == ScreenId::MainMenu && !game.ActiveLevel(), "Confirmed main menu did not release the run");
+    Check(config.tutorialCheckpoint == TutorialCheckpoint::Bed, "Returning to main menu kept the abandoned run's checkpoint");
+    game.Update(0, ClickAction(game, ActionKind::OpenSettings));
+    game.Update(0, ClickAction(game, ActionKind::ToggleFps));
+    Check(config.tutorialCheckpoint == TutorialCheckpoint::Bed, "Settings resurrected an abandoned checkpoint");
+    game.Update(0, ClickAction(game, ActionKind::Back));
+    game.Update(0, ClickAction(game, ActionKind::ContinueGame));
+    level = dynamic_cast<const Level0 *>(game.ActiveLevel());
+    Check(level && level->Checkpoint() == TutorialCheckpoint::Bed, "Continue restored the abandoned run's checkpoint");
+    std::cout << "PASS: all settings checkboxes and sliders preserve live and saved checkpoints\n";
+}
+
+void TestContinueLastPlayed()
+{
+    TestDirectory directory;
+    ConfigStore store;
+    auto &config = store.values;
+    config.gameStarted = true;
+    config.highestUnlockedLevel = 3;
+    config.lastLevel = 3;
+    Game game(config);
+    const auto start = [&](int level) {
+        game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+        game.Update(0, ClickAction(game, ActionKind::StartLevel, level));
+    };
+    const auto leave = [&] {
+        game.Update(0, {.pause = true});
+        game.Update(0, ClickAction(game, ActionKind::MainMenu));
+        game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
+    };
+    const auto reload = [&] {
+        Check(store.SaveFile(directory.path / "game.yaml", ConfigFile::SaveData), "Last-played level did not save");
+        ConfigStore loaded;
+        Check(loaded.LoadFile(directory.path / "game.yaml", ConfigFile::SaveData), "Last-played level did not reload");
+        return loaded;
+    };
+    start(1);
+    Check(config.lastLevel == 1 && config.highestUnlockedLevel == 3, "Replaying an earlier level did not record it");
+    leave();
+    {
+        auto loaded = reload();
+        Game continued(loaded.values);
+        continued.Update(0, ClickAction(continued, ActionKind::ContinueGame));
+        Check(continued.ActiveLevel()->Definition().id == LevelId::Level1,
+              "Continue loaded the highest unlocked level instead of the saved last-played level");
+    }
+
+    start(0);
+    auto *tutorial = dynamic_cast<Level0 *>(const_cast<Level *>(game.ActiveLevel()));
+    Check(tutorial != nullptr, "Tutorial replay fixture missing");
+    tutorial->ResumeAt(TutorialCheckpoint::Kitchen);
+    game.Update(0, {});
+    Check(config.tutorialCheckpoint == TutorialCheckpoint::Kitchen, "Replayed tutorial did not save its live checkpoint");
+    game.Update(0, {.pause = true});
+    game.Update(0, ClickAction(game, ActionKind::MainMenu));
+    game.Update(0, ClickAction(game, ActionKind::CancelDialog));
+    Check(game.ActiveLevel() == tutorial && config.tutorialCheckpoint == TutorialCheckpoint::Kitchen,
+          "Cancelling the main-menu warning cleared the checkpoint");
+    game.TakeSettingsDirty();
+    game.Update(0, ClickAction(game, ActionKind::MainMenu));
+    game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
+    Check(config.tutorialCheckpoint == TutorialCheckpoint::Bed && config.lastLevel == 0 &&
+          config.highestUnlockedLevel == 3 && game.TakeSettingsDirty(), "Main menu did not save a checkpoint-free restart of the last level");
+    {
+        auto loaded = reload();
+        Check(loaded.values.tutorialCheckpoint == TutorialCheckpoint::Bed, "Abandoned checkpoint survived save/reload");
+        Game continued(loaded.values);
+        continued.Update(0, ClickAction(continued, ActionKind::ContinueGame));
+        const auto *house = dynamic_cast<const Level0 *>(continued.ActiveLevel());
+        Check(house && house->Checkpoint() == TutorialCheckpoint::Bed, "Continue skipped the beginning of the abandoned tutorial run");
+    }
+    start(0);
+    tutorial = dynamic_cast<Level0 *>(const_cast<Level *>(game.ActiveLevel()));
+    tutorial->ResumeAt(TutorialCheckpoint::Garage);
+    game.Update(0, {});
+    game.Update(0, {.pause = true});
+    game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+    game.Update(0, ClickAction(game, ActionKind::ConfirmLeaveRun));
+    Check(config.tutorialCheckpoint == TutorialCheckpoint::Bed, "Leaving through Level Select kept the abandoned checkpoint");
+    game.Update(0, ClickAction(game, ActionKind::StartLevel, 3));
+    auto *finalLevel = const_cast<Level *>(game.ActiveLevel());
+    auto *exit = finalLevel->Objects().Get("exit-lecture-hall");
+    Check(exit != nullptr, "Final-level exit fixture missing");
+    exit->SetActive(true);
+    const_cast<Player &>(finalLevel->GetPlayer()).Reset(exit->Position(), config);
+    game.Update(0, {});
+    Check(game.Screen() == ScreenId::MainMenu && !game.ActiveLevel() && config.gameCompleted && config.lastLevel == 3,
+          "Completing Level 3 did not leave it as the last-played level");
+    {
+        auto loaded = reload();
+        Game continued(loaded.values);
+        continued.Update(0, ClickAction(continued, ActionKind::ContinueGame));
+        Check(continued.ActiveLevel()->Definition().id == LevelId::Level3 && loaded.values.gameCompleted,
+              "Continue after beating the game did not return to Level 3");
+    }
+    config.lastLevel = 99;
+    Check(LastPlayedLevel(config, 4) == 3, "Out-of-range saved level was not clamped");
+    config.lastLevel = -1;
+    Check(LastPlayedLevel(config, 4) == 0, "Negative saved level was not clamped");
+    config.lastLevel = 3;
+    config.highestUnlockedLevel = 1;
+    Check(LastPlayedLevel(config, 4) == 1, "An invalid saved level bypassed level locks");
+    ResetProgression(config);
+    Check(config.lastLevel == 0, "Reset Progress retained the last played level");
+    std::cout << "PASS: Continue saves the last played level, discards abandoned checkpoints and replays Level 3 after completion\n";
 }
 }
 
@@ -932,6 +1159,8 @@ int RunSelfTests()
     run("sliders", TestSliders);
     run("menu accents", TestMenuAccents);
     run("session", TestSession);
+    run("settings checkpoints", TestSettingsPreserveCheckpoints);
+    run("continue last played", TestContinueLastPlayed);
     run("level authoring", TestLevelAuthoring);
     run("events", TestEventManager);
     run("Game Data", TestGameData);
@@ -1060,6 +1289,8 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         TestNativeScale(resources, game, config.values);
         capture("pause");
         click(ActionKind::OpenLevels);
+        capture("leave_run_warning");
+        click(ActionKind::ConfirmLeaveRun);
     }
     if (!captureDirectory.empty()) {
         config.values.showHitboxes = false;
@@ -1110,6 +1341,7 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         CaptureLevel0Ending(*tutorial, config.values, capture);
         Frame(0, {.pause = true});
         click(ActionKind::OpenLevels);
+        click(ActionKind::ConfirmLeaveRun);
     }
     click(ActionKind::MainMenu);
 #if defined(RAGE_DESKTOP_GLFW)
@@ -1165,6 +1397,8 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         capture("level_" + suffix);
         Frame(0, {.pause = true});
         click(ActionKind::MainMenu);
+        capture("main_menu_warning");
+        click(ActionKind::ConfirmMainMenu);
     }
 #if defined(RAGE_DESKTOP_GLFW)
     // Exclusive fullscreen invalidates hidden-window readback on some drivers,

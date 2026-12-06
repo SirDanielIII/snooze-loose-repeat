@@ -16,6 +16,7 @@
 #pragma once
 
 #include "engine/audio/audio_data.h"
+#include "engine/audio/sound_request.h"
 #include "raylib.h"
 
 #include <cstddef>
@@ -30,8 +31,8 @@
 namespace rage {
     // Where things live, relative to the game/resources/ folder.
     inline constexpr const char *audioDataPath = "data/audio_data.csv";
-    inline constexpr const char *sfxFolder = "audio/sfx";     // Sound effects, UI and voice: WAV.
-    inline constexpr const char *musicFolder = "audio/music"; // Music, streamed: OGG.
+    inline constexpr const char *sfxFolder = "audio/sfx";     // Sound effects, UI and voice.
+    inline constexpr const char *musicFolder = "audio/music"; // Streamed music.
 
     // Sound IDs the engine itself uses. Add them to the Audio tab to hear them.
     inline constexpr const char *uiClickSound = "ui_click";
@@ -63,16 +64,21 @@ namespace rage {
         const AudioData &Data() const { return data; }
 
         // Plays a sound effect (SFX, UI or Voice). A Music row is passed to PlayMusic.
-        void Play(std::string_view soundId);
+        // A negative fade-out lasts from the fade-in peak to the end of the file.
+        // maxSeconds > 0 limits both the playback and the end used by the fade-out.
+        void Play(std::string_view soundId, float fadeInSeconds = 0, float fadeOutSeconds = 0, float maxSeconds = 0);
         // Keep one scene-owned sound effect repeating until its owner releases it.
         void SetAmbientSound(std::string_view soundId);
+        // Scene-owned loops, with smoothed volume changes (e.g. nearby traffic).
+        // Omitted sounds fade out and release their voice. Pause silences them immediately.
+        void SetSceneSounds(const std::vector<SceneSound> &sounds);
 
         // Switches to a music track, crossfading over `fadeSeconds`. Asking for the track that
         // is already playing does nothing, so it is safe to call every frame. An empty ID or
         // an unknown/missing track fades the music out.
         void PlayMusic(std::string_view soundId, float fadeSeconds = 1);
 
-        // Fades the music out over `fadeSeconds` (0 stops it at once).
+        // Fades the music out over `fadeSeconds` (0 immediately stops every music stream).
         void StopMusic(float fadeSeconds = 1);
 
         // Call once per frame: keeps music streaming and moves fades along.
@@ -97,6 +103,23 @@ namespace rage {
         struct Voices {
             std::vector<Sound> voices; // voices[0] is the loaded sound; the rest are aliases.
             std::size_t next = 0;      // Next voice to use, round robin.
+        };
+
+        struct Playback {
+            Sound sound;
+            float rowVolume;
+            float age = 0;
+            float duration = 0;
+            float fadeIn = 0;
+            float fadeOut = 0;
+        };
+
+        struct Loop {
+            Sound sound; // Dedicated alias; never steals a one-shot voice.
+            float rowVolume = 1;
+            float volume = 0;
+            float target = 0;
+            float fadeSeconds = 0.2f;
         };
 
         // A music stream that is playing or fading.
@@ -125,7 +148,8 @@ namespace rage {
         std::unordered_map<std::string, std::vector<std::string>> soundFiles; // Sound ID -> its file paths.
         Track current;                // The track that is playing (fading in or at full volume).
         Track previous;               // The track fading out after a switch.
-        std::string ambientSound;
+        std::vector<Playback> playingSounds;
+        std::unordered_map<std::string, Loop> sceneSounds;
         std::string requestedMusic;   // Last ID given to PlayMusic, so repeated calls do nothing.
         float musicVolume = 1;
         float sfxVolume = 1;

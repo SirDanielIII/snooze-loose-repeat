@@ -25,31 +25,30 @@ namespace rage {
 
         ScreenId Screen() const { return screen; }
         const Level *ActiveLevel() const { return activeLevel.get(); }
-        const Menu &Navigation() const { return menu; }
+        const Menu &Navigation() const { return confirmOpen ? confirmationMenu : menu; }
         bool WantsQuit() const { return quit; }
-        // True while the New Game / Reset Progress confirmation is open.
+        // True while a reset or leave-run confirmation is open.
         bool ConfirmOpen() const { return confirmOpen; }
 
         bool TakeSettingsDirty();
         void SetFullscreenPreference(bool enabled);
 
-        // Sound IDs the active level requested since the last call (none outside a level).
-        std::vector<std::string> TakeSoundRequests();
-        // Music for the current screen: the level's track while a level is loaded, otherwise
-        // the menu theme. GameWindow passes it to AudioManager::PlayMusic every frame.
+        // Menu and gameplay cues since the last call, including outgoing level cues.
+        std::vector<SoundRequest> TakeSoundRequests();
+        // Music for the current screen: main menu, level selector, pause, or active level.
+        // Settings retain the track of the screen they were opened from.
         std::string MusicTrack() const;
         // True while a level is loaded but not being played (paused, or Settings from pause).
         bool IsLevelPaused() const { return activeLevel && screen != ScreenId::Playing; }
 
     private:
         void Enter(ScreenId next);
+        void CollectLevelSounds();
 
         void Apply(Action action);
 
         void SaveTutorialCheckpoint();
         void BuildMenu(bool preserveFocus = false);
-
-        enum class ConfirmKind { NewGame, ResetProgress };
 
         void OpenConfirm(ConfirmKind kind);
         void CloseConfirm();
@@ -59,11 +58,11 @@ namespace rage {
         ScreenId settingsReturn = ScreenId::MainMenu;
         std::unique_ptr<Level> activeLevel;
         Menu menu;
+        Menu confirmationMenu;
+        std::vector<SoundRequest> soundRequests;
         bool quit = false;
         bool settingsDirty = false;
-        // Reset confirmation state. Both New Game and Reset Progress
-        // share ResetProgression; the dialog only differs in what
-        // happens after the player confirms.
+        // Confirmation keeps the current screen and run alive until accepted.
         bool confirmOpen = false;
         ConfirmKind confirmKind = ConfirmKind::NewGame;
     };

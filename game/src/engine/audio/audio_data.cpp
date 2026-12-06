@@ -22,6 +22,19 @@ namespace rage {
 
     std::vector<std::string> VariantFileNames(const SoundData &sound) {
         if (sound.fileName.empty()) return {};
+        // Explicit alternatives may use different formats (e.g. one MP3 and one WAV).
+        if (sound.fileName.find('|') != std::string::npos) {
+            std::vector<std::string> names;
+            std::size_t start = 0;
+            do {
+                const auto end = sound.fileName.find('|', start);
+                auto name = csv::Trim(sound.fileName.substr(start, end - start));
+                if (!name.empty()) names.push_back(std::move(name));
+                if (end == std::string::npos) break;
+                start = end + 1;
+            } while (start < sound.fileName.size());
+            return names;
+        }
         if (sound.variants <= 1) return {sound.fileName};
         // "jump.wav" -> "jump" + "_1" + ".wav". A name without an extension just gets "_1".
         const auto dot = sound.fileName.find_last_of('.');

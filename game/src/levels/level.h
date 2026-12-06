@@ -10,6 +10,7 @@
 #include <string>
 #include <functional>
 #include <string_view>
+#include <unordered_set>
 #include "player/player.h"
 #include "player/jump_particles.h"
 #include "player/death_effect.h"
@@ -26,6 +27,8 @@ namespace rage {
     // Audio Data Sound IDs the level requests when the player's state changes.
     namespace playerSounds {
         inline constexpr const char *jump = "player_jump";
+        inline constexpr const char *superJump = "player_jump_super";
+        inline constexpr const char *footstep = "player_footstep";
         inline constexpr const char *land = "player_land";
         inline constexpr const char *hurt = "player_hurt";
         inline constexpr const char *death = "player_death";
@@ -121,12 +124,16 @@ namespace rage {
 
         // Sound IDs requested since the last call, oldest first. The level never plays audio
         // itself: GameWindow takes these each frame and plays them (see engine/audio/README.md).
-        std::vector<std::string> TakeSoundRequests();
+        std::vector<SoundRequest> TakeSoundRequests();
 
         // This level's music: "level_<number>_theme" (an Audio Data Sound ID) unless a level
         // overrides it. Return "" for silence.
         virtual std::string MusicTrack() const;
         virtual std::string_view AmbientSound() const { return {}; }
+        virtual std::vector<SceneSound> SceneSounds() const {
+            const auto ambient = AmbientSound();
+            return ambient.empty() ? std::vector<SceneSound>{} : std::vector<SceneSound>{{std::string(ambient), 1, 0}};
+        }
 
     protected:
         void Restart();
@@ -172,7 +179,7 @@ namespace rage {
 
         // Asks for a sound to play this frame, for scripted moments in events or OnUpdate,
         // e.g. RequestSound("level1_slide"). Player sounds are requested automatically.
-        void RequestSound(std::string soundId);
+        void RequestSound(std::string soundId, float fadeInSeconds = 0, float fadeOutSeconds = 0, float maxSeconds = 0);
 
         // Rounds a drawing position to the nearest canvas pixel, so sprites and the camera
         // never sit between pixels (which makes pixel art shimmer while scrolling).
@@ -225,7 +232,7 @@ namespace rage {
 
         void UpdatePlayerAnimation(float dt);
 
-        // Requests jump/land/hurt/death sounds by comparing the player with the last frame.
+        // Consumes takeoff cues and tracks landings, damage and walking distance.
         void UpdatePlayerSounds(float dt);
 
         void SubmitPlayer(RenderQueue &queue, const Resources &resources) const;
@@ -262,9 +269,12 @@ namespace rage {
         Rectangle scriptPlayerFrom{};
         Vector2 respawnPoint{};
         bool levelComplete = false;
-        std::vector<std::string> soundRequests;
+        std::unordered_set<std::string> openedDoors;
+        std::vector<SoundRequest> soundRequests;
         bool trackingPlayerSounds = false; // False until there is a previous frame to compare with.
         bool wasGrounded = false;
+        bool wasWalkingForSound = false;
+        float footstepDistance = 0;
         int lastHealth = 0;
         Vector2 lastPlayerPosition{};
         float lastPlayerSpeed = 0;
