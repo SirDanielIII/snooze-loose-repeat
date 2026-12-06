@@ -75,7 +75,9 @@ These Sound IDs are already wired up. Add their files and they just work:
 | --- | --- |
 | `ui_click` | A menu button is pressed; sliders stay silent while pressed or dragged |
 | `ui_enable` | A checkbox is enabled or a mouse drag on a slider is released |
-| `player_jump` | The player leaves the ground moving up (not when walking off a ledge) |
+| `player_jump` | A normal jump takes off (25% row volume) |
+| `player_jump_super` | A crouch/super jump takes off (30% row volume) |
+| `player_footstep` | Ground walking; random `footstep_1.mp3` or `footstep_2.mp3` per step (18% row volume) |
 | `player_land` | The player lands |
 | `player_hurt` | The player loses health but survives |
 | `player_death` | Random fallback death; entity, fire, trip, anvil and electric deaths use their specific cues |
@@ -86,6 +88,10 @@ These Sound IDs are already wired up. Add their files and they just work:
 | `level_0_theme` … `level_3_theme` | Music in each level; Level 0 waits for the initial stamina recovery |
 
 Respawning or being moved by a script (checkpoints, Level 1's slide) never counts as a jump or landing.
+Jump cues come from actual takeoffs: held airborne inputs, failed jumps and scripted
+bounces do not replay them. Footsteps play when walking starts, then every 1.6 body
+widths traveled. Crouching slows their cadence; idle, air, coasting and blocked
+movement stay silent.
 
 ## 5. Playing sounds from a level
 

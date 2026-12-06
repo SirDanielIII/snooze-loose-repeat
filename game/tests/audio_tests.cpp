@@ -212,6 +212,15 @@ void TestPackagedAudio()
     const auto fallback = VariantFileNames(*data.Find(playerSounds::death));
     Check(fallback.size() == 2 && fallback[0].ends_with("death_variation_1.mp3") && fallback[1].ends_with("death_variation_2.wav"),
           "Fallback deaths must choose between both supplied variations");
+    for (const auto id : {playerSounds::jump, playerSounds::superJump, playerSounds::footstep}) {
+        const auto *row = data.Find(id);
+        Check(row && row->category == AudioCategory::Sfx && row->volume > 0 && row->volume <= 0.3f,
+              "Player movement effects should have quiet SFX volume defaults");
+    }
+    const auto *footsteps = data.Find(playerSounds::footstep);
+    Check(footsteps->variants == 2 && VariantFileNames(*footsteps) ==
+          std::vector<std::string>{"sfx/player/footstep_1.mp3", "sfx/player/footstep_2.mp3"},
+          "Footsteps must choose randomly between the two split files");
 
     Check(SoundEnvelopeGain(0, 4, 1, -1) == 0 && SoundEnvelopeGain(1, 4, 1, -1) == 1 &&
           Near(SoundEnvelopeGain(0.5f, 4, 1, -1), 0.5f) && Near(SoundEnvelopeGain(2.5f, 4, 1, -1), 0.5f) &&
@@ -250,6 +259,82 @@ void TestDeathCues()
     school.Reset(config);
     school.Die("drop-1");
     Check(Contains(school.TakeSoundRequests(), "death_anvil"), "Anvil deaths with generic object IDs lost their specific cue");
+}
+
+void TestMovementAudio()
+{
+    GameConfig config;
+    auto definition = Level0Definition();
+    definition.world = {0, 0, 10000, 1000};
+    definition.spawn = {100, 650 - config.standingHeight};
+    definition.sprites.clear();
+    definition.objects = {{.id = "floor", .type = ObjectType::Static, .collision = CollisionType::Solid,
+                           .position = {0, 650}, .size = {10000, 50}}};
+    SoundTestLevel level(definition);
+    constexpr float tick = 1.0f / 60;
+    level.Reset(config);
+    // Takeoff can happen on the first update, even without a prior grounded frame.
+    level.Update(tick, {.jump = true}, config);
+    auto requests = level.TakeSoundRequests();
+    Check(Contains(requests, playerSounds::jump) && !Contains(requests, playerSounds::superJump),
+          "A normal takeoff did not use only its normal jump cue");
+
+    level.Reset(config);
+    level.Update(0, {}, config);
+    level.Update(tick, {.jump = true, .duck = true}, config);
+    requests = level.TakeSoundRequests();
+    Check(std::ranges::count_if(requests, [](const auto &r) { return r.id == playerSounds::superJump; }) == 1 &&
+          !Contains(requests, playerSounds::jump), "A super jump did not use exactly one distinct cue");
+    for (int i = 0; i < 5; ++i) level.Update(tick, {.move = 1, .jump = true, .duck = true}, config);
+    requests = level.TakeSoundRequests();
+    Check(!Contains(requests, playerSounds::superJump) && !Contains(requests, playerSounds::jump) &&
+          !Contains(requests, playerSounds::footstep), "Held airborne inputs repeated movement cues");
+
+    level.Reset(config);
+    level.MutablePlayer().EmptyStamina();
+    level.Update(tick, {.jump = true, .duck = true}, config);
+    requests = level.TakeSoundRequests();
+    Check(!Contains(requests, playerSounds::jump) && !Contains(requests, playerSounds::superJump),
+          "An unaffordable jump played a takeoff cue");
+
+    level.Reset(config);
+    level.Update(0, {}, config);
+    level.MutablePlayer().Bounce({100, -300});
+    level.Update(tick, {}, config);
+    requests = level.TakeSoundRequests();
+    Check(!Contains(requests, playerSounds::jump) && !Contains(requests, playerSounds::superJump) &&
+          !Contains(requests, playerSounds::footstep), "A scripted bounce played walking or jump cues");
+
+    for (const int fps : {30, 60, 144}) {
+        const float dt = 1.0f / fps;
+        level.Reset(config);
+        level.Update(0, {}, config);
+        level.TakeSoundRequests();
+        int footsteps = 0;
+        for (int i = 0; i < fps; ++i) {
+            level.Update(dt, {.move = 1}, config);
+            const auto sounds = level.TakeSoundRequests();
+            footsteps += std::ranges::count_if(sounds, [](const auto &r) { return r.id == playerSounds::footstep; });
+        }
+        Check(footsteps >= 3 && footsteps <= 8, "Walking footsteps were missing or repeated every frame");
+        for (int i = 0; i < fps; ++i) level.Update(dt, {}, config);
+        Check(!Contains(level.TakeSoundRequests(), playerSounds::footstep), "Stopping or coasting continued footsteps");
+        level.MutablePlayer().SetPosition({900, definition.spawn.y});
+        level.Update(0, {}, config);
+        Check(!Contains(level.TakeSoundRequests(), playerSounds::footstep), "A teleport played a footstep");
+    }
+    level.Reset(config);
+    level.Update(0, {}, config);
+    for (int i = 0; i < 60; ++i) level.Update(tick, {.move = 1, .duck = true}, config);
+    requests = level.TakeSoundRequests();
+    const auto crouchSteps = std::ranges::count_if(requests, [](const auto &r) { return r.id == playerSounds::footstep; });
+    Check(crouchSteps > 0 && crouchSteps < 3, "Crouching did not slow the footstep cadence");
+
+    level.Reset(config);
+    level.MutablePlayer().SetPosition({definition.world.width - config.standingWidth, definition.spawn.y});
+    level.Update(0, {}, config);
+    for (int i = 0; i < 30; ++i) level.Update(tick, {.move = 1}, config);
+    Check(!Contains(level.TakeSoundRequests(), playerSounds::footstep), "Pushing against a wall played footsteps");
 }
 
 void TestMenuAudio()
@@ -302,6 +387,7 @@ void TestMenuAudio()
     }
     game.Update(0, {.back = true});
     game.Update(0, ClickAction(game, ActionKind::MainMenu));
+    game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
     Check(!Contains(game.TakeSoundRequests(), "ui_fade_to_menu"), "Disabled transition cue still played");
 }
 
@@ -415,6 +501,7 @@ void TestAudioData()
     TestAudioValidation();
     TestAudioSettings();
     TestSoundRequests();
+    TestMovementAudio();
     TestPackagedAudio();
     TestDeathCues();
     TestMenuAudio();
@@ -528,12 +615,12 @@ void TestAudioPlayback()
                 Check(packaged.IsMusicPlaying(), "A supplied music file could not stream");
             } else {
                 Check(packaged.IsLoaded(row->soundId), "A supplied effect could not load");
-                if (row->soundId == playerSounds::death)
+                if (VariantFileNames(*row).size() > 1)
                     for (const auto &file : VariantFileNames(*row)) {
                         const auto wave = LoadWave((directory / "audio" / file).string().c_str());
                         const bool valid = IsWaveValid(wave);
                         if (valid) UnloadWave(wave);
-                        Check(valid, "A fallback death variation could not decode");
+                        Check(valid, "An audio variation could not decode");
                     }
             }
         }

@@ -7,7 +7,9 @@ ui_pause,sfx/ui/pause.wav,UI,1,No,,Open the pause menu
 ui_fade_to_menu,sfx/ui/fade_to_menu.wav,UI,1,No,,Reserved - transition sound currently disabled
 ui_enable,sfx/ui/enable.wav,UI,1,No,,Enable a settings checkbox or release a slider
 ui_disable,sfx/ui/disable.wav,UI,1,No,,Disable a settings checkbox
-player_jump,,SFX,1,No,,Planned - no supplied asset
+player_jump,sfx/player/jump.mp3,SFX,0.3,No,,Normal jump takeoff
+player_jump_super,sfx/player/jump_super.wav,SFX,0.3,No,,Crouch-jump takeoff
+player_footstep,sfx/player/footstep.mp3,SFX,0.2,No,2,Randomly pick footstep_1.mp3 or footstep_2.mp3 for each step
 player_land,,SFX,1,No,,Planned - no supplied asset
 player_hurt,,SFX,1,No,,Planned - no supplied asset
 player_death,sfx/player/death_variation_1.mp3|sfx/player/death_variation_2.wav,SFX,1,No,2,Random fallback when no specific death cue exists
@@ -34,7 +36,7 @@ you_win,sfx/you_win.mp3,UI,1,No,,Reserved for the future game-complete menu
 menu_theme,music/main_menu.mp3,Music,0.8,Yes,,Main menu and its settings
 level_select_theme,music/level_select.wav,Music,0.8,Yes,,Level selection
 pause_theme,music/pause.wav,Music,0.8,Yes,,Pause menu and its settings
-level_0_theme,music/level_0.wav,Music,0.8,Yes,,Level 0 - begins after waking and stamina recovery
-level_1_theme,music/level_1.mp3,Music,0.8,Yes,,Level 1
-level_2_theme,music/level_2.wav,Music,0.8,Yes,,Level 2
-level_3_theme,music/level_3.wav,Music,0.8,Yes,,Level 3
+level_0_theme,music/level_0.wav,Music,0.5,Yes,,Level 0 - begins after waking and stamina recovery
+level_1_theme,music/level_1.mp3,Music,0.5,Yes,,Level 1
+level_2_theme,music/level_2.wav,Music,0.5,Yes,,Level 2
+level_3_theme,music/level_3.wav,Music,0.5,Yes,,Level 3

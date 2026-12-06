@@ -71,6 +71,10 @@ namespace rage {
         screen = next;
         confirmOpen = false;
         if (screen == ScreenId::MainMenu || screen == ScreenId::LevelSelect) {
+            if (activeLevel && config.tutorialCheckpoint != TutorialCheckpoint::Bed) {
+                config.tutorialCheckpoint = TutorialCheckpoint::Bed;
+                settingsDirty = true;
+            }
             CollectLevelSounds();
             activeLevel.reset();
         }
@@ -80,32 +84,28 @@ namespace rage {
     void Game::OpenConfirm(ConfirmKind kind) {
         confirmKind = kind;
         confirmOpen = true;
-        BuildMenu();
+        confirmationMenu.SetItems(ConfirmItems(kind));
     }
 
     void Game::CloseConfirm() {
         confirmOpen = false;
-        BuildMenu();
     }
 
     void Game::BuildMenu(bool preserveFocus) {
         std::vector<MenuItem> items;
-        if (confirmOpen) {
-            items = ConfirmItems(confirmKind == ConfirmKind::NewGame);
-        } else {
-            switch (screen) {
-                case ScreenId::MainMenu: items = MainMenuItems(config);
-                    break;
-                case ScreenId::LevelSelect: items = LevelSelectItems(config);
-                    break;
-                case ScreenId::Settings: items = SettingsMenuItems(config);
-                    break;
-                case ScreenId::Paused: items = PauseMenuItems();
-                    break;
-                case ScreenId::Playing: break;
-            }
+        switch (screen) {
+            case ScreenId::MainMenu: items = MainMenuItems(config);
+                break;
+            case ScreenId::LevelSelect: items = LevelSelectItems(config);
+                break;
+            case ScreenId::Settings: items = SettingsMenuItems(config);
+                break;
+            case ScreenId::Paused: items = PauseMenuItems();
+                break;
+            case ScreenId::Playing: break;
         }
         menu.SetItems(std::move(items), preserveFocus);
+        if (confirmOpen) confirmationMenu.SetItems(ConfirmItems(confirmKind), preserveFocus);
     }
 
     bool Game::Update(float dt, const InputFrame &input) {
@@ -136,25 +136,24 @@ namespace rage {
             }
             return false;
         }
+        if (confirmOpen && (input.back || (screen == ScreenId::Paused && input.pause))) {
+            CloseConfirm();
+            return true;
+        }
         if (screen == ScreenId::Paused && (input.pause || input.back)) {
             Enter(ScreenId::Playing);
             return true;
         }
         if (input.back) {
-            // Esc/Backspace cancels the reset confirmation (Cancel is
-            // the safe default) and leaves progression unchanged.
-            if (confirmOpen) {
-                CloseConfirm();
-                return true;
-            }
             if (screen == ScreenId::Settings) Enter(settingsReturn);
             else if (screen == ScreenId::LevelSelect) Enter(ScreenId::MainMenu);
             return true;
         }
-        const auto action = menu.Update(input);
-        if (menu.HoverEntered()) soundRequests.push_back({"ui_highlight"});
-        if (menu.SliderReleased()) soundRequests.push_back({"ui_enable"});
-        if (menu.Clicked()) soundRequests.push_back({uiClickSound});
+        auto &navigation = confirmOpen ? confirmationMenu : menu;
+        const auto action = navigation.Update(input);
+        if (navigation.HoverEntered()) soundRequests.push_back({"ui_highlight"});
+        if (navigation.SliderReleased()) soundRequests.push_back({"ui_enable"});
+        if (navigation.Clicked()) soundRequests.push_back({uiClickSound});
         if (!action) return false;
         Apply(*action);
         // Continuous slider changes are silent; ordinary button actions play one click.
@@ -163,7 +162,7 @@ namespace rage {
     }
 
     void Game::SaveTutorialCheckpoint() {
-        if (config.unlockAllLevels || config.highestUnlockedLevel > 0) return;
+        if (config.unlockAllLevels) return;
         const auto *tutorial = dynamic_cast<const Level0 *>(activeLevel.get());
         if (!tutorial) return;
         const auto checkpoint = tutorial->IsComplete() ? TutorialCheckpoint::Bed : tutorial->Checkpoint();
@@ -197,7 +196,7 @@ namespace rage {
                 return;
             }
             case ActionKind::ContinueGame:
-                startLevel(HighestUnlockedLevel(config, static_cast<int>(LevelCatalog().size())), config.tutorialCheckpoint);
+                startLevel(LastPlayedLevel(config, static_cast<int>(LevelCatalog().size())), config.tutorialCheckpoint);
                 return;
             case ActionKind::NewGame: OpenConfirm(ConfirmKind::NewGame);
                 return;
@@ -218,14 +217,26 @@ namespace rage {
                 confirmOpen = false;
                 BuildMenu();
                 return;
-            case ActionKind::OpenLevels: Enter(ScreenId::LevelSelect);
+            case ActionKind::OpenLevels:
+                if (screen == ScreenId::Paused && activeLevel) OpenConfirm(ConfirmKind::LeaveRun);
+                else Enter(ScreenId::LevelSelect);
+                return;
+            case ActionKind::ConfirmLeaveRun:
+                if (confirmOpen && confirmKind == ConfirmKind::LeaveRun && screen == ScreenId::Paused)
+                    Enter(ScreenId::LevelSelect);
                 return;
             case ActionKind::OpenSettings: settingsReturn = screen;
                 Enter(ScreenId::Settings);
                 return;
             case ActionKind::Back: Enter(settingsReturn);
                 return;
-            case ActionKind::MainMenu: Enter(ScreenId::MainMenu);
+            case ActionKind::MainMenu:
+                if (screen == ScreenId::Paused && activeLevel) OpenConfirm(ConfirmKind::MainMenu);
+                else Enter(ScreenId::MainMenu);
+                return;
+            case ActionKind::ConfirmMainMenu:
+                if (confirmOpen && confirmKind == ConfirmKind::MainMenu && screen == ScreenId::Paused)
+                    Enter(ScreenId::MainMenu);
                 return;
             case ActionKind::Quit: quit = true;
                 return;
@@ -341,8 +352,11 @@ namespace rage {
                 if (activeLevel) DrawPauseMenu(resources, activeLevel->Definition());
                 break;
         }
-        if (confirmOpen) DrawConfirmDialog(resources, confirmKind == ConfirmKind::NewGame);
         menu.Draw(resources);
+        if (confirmOpen) {
+            DrawConfirmDialog(resources, confirmKind);
+            confirmationMenu.Draw(resources);
+        }
     }
 
     // Desktop and browser frame loops. Window/rendering details live in engine/.

@@ -25,9 +25,9 @@ namespace rage {
 
         ScreenId Screen() const { return screen; }
         const Level *ActiveLevel() const { return activeLevel.get(); }
-        const Menu &Navigation() const { return menu; }
+        const Menu &Navigation() const { return confirmOpen ? confirmationMenu : menu; }
         bool WantsQuit() const { return quit; }
-        // True while the New Game / Reset Progress confirmation is open.
+        // True while a reset or leave-run confirmation is open.
         bool ConfirmOpen() const { return confirmOpen; }
 
         bool TakeSettingsDirty();
@@ -50,8 +50,6 @@ namespace rage {
         void SaveTutorialCheckpoint();
         void BuildMenu(bool preserveFocus = false);
 
-        enum class ConfirmKind { NewGame, ResetProgress };
-
         void OpenConfirm(ConfirmKind kind);
         void CloseConfirm();
 
@@ -60,12 +58,11 @@ namespace rage {
         ScreenId settingsReturn = ScreenId::MainMenu;
         std::unique_ptr<Level> activeLevel;
         Menu menu;
+        Menu confirmationMenu;
         std::vector<SoundRequest> soundRequests;
         bool quit = false;
         bool settingsDirty = false;
-        // Reset confirmation state. Both New Game and Reset Progress
-        // share ResetProgression; the dialog only differs in what
-        // happens after the player confirms.
+        // Confirmation keeps the current screen and run alive until accepted.
         bool confirmOpen = false;
         ConfirmKind confirmKind = ConfirmKind::NewGame;
     };

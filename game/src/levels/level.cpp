@@ -67,6 +67,8 @@ namespace rage {
         playerAnimator.SetState("idle");
         soundRequests.clear();
         trackingPlayerSounds = false; // A restart is not a landing.
+        wasWalkingForSound = false;
+        footstepDistance = 0;
         playerFacing = Facing::Right;
         elapsedSeconds = 0;
         currentCue.id = 0;
@@ -439,6 +441,8 @@ namespace rage {
     }
 
     void Level::UpdatePlayerSounds(float dt) {
+        if (const auto jump = player.TakeJump(); jump && !player.IsDead())
+            RequestSound(*jump == JumpKind::Super ? playerSounds::superJump : playerSounds::jump);
         const bool grounded = player.Grounded();
         const int health = player.GetHealth();
         const Vector2 position = player.Position();
@@ -451,11 +455,23 @@ namespace rage {
         const bool teleported = std::abs(position.x - lastPlayerPosition.x) > reach
                                 || std::abs(position.y - lastPlayerPosition.y) > reach;
         if (trackingPlayerSounds && !teleported) {
-            // Leaving the ground while moving up is a jump; walking off a ledge is not.
-            if (wasGrounded && !grounded && player.Velocity().y < 0) RequestSound(playerSounds::jump);
-            else if (!wasGrounded && grounded) RequestSound(playerSounds::land);
+            if (!wasGrounded && grounded) RequestSound(playerSounds::land);
             if (health < lastHealth && !player.IsDead()) RequestSound(playerSounds::hurt);
         }
+        const float distance = std::abs(position.x - lastPlayerPosition.x);
+        const bool walking = trackingPlayerSounds && !teleported && !player.IsDead() && SimulatePlayer() &&
+            grounded && player.State() == PlayerState::Walking && distance > 0.001f;
+        if (walking) {
+            // One step on starting to walk, then every 1.2 body widths. Slower crouching
+            // naturally spaces steps out without repeating the sound each frame.
+            const float stride = player.Bounds().width * 1.2f;
+            footstepDistance += distance;
+            if (!wasWalkingForSound || footstepDistance >= stride) {
+                RequestSound(playerSounds::footstep);
+                footstepDistance = 0;
+            }
+        } else footstepDistance = 0;
+        wasWalkingForSound = walking;
         trackingPlayerSounds = true;
         wasGrounded = grounded;
         lastHealth = health;

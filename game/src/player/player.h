@@ -9,6 +9,7 @@
 
 namespace rage {
     enum class PlayerState { Idle, Walking, Sliding, Airborne, Dead };
+    enum class JumpKind { Normal, Super };
     class Player {
     public:
         void Reset(Vector2 spawn);
@@ -18,6 +19,8 @@ namespace rage {
         void Bounce(Vector2 launchVelocity);
         // Consumed by the level to emit a burst at the actual takeoff point.
         std::optional<Vector2> TakeCrouchJump();
+        // One cue for an actual takeoff; bounces and failed jump attempts emit none.
+        std::optional<JumpKind> TakeJump();
 
         void Update(float dt, const InputFrame &input, const GameConfig &config,
                     std::span<const Rectangle> platforms, Rectangle world,
@@ -76,5 +79,6 @@ namespace rage {
         int health = 1;
         float moveInput = 0.0f;
         std::optional<Vector2> crouchJumpOrigin;
+        std::optional<JumpKind> jumpKind;
     };
 }
