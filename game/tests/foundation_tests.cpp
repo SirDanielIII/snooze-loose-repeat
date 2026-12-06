@@ -14,6 +14,8 @@
 namespace rage
 {
 void TestLevelAuthoring();
+void CaptureLevel0Ending(Level0 &, const GameConfig &, const std::function<void(const char *)> &);
+void CaptureLevel0Fire(Level0 &, const GameConfig &, const std::function<void(const char *)> &);
 void TestEventManager();
 void TestGameData();
 void TestAssetRendering();
@@ -22,6 +24,10 @@ void TestAudioData();
 void TestAudioPlayback();
 void TestObjects();
 void TestCollisions();
+void TestCollisionDebugRendering();
+void TestDeathParticleRendering();
+void TestLevel0ScareRendering();
+void TestLevel0AnvilRendering();
 void TestBirds();
 void TestBirdRendering();
 void TestPlayerMovement();
@@ -984,6 +990,10 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
     TestMenuRendering(resources);
     TestAssetRendering();
     TestMappedLevelSpriteRendering();
+    TestCollisionDebugRendering();
+    TestDeathParticleRendering();
+    TestLevel0ScareRendering();
+    TestLevel0AnvilRendering();
     TestBirdRendering();
     TestJumpParticleRendering();
     TestAudioPlayback();
@@ -1052,21 +1062,52 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         click(ActionKind::OpenLevels);
     }
     if (!captureDirectory.empty()) {
+        config.values.showHitboxes = false;
         click(ActionKind::StartLevel, 0);
         auto *tutorial = dynamic_cast<Level0 *>(const_cast<Level *>(game.ActiveLevel()));
         Check(tutorial != nullptr, "Tutorial capture fixture has the wrong level");
         const auto scene = [&](TutorialCheckpoint checkpoint, Vector2 position, const char *name) {
             tutorial->ResumeAt(checkpoint);
-            const_cast<Player &>(tutorial->GetPlayer()).Reset(position, config.values);
+            const_cast<Player &>(tutorial->GetPlayer()).SetPosition(position);
             for (int i = 0; i < 120; ++i) Frame(1.0f / 60, {});
             capture(name);
         };
-        scene(TutorialCheckpoint::Bathroom, {1500, 511}, "tutorial_bathroom");
-        scene(TutorialCheckpoint::Kitchen, {2080, 944}, "tutorial_kitchen");
-        scene(TutorialCheckpoint::Garage, {260, 1126}, "tutorial_garage");
-        const_cast<Player &>(tutorial->GetPlayer()).Reset({-810, 1126}, config.values);
+        tutorial->ResumeAt(TutorialCheckpoint::Bed);
+        for (int i = 0; i < 54; ++i) Frame(1.0f / 60, {});
+        for (int i = 0; i < 8; ++i) Frame(0.02f, {.interact = true});
+        Frame(0, {.completeDialogue = true});
+        for (int i = 0; i < 300; ++i) Frame(1.0f / 60, {});
+        capture("tutorial_recovery");
+        tutorial->ResumeAt(TutorialCheckpoint::Bathroom);
+        const_cast<Player &>(tutorial->GetPlayer()).SetPosition({160, 128});
+        for (int i = 0; i < 130 && !tutorial->Dialogue().Text().empty(); ++i) Frame(1.0f / 60, {});
+        Check(tutorial->Dialogue().Text().empty() && !tutorial->IsDying(), "Deep backtracking capture missed the Entity wind-up");
+        capture("tutorial_entity_kill");
+        for (int i = 0; i < 27; ++i) Frame(1.0f / 60, {});
+        capture("tutorial_entity_gone");
+        tutorial->ResumeAt(TutorialCheckpoint::Kitchen);
+        Frame(0, {});
+        capture("tutorial_vent_checkpoint");
+        for (int i = 0; i < 600 && !tutorial->Objects().IsActive("vent-anvil"); ++i)
+            Frame(1.0f / 60, {.move = -1, .duck = true});
+        Check(tutorial->Objects().IsActive("vent-anvil") && !tutorial->IsDying(), "Retreat anvil capture never reached the trap");
+        config.values.showHitboxes = true;
+        capture("tutorial_vent_retreat_hitboxes");
+        config.values.showHitboxes = false;
+        scene(TutorialCheckpoint::Refreshed, {80, 160}, "tutorial_bedroom");
+        scene(TutorialCheckpoint::Bathroom, {532, 96}, "tutorial_bathroom");
+        scene(TutorialCheckpoint::Kitchen, {680, 363}, "tutorial_kitchen");
+        scene(TutorialCheckpoint::LivingRoom, {350, 320}, "tutorial_fireplace");
+        CaptureLevel0Fire(*tutorial, config.values, capture);
+        scene(TutorialCheckpoint::Garage, {52, 339}, "tutorial_garage");
+        config.values.showHitboxes = true;
+        Frame(0, {});
+        capture("tutorial_garage_hitboxes");
+        config.values.showHitboxes = false;
+        const_cast<Player &>(tutorial->GetPlayer()).SetPosition({-224, 384});
         for (int i = 0; i < 120; ++i) Frame(1.0f / 60, {});
-        capture("tutorial_side_exit");
+        capture("tutorial_garage_shutter");
+        CaptureLevel0Ending(*tutorial, config.values, capture);
         Frame(0, {.pause = true});
         click(ActionKind::OpenLevels);
     }

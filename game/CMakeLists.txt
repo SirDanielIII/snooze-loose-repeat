@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.24...3.30)
-project(untitled-ragebait-game)
+project(snooze-lose-repeat)
 
 # Require C++20 without compiler-specific language extensions.
 set(CMAKE_CXX_STANDARD 20)
@@ -66,7 +66,7 @@ endif()
 
 # Web builds require an Emscripten toolchain and PLATFORM=Web.
 if ("${PLATFORM}" STREQUAL "Web")
-    # Emit untitled-ragebait-game.html and preload the staged resources.
+    # Emit snooze-lose-repeat.html and preload the staged resources.
     set_target_properties(${PROJECT_NAME} PROPERTIES SUFFIX ".html")
     target_link_options(${PROJECT_NAME} PUBLIC -sUSE_GLFW=3 PUBLIC --preload-file resources)
 endif()

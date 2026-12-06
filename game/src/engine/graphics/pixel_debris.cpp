@@ -6,9 +6,9 @@ namespace rage {
     void PixelDebris::Burst(Rectangle b, Color color, float floorY)
     {
         for (int i = 0; i < 22; ++i) {
-            const float size = static_cast<float>(2 + i % 3 * 2);
+            const float size = static_cast<float>(1 + i % 2);
             pieces.push_back({{b.x + b.width * (i + 0.5f) / 22, b.y + b.height - size},
-                              {static_cast<float>((i * 37) % 281 - 140), -static_cast<float>(90 + i * 19 % 180)},
+                              {static_cast<float>((i * 37) % 101 - 50), -static_cast<float>(40 + i * 19 % 70)},
                               size, floorY, 0, i % 3 == 0 ? Color{226, 219, 178, 255} : color});
         }
     }
@@ -31,13 +31,13 @@ namespace rage {
             }
             remaining -= step;
         }
-        std::erase_if(pieces, [](const Piece &p) { return p.age > 3; });
+        std::erase_if(pieces, [](const Piece &p) { return p.age >= 0.45f; });
     }
 
     void PixelDebris::Draw() const
     {
         for (const auto &p : pieces)
-            DrawRectangleRec({std::round(p.position.x / 2) * 2, std::round(p.position.y / 2) * 2, p.size, p.size},
-                             Fade(p.color, std::min(1.0f, 3 - p.age)));
+            DrawRectangleRec({std::round(p.position.x), std::round(p.position.y), p.size, p.size},
+                             Fade(p.color, std::max(0.0f, 1 - p.age / 0.45f)));
     }
 }

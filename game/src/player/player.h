@@ -13,6 +13,8 @@ namespace rage {
     public:
         void Reset(Vector2 spawn);
         void Reset(Vector2 spawn, const GameConfig &config);
+        // Keep the standing spawn's feet fixed when a checkpoint is inside a low passage.
+        void ResetCrouched(Vector2 standingSpawn, float height);
         void Bounce(Vector2 launchVelocity);
         // Consumed by the level to emit a burst at the actual takeoff point.
         std::optional<Vector2> TakeCrouchJump();

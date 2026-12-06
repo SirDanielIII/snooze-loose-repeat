@@ -365,7 +365,7 @@ int main(int argc, char **argv) {
                 else if (argument == "--settings") settingsPath = value;
                 else captures = value;
             } else {
-                std::cerr << "Usage: untitled-ragebait-game [--self-test | --smoke-test] [--config file] [--settings file] [--capture-dir dir]\n";
+                std::cerr << "Usage: snooze-lose-repeat [--self-test | --smoke-test] [--config file] [--settings file] [--capture-dir dir]\n";
                 return 2;
             }
         }

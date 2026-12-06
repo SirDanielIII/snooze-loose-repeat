@@ -13,7 +13,7 @@
 namespace rage {
     Level::Level(const LevelDefinition &definition) : definition(definition) {
         camera.offset = {worldViewport.width / 2, worldViewport.y + worldViewport.height / 2};
-        camera.zoom = 2.0f;
+        camera.zoom = definition.cameraZoom;
         // Objects are initialised when the level loads, from its
         // definitions. Leaving a level destroys the Level (and this
         // manager with it), so no object can outlive its level.
@@ -41,7 +41,7 @@ namespace rage {
 
     void Level::Reset(const GameConfig &config) {
         preferredTextSpeed = config.charactersPerSecond;
-        player.Reset(definition.spawn, config);
+        player.Reset(definition.spawn, PlayerTuning(config));
         Restart();
     }
 
@@ -132,7 +132,8 @@ namespace rage {
             UpdateCamera();
             return;
         }
-        InputFrame playerInput = input;
+        InputFrame playerInput = PlayerControls(input);
+        const auto playerConfig = PlayerTuning(config);
         playerInput.climb = input.climb && CanClimb();
         // Objects and actors advance on the same clock, including long frames.
         scriptPlayerFrom = player.Bounds();
@@ -143,7 +144,7 @@ namespace rage {
             RefreshColliders();
             // A zero-time contact query keeps scripted poses supported without advancing
             // movement or stamina. Objects and dialogue keep their normal clock.
-            player.Update(SimulatePlayer() ? step : 0.0f, playerInput, config, collisions);
+            player.Update(SimulatePlayer() ? step : 0.0f, playerInput, playerConfig, collisions);
             if (CheckHazardsAndTriggers()) break;
             remaining -= step;
         } while (remaining > 0);
@@ -483,7 +484,7 @@ namespace rage {
                 rlTranslatef(-feet.x, -feet.y, 0.0f);
                 if (animation) {
                     assets.Draw(*animation, playerAnimator.Frame(*animation), feet, playerFacing,
-                                [&resources](Rectangle b, bool) { art::Student(resources, b); });
+                                [&resources](Rectangle b, bool) { art::Student(resources, b); }, definition.playerSpriteScale);
                 } else {
                     art::Student(resources, standing);
                 }
@@ -497,8 +498,10 @@ namespace rage {
             return;
         }
         const Vector2 feet = SnapToPixels({body.x + body.width / 2, body.y + body.height});
-        queue.Submit(assets, *animation, playerAnimator.Frame(*animation), feet, playerFacing,
-                     [&resources](Rectangle bounds, bool) { art::Student(resources, bounds); });
+        queue.Submit(animation->layer, [this, &assets, &resources, animation, feet] {
+            assets.Draw(*animation, playerAnimator.Frame(*animation), feet, playerFacing,
+                        [&resources](Rectangle bounds, bool) { art::Student(resources, bounds); }, definition.playerSpriteScale);
+        });
     }
 
     Vector2 Level::SnapToPixels(Vector2 point) const {
@@ -507,7 +510,7 @@ namespace rage {
 
     void Level::UpdateCamera() {
         const auto body = player.VisualStandingBounds();
-        const auto world = definition.world;
+        const auto world = CameraRegion();
         auto follow = [](float target, float start, float length, float halfView) {
             if (length <= halfView * 2) return start + length / 2;
             return std::clamp(target, start + halfView, start + length - halfView);
@@ -537,14 +540,14 @@ namespace rage {
             jumpParticles.SubmitSprites(queue, camera.zoom);
             queue.Submit(Layer::Middle, [this] { debris.Draw(); });
             if (IsDying())
-                queue.Submit(Layer::Middle, [&] { deathEffect.Draw(resources, playerAnimator, playerFacing); });
+                queue.Submit(Layer::Middle, [&] { deathEffect.Draw(resources, playerAnimator, playerFacing, definition.playerSpriteScale); });
             else if (ShowPlayer()) SubmitPlayer(queue, resources);
             queue.Flush();
-            if (config.showHitboxes) {
-                collisions.DrawDebug(resources);
-                scriptCollisions.DrawDebug(resources);
-            }
         } // Restore the native viewport before ending world clipping.
+        if (config.showHitboxes) {
+            collisions.DrawDebug(resources, camera, worldViewport);
+            scriptCollisions.DrawDebug(resources, camera, worldViewport);
+        }
         EndScissorMode();
     }
 
@@ -555,6 +558,7 @@ namespace rage {
         if (!currentCue.text.empty())
             dialogue.Draw(resources, {40, 714, 1520, 162}, currentCue.speaker.c_str(), currentCue.fontSize,
                           currentCue.allowSkip, currentCue.allowReplay);
+        DrawOverlay(resources);
     }
 
 }

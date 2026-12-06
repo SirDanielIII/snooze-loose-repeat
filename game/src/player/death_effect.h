@@ -8,7 +8,7 @@ namespace rage {
     class Animator;
     enum class Facing;
 
-    enum class DeathKind { Fall, Trip, Impact, Crush, Gas, Electric, Fire };
+    enum class DeathKind { Fall, Trip, Impact, Crush, Gas, Electric, Fire, Vanish };
 
     class DeathEffect {
     public:
@@ -20,7 +20,7 @@ namespace rage {
         bool Finished() const { return active && age >= 2.0f; }
         float DropOffset() const;
         bool Slamming() const { return kind == DeathKind::Crush && age < slamSeconds; }
-        void Draw(const Resources &resources, const Animator &animator, Facing facing) const;
+        void Draw(const Resources &resources, const Animator &animator, Facing facing, float spriteScale = 2.0f) const;
 
     private:
         Rectangle body{};

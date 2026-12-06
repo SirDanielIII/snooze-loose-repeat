@@ -2,6 +2,7 @@
 
 #include "levels/level.h"
 #include "ui/hud/hud_entrance.h"
+#include <array>
 
 namespace rage {
     std::vector<SpriteAssignment> Level0Sprites();
@@ -10,51 +11,80 @@ namespace rage {
     public:
         Level0();
         TutorialCheckpoint Checkpoint() const { return checkpoint; }
+        std::string_view Notification() const {
+            return ElapsedSeconds() < notificationUntil ? std::string_view(notification) : std::string_view{};
+        }
         void ResumeAt(TutorialCheckpoint point);
         std::string_view AmbientSound() const override;
 
     private:
-        enum class Phase { Sleeping, Alarm, Briefing, Unsteady, Exploring };
+        enum class Phase { Sleeping, Alarm, Recovering, Exploring, Jumpscare };
         void RegisterEvents();
         void InstallStandIns();
         void OnReset() override;
         void OnUpdate(float dt, const InputFrame &input) override;
-        void OnDeathUpdate(float dt) override { UpdateEnvironment(dt); }
+        void OnDeathUpdate(float dt) override;
         void OnTrigger(GameObject &object) override;
         void OnPlayerDeath() override;
         void OnRespawn() override { ResumeAt(checkpoint); }
         bool SimulatePlayer() const override { return phase == Phase::Exploring; }
-        bool RecoveringStamina() const override { return checkpoint == TutorialCheckpoint::Bed; }
-        bool ShowPlayer() const override;
+        bool ShowPlayer() const override { return phase != Phase::Sleeping && phase != Phase::Alarm; }
+        bool RecoveringStamina() const override { return phase == Phase::Recovering; }
+        GameConfig PlayerTuning(const GameConfig &config) const override;
+        InputFrame PlayerControls(const InputFrame &input) const override;
+        Rectangle CameraRegion() const override;
         void DrawWorld(const Resources &resources) const override;
         void DrawHud(const Resources &resources) const override;
+        void DrawOverlay(const Resources &resources) const override;
+        void SubmitSprites(RenderQueue &queue, const Resources &resources) const override;
         void SetCheckpoint(TutorialCheckpoint point);
         void Fail(const char *source, const char *quip);
         void Tell(const char *text);
-        void UpdateFire(float dt);
         void UpdateEnvironment(float dt);
-        void DropFromAbove(const char *id, float x);
         void UpdateGarage(const InputFrame &input);
+        enum class Door { None, SideExit, GarageTrap, TrapDoor };
+        Door FocusedDoor() const;
+        void Notify(const char *text);
+        void UpdateShelf(float dt);
+        void UpdateFireplace(float dt);
+        void StartEntityScare();
 
         static constexpr int wakePresses = 8;
-        static constexpr float garageSeconds = 18;
+        static constexpr float shelfLifetime = 2.4f;
+        static constexpr float garageOpeningSeconds = 0.55f;
+        static constexpr float entityKillDelay = 0.22f;
+        static constexpr float entityScareSeconds = 0.38f;
+        static constexpr float backtrackGrace = 2.0f;
+        static constexpr std::array fireballIds{"fireball-0", "fireball-1", "fireball-2", "fireball-3"};
         Phase phase = Phase::Sleeping;
         TutorialCheckpoint checkpoint = TutorialCheckpoint::Bed;
         TutorialCheckpoint restartAt = TutorialCheckpoint::Bed;
-        DialogueMessageId briefing = 0;
-        float phaseStart = 0;
         int presses = 0;
-        bool hallEntered = false;
         bool hasKey = false;
-        bool enteredVent = false;
+        bool garageUnlocked = false;
+        bool exitQueued = false;
+        bool stoodOnCar = false;
+        bool lightDropped = false;
+        bool hallEntered = false;
         bool ventTrapDropped = false;
+        bool enteredVent = false;
+        bool roofBroken = false;
+        bool monsterAwake = false;
         HudEntrance wakePrompt;
-        float garageDeadline = 0;
+        std::string notification;
+        float notificationUntil = 0;
+        float doorOpenedAt = 0;
+        float shelfLoad = 0;
+        float shelfFellAt = -1;
+        float phaseStart = 0;
+        float entityUntil = 0;
         float fireClock = 0;
-        float breathClock = 0;
+        float fireballCooldown = 0;
+        float lastFireballAt = -1;
+        int fireballInBurst = 0;
+        float backtrackSeconds = 0;
         float hallLightDropsAt = 0;
         float kitchenLightDropsAt = 0;
-        float shelfSeconds = 0;
         const char *deathQuip = nullptr;
     };
 }

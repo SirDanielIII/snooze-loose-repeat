@@ -84,6 +84,8 @@ namespace rage {
         // Asset IDs for the objects above, from the level's sprites file. These
         // replace an object's own .assetId when the level loads.
         std::vector<SpriteAssignment> sprites;
+        float cameraZoom = 2.0f;
+        float playerSpriteScale = pixelScale;
     };
 
     class Level {
@@ -130,6 +132,9 @@ namespace rage {
         void Restart();
         void SetRespawnPoint(Vector2 point) { respawnPoint = point; }
         virtual bool SimulatePlayer() const { return true; }
+        virtual GameConfig PlayerTuning(const GameConfig &config) const { return config; }
+        virtual InputFrame PlayerControls(const InputFrame &input) const { return input; }
+        virtual Rectangle CameraRegion() const { return definition.world; }
         virtual bool ShowPlayer() const { return true; }
         void Die(std::string source, Vector2 impulse = {});
         virtual void OnPlayerDeath() {}
@@ -190,6 +195,9 @@ namespace rage {
         }
 
         virtual void DrawHud(const Resources &) const {
+        }
+
+        virtual void DrawOverlay(const Resources &) const {
         }
 
         // Queue this level's Game Data sprites (hazards, props, effects). Each is drawn on its

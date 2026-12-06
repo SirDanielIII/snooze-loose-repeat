@@ -203,13 +203,37 @@ namespace rage {
         return events;
     }
 
-    void CollisionSystem::DrawDebug(const Resources &resources) const {
+    void CollisionSystem::DrawDebug(const Resources &resources, Camera2D camera, Rectangle viewport) const {
+        // Draw in canvas coordinates after the camera is restored. Labels and
+        // outlines keep the same readable size at every world zoom.
+        struct Shape { const Collider *collider; Rectangle screen; Color color; };
+        std::vector<Shape> visible;
         for (const auto &c : colliders) {
             if (!c.IsDebugObstacle()) continue;
+            const auto top = GetWorldToScreen2D({c.bounds.x, c.bounds.y}, camera);
+            const Rectangle screen{top.x, top.y, c.bounds.width * camera.zoom, c.bounds.height * camera.zoom};
+            if (!CheckCollisionRecs(screen, viewport)) continue;
             const Color color = c.type == CollisionType::Hazard ? RED : c.type == CollisionType::Trigger ? YELLOW :
                                 c.type == CollisionType::OneWay ? SKYBLUE : GREEN;
-            DrawRectangleLinesEx(c.bounds, 1, color);
-            resources.DrawText(c.id, {c.bounds.x, c.bounds.y - 10}, 8, 1, color);
+            DrawRectangleLinesEx(screen, 1, color);
+            visible.push_back({&c, screen, color});
+        }
+        // Give small gameplay objects space before naming large room boundaries.
+        std::ranges::stable_sort(visible, {}, [](const Shape &s) { return s.screen.width * s.screen.height; });
+        std::vector<Rectangle> labels;
+        for (const auto &shape : visible) {
+            const auto size = resources.MeasureText(shape.collider->id, 12, 0.5f);
+            const float width = std::min(size.x + 8, viewport.width - 4);
+            const float x = std::clamp(shape.screen.x, viewport.x + 2, viewport.x + viewport.width - width - 2);
+            for (int row = 0; row < 5; ++row) {
+                const float y = std::clamp(shape.screen.y - 20 - row * 19, viewport.y + 2, viewport.y + viewport.height - 20);
+                const Rectangle label{x, y, width, 17};
+                if (std::ranges::any_of(labels, [&](Rectangle placed) { return CheckCollisionRecs(label, placed); })) continue;
+                DrawRectangleRec(label, {12, 16, 24, 235});
+                resources.DrawText(shape.collider->id, {x + 4, y + 2}, 12, 0.5f, shape.color);
+                labels.push_back(label);
+                break; // Crowded shapes retain their outline even if no label fits.
+            }
         }
     }
 }

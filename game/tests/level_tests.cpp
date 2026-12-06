@@ -29,6 +29,8 @@ void TestLevelScripts()
     GameConfig config;
     config.charactersPerSecond = 8;
     auto definition = Level0Definition();
+    definition.world = {-1000, 0, 4100, 1250};
+    definition.spawn = {100, 606};
     definition.intro = {.text = "abcdefgh", .speedMultiplier = 0.5f, .startDelay = 0.25f};
     ScriptedTestLevel scene(definition);
     scene.Reset(config);
@@ -149,58 +151,11 @@ void TestDialogueEffects()
           "Replayed fade depends on frame partition or never released the dialogue slot");
 }
 
-void WakeUp(Game &game)
-{
-    game.Update(0.81f, {});
-    for (int i = 0; i < 8; ++i) game.Update(0.02f, {.interact = true});
-}
-
-void TestBedroomOpening()
-{
-    GameConfig config;
-    Game game(config);
-    game.Update(0, ClickAction(game, ActionKind::StartLevel));
-    const auto &level = *game.ActiveLevel();
-    game.Update(0.5f, {.move = 1, .jump = true, .interact = true});
-    Check(level.AmbientSound().empty() && level.GetPlayer().Position().x == level.Definition().spawn.x,
-          "Input woke or moved the sleeping player before the alarm");
-    game.Update(0.31f, {});
-    Check(level.AmbientSound() == "morning_alarm", "Alarm did not start");
-    for (int i = 0; i < 7; ++i) game.Update(0.01f, {.interact = true});
-    game.Update(1, {.jump = true});
-    Check(level.Objects().IsActive("sleeper"), "Woke before the eighth E press");
-    game.Update(0, {.interact = true});
-    const auto bedside = level.GetPlayer().Position();
-    Check(!level.Objects().IsActive("sleeper") && level.AmbientSound().empty() && bedside.x > level.Definition().spawn.x,
-          "Wake did not swap the sleeper for the bedside player and silence the alarm");
-    game.Update(0.2f, {.move = 1, .jump = true});
-    Check(level.GetPlayer().Position().x == bedside.x && level.GetPlayer().Position().y == bedside.y &&
-          level.GetPlayer().StaminaPercent() == 0, "Player moved or recovered during exposition");
-    game.Update(0, {.completeDialogue = true});
-    game.Update(9.9f, {});
-    game.Update(0, {.pause = true});
-    game.Update(15, {});
-    game.Update(0, {.pause = true});
-    Check(test::Near(level.GetPlayer().StaminaPercent(), 0.99f, 0.001f), "Pause advanced the recovery timer");
-    game.Update(0.01f, {.move = 1});
-    Check(level.GetPlayer().IsDead() && level.GetPlayer().LastDamageSource() == "bedroom-trip", "Early movement did not trip the player");
-    game.Update(2.01f, {});
-    Check(level.Objects().IsActive("sleeper") && level.ElapsedSeconds() == 0, "Trip did not restart in bed");
-    WakeUp(game);
-    game.Update(0, {.completeDialogue = true});
-    game.Update(5, {});
-    game.Update(0, {.replayDialogue = true});
-    game.Update(5.01f, {});
-    Check(level.GetPlayer().StaminaPercent() == 1 && config.tutorialCheckpoint == TutorialCheckpoint::Refreshed,
-          "Patient player did not recover ten seconds after the briefing");
-    game.Update(0.1f, {.move = 1});
-    Check(level.GetPlayer().Position().x > bedside.x, "Movement still locked after recovery");
-}
-
 void TestAirborneCrush()
 {
     GameConfig config;
     auto definition = Level0Definition();
+    definition.world = {-1000, 0, 4100, 1250};
     definition.spawn = {180, 300};
     definition.objects = {
         SolidPlatform("floor", {0, 650, 1000, 40}),
@@ -274,28 +229,6 @@ void TestDeathWorldMotion()
           "Level 1 traffic stopped during the death animation");
 }
 
-void TestShelfCollapse()
-{
-    ConfigStore store;
-    Check(store.LoadFile(FindResourceDirectory() / "config.yaml", ConfigFile::Tuning), "Packaged tuning unavailable");
-    auto config = store.values;
-    config.gameStarted = true;
-    config.tutorialCheckpoint = TutorialCheckpoint::LivingRoom;
-    Game game(config);
-    game.Update(0, ClickAction(game, ActionKind::ContinueGame));
-    const auto &level = *game.ActiveLevel();
-    const_cast<Player &>(level.GetPlayer()).Reset({1030, 991}, config);
-    game.Update(0, {});
-    game.Update(0.5f, {});
-    Check(level.Objects().IsActive("fireplace-shelf") && level.Objects().Get("fireplace-shelf")->State() == "cracking",
-          "The loaded shelf did not warn before collapsing");
-    game.Update(0.45f, {});
-    Check(!level.Objects().IsActive("fireplace-shelf"), "The shelf supported the player past its breaking time");
-    game.Update(0.5f, {});
-    Check(level.IsDying() && level.GetPlayer().LastDamageSource() == "hearth-coals",
-          "Camping on the shelf did not drop the player into the coals");
-}
-
 // Drive the real controller toward a landing. Tap jump only on takeoff and brake
 // near the target so the next jump starts from a reproducible position.
 template <typename Update>
@@ -317,203 +250,6 @@ void Reach(Game &game, float x, bool jump = false, bool crouch = false, float dt
 {
     ReachPlayer(game.ActiveLevel()->GetPlayer(), x, jump, crouch,
                 [&](float seconds, InputFrame input) { game.Update(seconds, input); }, dt);
-}
-
-void TestFireplaceFrameRates()
-{
-    ConfigStore store;
-    Check(store.LoadFile(FindResourceDirectory() / "config.yaml", ConfigFile::Tuning), "Packaged tuning unavailable");
-    for (const int fps : {30, 144}) for (const float delay : {0.0f, 0.73f}) {
-        auto config = store.values;
-        config.unlockAllLevels = false;
-        config.gameStarted = true;
-        config.tutorialCheckpoint = TutorialCheckpoint::LivingRoom;
-        const float dt = 1.0f / fps;
-        Game game(config);
-        game.Update(0, ClickAction(game, ActionKind::ContinueGame));
-        const auto &level = *game.ActiveLevel();
-        for (int i = 0; i < static_cast<int>(delay * fps); ++i) game.Update(dt, {});
-        const auto cross = [&](float waitAt, const char *id, float landAt, bool jump = false) {
-            Reach(game, waitAt, false, false, dt);
-            bool sawFire = false;
-            for (int i = 0; i < fps * 6; ++i) {
-                game.Update(dt, {});
-                if (level.Objects().IsActive(id)) sawFire = true;
-                else if (sawFire) break;
-            }
-            Check(sawFire && !level.Objects().IsActive(id), "Pillar has no opening");
-            Reach(game, landAt, jump, false, dt);
-        };
-        cross(1500, "fire-pillar-a", 1384);
-        cross(1384, "fire-pillar-b", 1270);
-        cross(1270, "fire-pillar-c", 1140, true);
-        bool lastBreath = level.Objects().IsActive("fire-breath");
-        for (int i = 0; i < fps * 3; ++i) {
-            game.Update(dt, {});
-            const bool breath = level.Objects().IsActive("fire-breath");
-            if (!lastBreath && breath) break;
-            lastBreath = breath;
-        }
-        Check(level.Objects().IsActive("fire-breath"), "No low breath on approach");
-        Reach(game, 1030, true, false, dt);
-        Check(level.Objects().IsActive("fireplace-shelf"), "Shelf broke before the player could jump off");
-        Reach(game, 918, true, false, dt);
-        Check(config.tutorialCheckpoint == TutorialCheckpoint::Garage && !level.IsDying(),
-              "Fireplace crossing did not reach the garage");
-    }
-}
-
-void TestHouseRoute()
-{
-    ConfigStore store;
-    Check(store.LoadFile(FindResourceDirectory() / "config.yaml", ConfigFile::Tuning), "Packaged tuning unavailable");
-    auto &config = store.values;
-    config.unlockAllLevels = false;
-    config.gameStarted = true;
-    config.tutorialCheckpoint = TutorialCheckpoint::Refreshed;
-    Game game(config);
-    game.Update(0, ClickAction(game, ActionKind::ContinueGame));
-    const auto &level = *game.ActiveLevel();
-    const auto crossLaundry = [&] {
-        Reach(game, 276);
-        Reach(game, 350, true);
-        Reach(game, 472, true);
-    };
-    crossLaundry();
-    for (int i = 0; i < 120 && !level.IsDying(); ++i) game.Update(1.0f / 60, {.move = 1});
-    Check(level.GetPlayer().IsDead() && level.GetPlayer().LastDamageSource() == "hall-light",
-          "Standing where the Entity asks did not drop the light on the player");
-    game.Update(2.01f, {});
-    Check(!level.Objects().IsActive("sleeper") && level.GetPlayer().StaminaPercent() == 1,
-          "Hallway death replayed the wake-up or kept stamina depleted");
-    crossLaundry();
-    Reach(game, 660);
-    Reach(game, 615);
-    game.Update(0.6f, {});
-    Check(level.Objects().IsTriggered("hall-light") && !level.Objects().IsActive("hall-light") && !level.GetPlayer().IsDead(),
-          "Retreating after baiting the hall light did not leave a safe crossing");
-    const auto hallLight = level.Objects().Get("hall-light")->Bounds();
-    Check(test::Near(hallLight.y + hallLight.height, 680), "Hall light passed through the floor before breaking");
-    Reach(game, 994);
-    Check(config.tutorialCheckpoint == TutorialCheckpoint::Bathroom, "Bathroom arrival did not checkpoint");
-    {
-        test::TestDirectory directory;
-        auto path = directory.path / "game.yaml";
-        ConfigStore reloaded;
-        Check(store.SaveFile(path, ConfigFile::SaveData) && reloaded.LoadFile(path, ConfigFile::SaveData),
-              "Could not round trip the tutorial save");
-        Game resumed(reloaded.values);
-        resumed.Update(0, ClickAction(resumed, ActionKind::ContinueGame));
-        Check(resumed.ActiveLevel()->GetPlayer().Position().x == level.RespawnPoint().x &&
-              resumed.ActiveLevel()->GetPlayer().StaminaPercent() == 1, "Continue did not restore the bathroom checkpoint");
-    }
-    game.Update(0.6f, {.move = -1});
-    Check(level.GetPlayer().IsDead() && level.GetPlayer().LastDamageSource() == "backtrack", "Returning to the hall did not spring the trap");
-    game.Update(2.01f, {});
-    Reach(game, 1040);
-    Reach(game, 1155, true);
-    Reach(game, 1195);
-    Reach(game, 1300, true);
-    Reach(game, 1360);
-    Reach(game, 1465, true);
-    Reach(game, 1505);
-    Reach(game, 1640, true);
-    Reach(game, 1790, true);
-    Reach(game, 1870);
-    game.Update(1.4f, {});
-    // A straight ordinary jump peaks below the vent lip even with full stamina.
-    game.Update(0.31f, {.jump = true});
-    Check(level.GetPlayer().Bounds().y + level.GetPlayer().Bounds().height > 428, "Vent allows a normal jump");
-    game.Update(0.7f, {});
-    Reach(game, 1960, true, true);
-    Reach(game, 2070);
-    Reach(game, 2410, false, true);
-    Reach(game, 2938);
-    Reach(game, 2980);
-    Check(config.tutorialCheckpoint == TutorialCheckpoint::Kitchen, "Vent did not lead down to the kitchen");
-    Reach(game, 2928);
-    Reach(game, 2810, true);
-    Reach(game, 2750);
-    Reach(game, 2780);
-    game.Update(0.7f, {});
-    Check(level.Objects().IsTriggered("kitchen-light") && !level.Objects().IsActive("kitchen-light") && !level.GetPlayer().IsDead(),
-          "The kitchen light could not be baited from the table");
-    const auto kitchenLight = level.Objects().Get("kitchen-light")->Bounds();
-    Check(test::Near(kitchenLight.y + kitchenLight.height, 1118), "Kitchen light passed through the chair before breaking");
-    Reach(game, 2750);
-    Reach(game, 2636, true);
-    Reach(game, 2506, true);
-    Reach(game, 2420);
-    Reach(game, 2260, true);
-    Reach(game, 2080, true);
-    Reach(game, 1930, true);
-    Reach(game, 1770, true);
-    Reach(game, 1640, true);
-    Reach(game, 1620);
-    Reach(game, 1520);
-    Check(config.tutorialCheckpoint == TutorialCheckpoint::LivingRoom, "Kitchen route did not clear the water");
-    const auto crossFire = [&](float waitAt, const char *id, float landAt, bool jump = false) {
-        Reach(game, waitAt);
-        bool sawFire = false;
-        for (int i = 0; i < 300; ++i) {
-            game.Update(1.0f / 60, {});
-            if (level.Objects().IsActive(id)) sawFire = true;
-            else if (sawFire) break;
-        }
-        Check(sawFire && !level.Objects().IsActive(id), "Fireplace hazard did not cycle");
-        Reach(game, landAt, jump);
-    };
-    crossFire(1500, "fire-pillar-a", 1384);
-    crossFire(1384, "fire-pillar-b", 1270);
-    crossFire(1270, "fire-pillar-c", 1140, true);
-    bool lastBreath = level.Objects().IsActive("fire-breath");
-    for (int i = 0; i < 180; ++i) {
-        game.Update(1.0f / 60, {});
-        const bool breath = level.Objects().IsActive("fire-breath");
-        if (!lastBreath && breath) break;
-        lastBreath = breath;
-    }
-    Check(level.Objects().IsActive("fire-breath"), "Monster never breathed on approach");
-    Reach(game, 1030, true);
-    Reach(game, 918, true);
-    Check(config.tutorialCheckpoint == TutorialCheckpoint::Garage, "Hearth route did not reach the garage");
-    game.Update(18.1f, {});
-    Check(level.GetPlayer().IsDead() && level.GetPlayer().LastDamageSource() == "garage-timeout", "Point B timer did not expire");
-    game.Update(2.01f, {});
-    const auto crossGarage = [&] {
-        Reach(game, 744, true);
-        Reach(game, 621, true);
-        Reach(game, 540);
-        Reach(game, 455, true);
-        Reach(game, 420);
-        Reach(game, 275);
-        game.Update(0.4f, {});
-    };
-    crossGarage();
-    game.Update(0, {.interact = true});
-    Check(level.GetPlayer().IsDead() && level.GetPlayer().LastDamageSource() == "side-room",
-          "The DOORS trap did not kill the player");
-    game.Update(2.01f, {});
-    Check(!level.Objects().IsActive("key-light") && !level.Objects().IsActive("key-pocket"),
-          "Garage respawn retained the previous falling light or key");
-    crossGarage();
-    Reach(game, 44);
-    game.Update(0, {.interact = true});
-    Check(level.IsDying() && level.GetPlayer().LastDamageSource() == "side-room", "The GARAGE door did not spring its trap");
-    game.Update(2.01f, {});
-    crossGarage();
-    Check(level.Objects().IsActive("key-pocket"), "The light between the doors did not drop its key");
-    const auto side = level.Objects().Get("side-door")->Bounds();
-    Check(side.x + side.width < level.Camera().target.x - worldViewport.width / (2 * level.Camera().zoom),
-          "The camera revealed the side exit while the player was at the trap doors");
-    Reach(game, 180);
-    Check(!level.Objects().IsActive("key-pocket"), "The player could not collect the key between the doors");
-    Reach(game, -810);
-    game.Update(0, {.interact = true});
-    game.Update(0, {.up = true});
-    Check(game.ActiveLevel()->Definition().id == LevelId::Level1 && config.highestUnlockedLevel == 1 &&
-          config.lastLevel == 1 && config.tutorialCheckpoint == TutorialCheckpoint::Bed && game.TakeSettingsDirty(),
-          "Using the shutter did not advance and save Level 1");
 }
 
 void TestCampusAndRooftopProgression()
@@ -568,17 +304,15 @@ void TestCampusAndRooftopProgression()
           "The rooftop exit did not advance and save Level 3");
 }
 }
+void TestLevel0();
 void TestLevelAuthoring()
 {
     TestLevelScripts();
     TestDialogueEvents();
     TestDialogueEffects();
-    TestBedroomOpening();
     TestAirborneCrush();
     TestDeathWorldMotion();
-    TestShelfCollapse();
-    TestHouseRoute();
-    TestFireplaceFrameRates();
+    TestLevel0();
     TestCampusAndRooftopProgression();
     std::cout << "PASS: dialogue milestones, house traps, checkpoints, house route and Level 1 handoff\n";
 }

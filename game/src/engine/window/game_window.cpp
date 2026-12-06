@@ -13,7 +13,7 @@
 namespace rage {
     RaylibContext::RaylibContext(const GameConfig &config, bool hidden) {
         SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI | (hidden ? FLAG_WINDOW_HIDDEN : 0));
-        InitWindow(config.windowWidth, config.windowHeight, "Untitled Ragebait Game");
+        InitWindow(config.windowWidth, config.windowHeight, "Snooze. Lose. Repeat");
         if (!IsWindowReady()) throw std::runtime_error("Raylib could not create a window");
         SetWindowMinSize(640, 360);
 #if defined(RAGE_DESKTOP_GLFW)

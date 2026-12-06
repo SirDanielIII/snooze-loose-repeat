@@ -240,18 +240,12 @@ void TestAssetRendering()
         EndTextureMode();
         Image pixels = LoadImageFromTexture(target.target.texture);
         int colored = 0;
-        for (int y = 0; y < pixels.height; y += 2) for (int x = 0; x < pixels.width; x += 2) {
-            const auto a = GetImageColor(pixels, x, y);
-            Check(Same(a, GetImageColor(pixels, x + 1, y)) &&
-                  Same(a, GetImageColor(pixels, x, y + 1)) &&
-                  Same(a, GetImageColor(pixels, x + 1, y + 1)),
-                  "Debris fragments left the two-pixel grid");
-            if (!Same(a, BLACK)) ++colored;
-        }
+        for (int y = 0; y < pixels.height; ++y) for (int x = 0; x < pixels.width; ++x)
+            if (!Same(GetImageColor(pixels, x, y), BLACK)) ++colored;
         UnloadImage(pixels);
-        Check(colored > 30, "Breaking objects did not draw visible pixel fragments");
-        debris.Update(3);
-        Check(debris.Empty(), "Debris fragments never expired");
+        Check(colored > 15 && colored <= 88, "Debris should use small, visible one/two-pixel fragments");
+        debris.Update(0.3f);
+        Check(debris.Empty(), "Debris did not fade within half a second");
     }
     TestDirectory fixture;
     std::filesystem::create_directories((fixture.path / gameDataPath).parent_path());

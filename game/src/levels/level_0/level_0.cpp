@@ -18,25 +18,43 @@ namespace rage {
                     .position = {b.x, b.y}, .size = {b.width, b.height}, .active = active};
         }
 
-        GameObjectDefinition Falling(const char *id, Rectangle b, float speed, float distance, bool active = true)
+        // Art stays at its frame size; only the opaque supporting surface collides.
+        GameObjectDefinition Fixture(const char *id, Rectangle art, Rectangle collision)
         {
-            auto object = Hazard(id, b, active);
+            auto object = SolidPlatform(id, art, "");
+            object.collisionOffset = {collision.x, collision.y};
+            object.collisionSize = {collision.width, collision.height};
+            return object;
+        }
+
+        GameObjectDefinition Falling(const char *id, Rectangle b, float distance)
+        {
+            auto object = Hazard(id, b, false);
             object.falls = true;
-            object.velocity.y = speed;
+            object.velocity.y = 480;
             object.range.y = distance;
             object.collideWithEnvironment = true;
+            return object;
+        }
+
+        GameObjectDefinition Fireball(const char *id)
+        {
+            auto object = Hazard(id, {352, 394, 12, 12}, false);
+            object.collisionOffset = {3, 3};
+            object.collisionSize = {6, 6};
+            object.velocity = {132, 0};
             return object;
         }
 
         Vector2 SafeSpawn(CP point)
         {
             switch (point) {
-                case CP::Refreshed: return {190, 636};
-                case CP::Bathroom: return {990, 636};
-                case CP::Kitchen: return {2980, 1046};
-                case CP::LivingRoom: return {1520, 1126};
-                case CP::Garage: return {870, 1126};
-                default: return Level0Definition().spawn;
+                case CP::Refreshed: return {80, 160};
+                case CP::Bathroom: return {408, 160};
+                case CP::Kitchen: return {808, 48};
+                case CP::LivingRoom: return {552, 384};
+                case CP::Garage: return {256, 384};
+                default: return {48, 146};
             }
         }
     }
@@ -49,68 +67,87 @@ namespace rage {
             .plannedContent = "The Entity's morning routine",
             .intro = {.text = "", .allowReplay = false},
             .accent = {108, 181, 170, 255}, .backdrop = ArtId::Level0,
-            .world = {-1000, 0, 4100, 1250}, .spawn = {100, 606},
+            .world = {-256, -96, 1152, 544}, .spawn = SafeSpawn(CP::Bed),
             .objects = {
-                SolidPlatform("upstairs-floor", {0, 680, 2930, 40}),
-                SolidPlatform("bedroom-left-wall", {-20, 0, 20, 680}),
-                SolidPlatform("bed", {48, 650, 124, 30}),
-                ArtObject("sleeper", {66, 631, 84, 19}, ""),
-                SolidPlatform("laundry-blue", {330, 646, 60, 34}),
-                SolidPlatform("laundry-red", {465, 628, 70, 52}),
-                Trigger("enter-hall", {578, 0, 20, 680}),
-                Trigger("bait-hall-light", {680, 0, 60, 680}),
-                Falling("hall-light", {710, 0, 72, 18}, 2200, 662, false),
-                ArtObject("hall-leak", {807, 673, 166, 7}, ""),
-                Trigger("enter-bathroom", {980, 0, 30, 680}),
-                Hazard("water-bath", {1080, 664, 855, 16}),
-                SolidPlatform("toilet", {1130, 632, 95, 48}),
-                SolidPlatform("sink", {1284, 589, 110, 26}),
-                SolidPlatform("shower", {1440, 555, 110, 125}),
-                SolidPlatform("bath-shelf", {1610, 505, 105, 16}),
-                SolidPlatform("shelf", {1770, 555, 165, 16}),
-                SolidPlatform("vent-floor", {1935, 428, 995, 252}),
-                SolidPlatform("vent-roof", {2100, 0, 300, 400}),
-                SolidPlatform("vent-roof-high", {2400, 0, 700, 360}),
-                Falling("vent-anvil", {1850, 0, 124, 44}, 2400, 2000, false),
-                SolidPlatform("kitchen-counter", {2922, 1090, 178, 80}),
-                Trigger("enter-kitchen", {2930, 990, 170, 100}),
-                SolidPlatform("downstairs-floor", {-1000, 1170, 4100, 80}),
-                Hazard("water-kitchen", {1570, 1155, 1360, 15}),
-                ArtObject("toaster", {2660, 1143, 35, 21}, ""),
-                SolidPlatform("kitchen-table", {2742, 1092, 118, 18}),
-                SolidPlatform("chair", {2596, 1118, 80, 52}),
-                SolidPlatform("kitchen-island", {2410, 1088, 124, 82}),
-                SolidPlatform("microwave", {2244, 1040, 86, 50}),
-                SolidPlatform("fridge", {2048, 988, 114, 182}),
-                SolidPlatform("kitchen-shelf", {1900, 1030, 90, 16}),
-                SolidPlatform("stove", {1750, 1102, 96, 68}),
-                SolidPlatform("dishwasher", {1610, 1088, 110, 82}),
-                Trigger("bait-kitchen-light", {2722, 720, 38, 450}),
-                Falling("kitchen-light", {2636, 0, 78, 14}, 2400, 2000, false),
-                Trigger("enter-living", {1510, 780, 50, 390}),
-                ArtObject("fireplace", {990, 1050, 86, 120}, ""),
-                Hazard("fire-pillar-a", {1430, 950, 42, 220}, false),
-                Hazard("fire-pillar-b", {1302, 950, 42, 220}, false),
-                Hazard("fire-pillar-c", {1174, 950, 42, 220}, false),
-                Hazard("fire-breath", {990, 1118, 130, 52}, false),
-                SolidPlatform("hearth-stool", {1128, 1114, 38, 56}),
-                SolidPlatform("fireplace-shelf", {960, 1035, 150, 16}),
-                Hazard("hearth-coals", {955, 1150, 175, 20}),
-                Trigger("enter-garage", {885, 780, 40, 390}),
-                ArtObject("gas-line", {796, 1118, 42, 30}, ""),
-                Hazard("gas", {410, 1150, 422, 20}, false),
-                SolidPlatform("workbench", {722, 1118, 79, 52}),
-                SolidPlatform("car-blue", {535, 1078, 128, 92}),
-                SolidPlatform("car-green", {420, 1096, 92, 74}),
-                ArtObject("garage-door", {0, 1066, 112, 104}, ""),
-                ArtObject("doors-trap", {280, 1066, 100, 104}, ""),
-                Falling("key-light", {170, 0, 58, 16}, 2400, 2000, false),
-                Trigger("key-pocket", {166, 1134, 72, 36}, false),
-                SolidPlatform("side-room-ceiling", {-1000, 720, 650, 290}),
-                ArtObject("side-door", {-850, 1066, 76, 104}, ""),
-                Trigger("exit-garage", {-850, 1066, 76, 104}, false),
+                // This one stepped floor is also the downstairs roof.
+                // Both roof sections share their outer top; the vent has a lower underside.
+                SolidPlatform("house-roof", {-256, -96, 936, 136}, ""),
+                SolidPlatform("vent-roof", {680, -96, 216, 152}, ""),
+                SolidPlatform("upstairs-floor", {-256, 192, 904, 32}, ""),
+                SolidPlatform("bedroom-left-wall", {0, 80, 16, 112}, ""),
+                SolidPlatform("bed", {32, 178, 48, 14}, ""),
+                ArtObject("sleeper", {42, 162, 32, 16}, ""),
+                Fixture("laundry-blue", {136, 176, 16, 16}, {0, 7, 16, 9}),
+                Fixture("laundry-red", {188, 160, 32, 32}, {0, 14, 32, 18}),
+                ArtObject("entity", {0, 0, 32, 48}, ""),
+                Trigger("enter-hall", {224, 80, 16, 112}),
+                Trigger("bait-hall-light", {288, 80, 24, 112}),
+                ArtObject("hall-fixture", {288, 104, 24, 6}, ""),
+                Falling("hall-light", {288, 104, 24, 6}, 82),
+                ArtObject("hall-leak", {336, 186, 96, 6}, ""),
+                Trigger("enter-bathroom", {400, 80, 24, 112}),
+                Hazard("water-bath", {440, 186, 208, 6}),
+                Fixture("toilet", {448, 160, 16, 32}, {0, 5, 15, 27}),
+                Fixture("sink", {480, 144, 32, 32}, {7, 11, 19, 21}),
+                SolidPlatform("shower", {520, 128, 32, 64}, ""),
+                SolidPlatform("bath-shelf", {560, 112, 32, 4}, ""),
+                SolidPlatform("vent-step", {604, 96, 32, 4}, ""),
+                SolidPlatform("vent-floor", {648, 80, 184, 144}, ""),
+                Trigger("enter-kitchen", {800, 32, 32, 48}),
+                Falling("vent-anvil", {632, 40, 32, 12}, 140),
+                SolidPlatform("downstairs-floor", {-256, 416, 1152, 32}, ""),
+                Hazard("water-kitchen", {576, 410, 320, 6}),
+                Fixture("kitchen-counter", {848, 384, 32, 32}, {5, 11, 23, 21}),
+                ArtObject("toaster", {834, 403, 12, 10}, ""),
+                Fixture("kitchen-table", {800, 400, 32, 16}, {0, 0, 32, 16}),
+                ArtObject("chair-front", {804, 384, 16, 32}, ""),
+                Fixture("chair", {768, 384, 16, 32}, {0, 19, 16, 13}),
+                Fixture("kitchen-island", {720, 384, 32, 32}, {5, 11, 23, 21}),
+                Fixture("microwave", {720, 379, 32, 16}, {6, 5, 20, 11}),
+                Fixture("kitchen-sink", {656, 384, 48, 32}, {5, 11, 39, 21}),
+                Fixture("stove", {608, 384, 32, 32}, {5, 5, 22, 27}),
+                Fixture("kitchen-cabinet", {640, 384, 16, 32}, {2, 10, 12, 22}),
+                Fixture("dishwasher", {576, 384, 32, 32}, {4, 10, 24, 22}),
+                Trigger("bait-kitchen-light", {800, 336, 32, 64}),
+                ArtObject("kitchen-fixture", {792, 280, 24, 6}, ""),
+                Falling("kitchen-light", {792, 280, 24, 6}, 130),
+                Trigger("enter-living", {552, 352, 24, 64}),
+                // The chimney is background scenery. The burning hearth blocks the floor route.
+                Fixture("fireplace", {272, 288, 112, 128}, {8, 80, 72, 48}),
+                Hazard("hearth-embers", {280, 360, 72, 56}, false),
+                Hazard("fire-pillar-a", {508, 336, 12, 80}, false),
+                Hazard("fire-pillar-b", {448, 336, 12, 80}, false),
+                Hazard("fire-pillar-c", {392, 336, 12, 80}, false),
+                Fireball("fireball-0"), Fireball("fireball-1"), Fireball("fireball-2"), Fireball("fireball-3"),
+                // 64px above the floor: a standing jump cannot reach this, a crouch jump can.
+                {.id = "fireplace-shelf", .collision = CollisionType::OneWay,
+                 .position = {272, 352}, .size = {112, 5}},
+                {.id = "falling-shelf", .type = ObjectType::Moving, .collision = CollisionType::None,
+                 .position = {272, 352}, .size = {112, 5}, .velocity = {0, 150}, .range = {0, 59},
+                 .falls = true, .active = false},
+                Trigger("enter-garage", {256, 352, 16, 64}),
+                ArtObject("gas-line", {224, 264, 40, 12}, ""),
+                Hazard("gas", {40, 410, 204, 6}, false),
+                SolidPlatform("workbench", {208, 392, 48, 24}, ""),
+                Fixture("car-right", {128, 368, 72, 48}, {7.5f, 3, 57, 45}),
+                ArtObject("car-left", {40, 368, 72, 48}, ""),
+                SolidPlatform("car-roof-left", {48, 371, 20, 31}, ""),
+                SolidPlatform("car-roof-middle", {68, 371, 24, 31}, ""),
+                SolidPlatform("car-roof-right", {92, 371, 12, 31}, ""),
+                SolidPlatform("car-chassis", {48, 402, 56, 14}, ""),
+                SolidPlatform("car-return-step", {16, 392, 24, 24}, ""),
+                ArtObject("car-hole", {68, 371, 24, 31}, ""),
+                ArtObject("key-fixture", {68, 280, 24, 6}, ""),
+                Falling("key-light", {68, 280, 24, 6}, 85),
+                Trigger("key-pocket", {72, 392, 16, 10}, false),
+                ArtObject("garage-door", {-96, 320, 80, 96}, ""),
+                ArtObject("doors-trap", {-124, 368, 24, 48}, ""),
+                Hazard("side-gas", {-160, 368, 64, 48}, false),
+                ArtObject("side-door", {-232, 368, 24, 48}, ""),
+                Trigger("exit-garage", {-240, 368, 40, 48}, false),
             },
-            .sprites = Level0Sprites()
+            .ceilingBoundary = false,
+            .sprites = Level0Sprites(), .cameraZoom = 4, .playerSpriteScale = 1
         };
         return definition;
     }
@@ -121,40 +158,56 @@ namespace rage {
         RegisterEvents();
     }
 
-    std::string_view Level0::AmbientSound() const
+    GameConfig Level0::PlayerTuning(const GameConfig &config) const
     {
-        return phase == Phase::Alarm ? "morning_alarm" : "";
+        auto tuned = config;
+        tuned.standingWidth = 16;
+        tuned.standingHeight = 32;
+        tuned.collisionOffsetX = tuned.collisionOffsetY = 0;
+        tuned.moveSpeed *= 0.5f;
+        tuned.startSpeed *= 0.5f;
+        tuned.jumpSpeed *= 0.6f * std::sqrt(0.5f);
+        tuned.jumpStaminaCost *= 0.5f;
+        tuned.crouchJumpStaminaCost *= 0.5f;
+        tuned.gravity *= 0.5f;
+        tuned.groundAcceleration *= 0.5f;
+        tuned.counterStrafeAcceleration *= 0.5f;
+        tuned.groundFriction *= 0.5f;
+        return tuned;
     }
 
-    bool Level0::ShowPlayer() const
+    std::string_view Level0::AmbientSound() const { return phase == Phase::Alarm ? "morning_alarm" : ""; }
+    Rectangle Level0::CameraRegion() const
     {
-        return phase != Phase::Sleeping && phase != Phase::Alarm;
+        auto region = Definition().world;
+        const auto body = GetPlayer().Bounds();
+        if (body.y + body.height <= 224 && checkpoint != CP::Garage && checkpoint != CP::LivingRoom) {
+            region.x = 0;
+            region.width = 896;
+        }
+        return region;
     }
-
-    void Level0::Tell(const char *text)
-    {
-        Say({.text = text}, DialoguePolicy::Interrupt);
-    }
-
-    void Level0::ResumeAt(CP point)
-    {
-        restartAt = point;
-        Restart();
-    }
+    void Level0::Tell(const char *text) { Say({.text = text}, DialoguePolicy::Interrupt); }
+    void Level0::ResumeAt(CP point) { restartAt = point; Restart(); }
 
     void Level0::SetCheckpoint(CP point)
     {
         checkpoint = point;
         SetRespawnPoint(SafeSpawn(point));
         switch (point) {
-            case CP::Bathroom: Tell("Use the fixtures. S + Space for the vent. Stay crouched in there."); break;
-            case CP::Kitchen: Tell("Left. Use the appliances. Water's fine btw."); break;
-            case CP::LivingRoom: Tell("Use the shelf. Just don't camp on it."); break;
+            case CP::Bathroom: Tell("The water's live. Up the fixtures, into the vent."); break;
+            case CP::Kitchen: Tell("Checkpoint. Down into the kitchen. Watch above you."); break;
+            case CP::LivingRoom:
+                ActivateObject("hearth-embers");
+                Tell("Watch the grates. Crouch + jump onto the shelf to clear its fireballs. Keep moving once you're up.");
+                break;
             case CP::Garage:
+                for (const char *id : {"fire-pillar-a", "fire-pillar-b", "fire-pillar-c", "hearth-embers"}) DeactivateObject(id);
+                for (const char *id : fireballIds) DeactivateObject(id);
+                Objects().Get("fireplace")->SetState("spent");
                 ActivateObject("gas");
                 Objects().Get("gas-line")->SetState("burst");
-                garageDeadline = ElapsedSeconds() + garageSeconds;
-                Tell("Gas leak. Left. Try one of those doors.");
+                Tell("Pipe burst. Gas on the floor. The far door looks promising.");
                 break;
             default: break;
         }
@@ -163,47 +216,45 @@ namespace rage {
     void Level0::OnReset()
     {
         phase = Phase::Sleeping;
-        phaseStart = 0;
         presses = 0;
-        briefing = 0;
-        fireClock = 0;
-        breathClock = 0;
+        fireClock = fireballCooldown = backtrackSeconds = 0;
+        lastFireballAt = -1;
+        fireballInBurst = 0;
+        monsterAwake = false;
         hallLightDropsAt = kitchenLightDropsAt = 0;
-        shelfSeconds = 0;
         deathQuip = nullptr;
-        hallEntered = hasKey = false;
-        enteredVent = ventTrapDropped = false;
+        hasKey = garageUnlocked = exitQueued = stoodOnCar = lightDropped = roofBroken = false;
+        hallEntered = ventTrapDropped = false;
+        enteredVent = restartAt == CP::Kitchen;
+        phaseStart = entityUntil = 0;
         wakePrompt.Reset();
-        garageDeadline = 0;
+        notification.clear();
+        notificationUntil = doorOpenedAt = shelfLoad = 0;
+        shelfFellAt = -1;
+        Objects().Get("car-hole")->SetActive(false);
+        Objects().Get("entity")->SetActive(false);
         SetCheckpoint(restartAt);
         restartAt = CP::Bed;
-        if (checkpoint == CP::Bed) {
-            MutablePlayer().EmptyStamina();
-        } else {
+        if (checkpoint == CP::Bed) MutablePlayer().EmptyStamina();
+        if (checkpoint != CP::Bed) {
             phase = Phase::Exploring;
             DeactivateObject("sleeper");
             MutablePlayer().Reset(RespawnPoint());
+            if (checkpoint == CP::Kitchen) MutablePlayer().ResetCrouched(RespawnPoint(), 16);
         }
     }
 
-    void Level0::Fail(const char *source, const char *quip)
-    {
-        deathQuip = quip;
-        Die(source);
-    }
-
+    void Level0::Fail(const char *source, const char *quip) { deathQuip = quip; Die(source); }
     void Level0::OnPlayerDeath()
     {
-        if (deathQuip) {
-            Tell(deathQuip);
-            deathQuip = nullptr;
-            return;
-        }
+        for (const char *id : fireballIds) DeactivateObject(id);
+        if (deathQuip) { Tell(deathQuip); deathQuip = nullptr; return; }
         const auto &source = GetPlayer().LastDamageSource();
-        if (source.find("anvil") != source.npos) Tell("Should've kept going.");
-        else if (source == "hall-light" || source == "kitchen-light") Tell("Heads up. Too late.");
+        if (source.starts_with("entity-") || source == "bedroom-trip") { Tell(""); return; }
+        if (source == "hall-light" || source == "kitchen-light" || source == "key-light" || source == "vent-anvil") Tell("Heads up. Too late.");
         else if (source.starts_with("water")) Tell("Yeah that was live.");
         else if (source.starts_with("fire")) Tell("You're cooked.");
+        else if (source == "gas") Tell("The floor is gas. Literally.");
         else Tell("gg.");
     }
 
@@ -211,123 +262,211 @@ namespace rage {
     {
         if (phase != Phase::Exploring) return;
         const auto &id = object.Id();
-        if (id == "enter-hall" && !hallEntered && checkpoint == CP::Refreshed) {
-            hallEntered = true;
-            Tell("Wait under that light. I'll be right back.");
-        } else if (id == "enter-bathroom" && checkpoint == CP::Refreshed) SetCheckpoint(CP::Bathroom);
+        if (id == "enter-hall" && checkpoint == CP::Refreshed) { hallEntered = true; Tell("Bathroom's leaking. Mind the ceiling."); }
+        else if (id == "enter-bathroom" && checkpoint == CP::Refreshed) SetCheckpoint(CP::Bathroom);
         else if (id == "enter-kitchen" && checkpoint == CP::Bathroom) SetCheckpoint(CP::Kitchen);
         else if (id == "enter-living" && checkpoint == CP::Kitchen) SetCheckpoint(CP::LivingRoom);
         else if (id == "enter-garage" && checkpoint == CP::LivingRoom) SetCheckpoint(CP::Garage);
-        else if (id == "key-pocket" && !hasKey) {
+        else if (id == "key-pocket" && roofBroken && !hasKey) {
             hasKey = true;
             DeactivateObject("key-pocket");
+            Notify("Key get");
         }
-        // The shutter requires both E and a fresh W press. Mere overlap never ends the level.
-    }
-
-    void Level0::UpdateFire(float dt)
-    {
-        fireClock = std::fmod(fireClock + dt, 2.7f);
-        const auto burn = [&](const char *id, float start, float end) {
-            Objects().Get(id)->SetActive(fireClock >= start && fireClock < end);
-        };
-        burn("fire-pillar-a", 0.3f, 1.7f);
-        burn("fire-pillar-b", 0.8f, 2.2f);
-        burn("fire-pillar-c", 1.3f, 2.65f);
-        // The last pillar has a full-body-width waiting pocket before the breath.
-        // This clock starts on approach so the first breath always has its warning.
-        const bool close = GetPlayer().Bounds().x < 1160;
-        breathClock = close ? std::fmod(breathClock + dt, 1.8f) : 0;
-        Objects().Get("fire-breath")->SetActive(close && breathClock >= 0.3f && breathClock < 0.85f);
-        const auto *shelf = Objects().Get("fireplace-shelf");
-        const auto feet = GetPlayer().Bounds();
-        const auto plank = shelf->Bounds();
-        const bool standing = !IsDying() && shelf->IsActive() && GetPlayer().Grounded() &&
-            std::abs(feet.y + feet.height - plank.y) < 0.1f &&
-            feet.x + feet.width > plank.x && feet.x < plank.x + plank.width;
-        shelfSeconds = standing ? shelfSeconds + dt : 0;
-        Objects().Get("fireplace-shelf")->SetState(standing ? "cracking" : "idle");
-        if (shelfSeconds >= 0.9f) ShatterObject("fireplace-shelf", {153, 98, 72, 255}, 1170);
     }
 
     void Level0::UpdateEnvironment(float dt)
     {
-        if (checkpoint == CP::LivingRoom) UpdateFire(dt);
+        if (checkpoint != CP::LivingRoom) return;
+        fireClock = std::fmod(fireClock + dt, 3.6f);
+        const auto burn = [&](const char *id, float start) {
+            Objects().Get(id)->SetActive(fireClock >= start && fireClock < start + 1.1f);
+        };
+        burn("fire-pillar-a", 0.5f);
+        burn("fire-pillar-b", 1.25f);
+        burn("fire-pillar-c", 2.0f);
+        UpdateShelf(dt);
+        UpdateFireplace(dt);
     }
 
-    void Level0::DropFromAbove(const char *id, float x)
+    void Level0::UpdateFireplace(float dt)
     {
-        const auto *object = Objects().Get(id);
-        const float top = Camera().target.y - worldViewport.height / (2 * Camera().zoom);
-        PlaceObject(id, {x, top - object->Size().y - 24, object->Size().x, object->Size().y});
-        ActivateObject(id);
-        StartObjectFall(id);
+        for (const char *id : fireballIds)
+            if (Objects().IsActive(id) && Objects().Get(id)->Position().x > 568) DeactivateObject(id);
+        if (IsDying()) return;
+        if (!monsterAwake) {
+            if (GetPlayer().Bounds().x >= 388) return;
+            monsterAwake = true;
+            fireballCooldown = 0.7f;
+        }
+        fireballCooldown -= dt;
+        while (fireballCooldown <= 0) {
+            for (const char *id : fireballIds) {
+                auto *ball = Objects().Get(id);
+                if (ball->IsActive()) continue;
+                ball->SetPosition({352, 394});
+                ball->SetVelocity({132, 0});
+                ActivateObject(id);
+                break;
+            }
+            lastFireballAt = ElapsedSeconds();
+            fireballInBurst = (fireballInBurst + 1) % 3;
+            fireballCooldown += fireballInBurst == 0 ? 1.8f : 0.28f;
+        }
+        const bool spitting = lastFireballAt >= 0 && ElapsedSeconds() - lastFireballAt < 0.12f;
+        const bool charging = fireballInBurst != 0 || fireballCooldown <= 0.75f;
+        Objects().Get("fireplace")->SetState(spitting ? "spitting" : charging ? "warning" : "idle");
+    }
+
+    void Level0::UpdateShelf(float dt)
+    {
+        auto *shelf = Objects().Get("fireplace-shelf");
+        const auto body = GetPlayer().Bounds();
+        const auto plank = shelf->Bounds();
+        const bool supported = !IsDying() && shelf->IsActive() && GetPlayer().Grounded() &&
+            std::abs(body.y + body.height - plank.y) < 0.5f &&
+            body.x < plank.x + plank.width && body.x + body.width > plank.x;
+        // Load is cumulative: little hops don't magically repair a cracked board.
+        if (supported) shelfLoad += dt;
+        shelf->SetState(shelfLoad >= 1.2f ? "cracking" : "idle");
+        if (shelfLoad >= shelfLifetime && shelf->IsActive()) {
+            shelfFellAt = ElapsedSeconds();
+            DeactivateObject("fireplace-shelf");
+            ActivateObject("falling-shelf");
+            StartObjectFall("falling-shelf");
+        }
+    }
+
+    Level0::Door Level0::FocusedDoor() const
+    {
+        if (checkpoint != CP::Garage || !GetPlayer().Grounded() || IsDying()) return Door::None;
+        const auto body = GetPlayer().Bounds();
+        if (std::abs(body.y + body.height - 416) > 2) return Door::None;
+        const float feetX = body.x + body.width / 2;
+        if (feetX >= -248 && feetX <= -200) return Door::SideExit;
+        if (feetX >= -88 && feetX <= -24) return Door::GarageTrap;
+        if (feetX >= -128 && feetX <= -96) return Door::TrapDoor;
+        return Door::None;
+    }
+
+    InputFrame Level0::PlayerControls(const InputFrame &input) const
+    {
+        if (phase != Phase::Exploring) return {};
+        auto controls = input;
+        // W uses the real side exit. Elsewhere its jump binding stays intact.
+        if (FocusedDoor() == Door::SideExit && (input.up || input.climb)) controls.jump = false;
+        return controls;
+    }
+
+    void Level0::Notify(const char *text)
+    {
+        notification = text;
+        notificationUntil = ElapsedSeconds() + 2.8f;
     }
 
     void Level0::UpdateGarage(const InputFrame &input)
     {
-        if (ElapsedSeconds() >= garageDeadline) {
-            Fail("garage-timeout", "Took too long.");
-            return;
-        }
         const auto body = GetPlayer().Bounds();
-        if (input.interact && (CheckCollisionRecs(body, Objects().Get("garage-door")->Bounds()) ||
-                               CheckCollisionRecs(body, Objects().Get("doors-trap")->Bounds()))) {
-            Fail("side-room", "You actually tried it.");
-        } else if (CheckCollisionRecs(body, Objects().Get("exit-garage")->Bounds())) {
-            if (Objects().IsActive("exit-garage") && input.up) Level::OnTrigger(*Objects().Get("exit-garage"));
-            else if (input.interact && hasKey) {
-                ActivateObject("exit-garage");
-                Objects().Get("side-door")->SetState("open");
-            }
+        if (GetPlayer().Grounded() && body.x + body.width > 48 && body.x < 104 &&
+            std::abs(body.y + body.height - 371) < 0.5f) stoodOnCar = true;
+        if (stoodOnCar && !lightDropped && body.x + body.width < 40) {
+            lightDropped = true;
+            DeactivateObject("key-fixture");
+            ActivateObject("key-light");
+            StartObjectFall("key-light");
         }
+        switch (FocusedDoor()) {
+            case Door::GarageTrap:
+            case Door::TrapDoor:
+                exitQueued = false;
+                if (input.interact) {
+                    Objects().Get(FocusedDoor() == Door::GarageTrap ? "garage-door" : "doors-trap")->SetState("open");
+                    ActivateObject("side-gas");
+                    MutablePlayer().SetPosition({-144, 384});
+                    Fail("side-room", "Gas. More gas.");
+                }
+                break;
+            case Door::SideExit:
+                // A quick W press while the door opens is remembered. Moving
+                // away cancels it; the player never has to press W at a precise frame.
+                if (garageUnlocked && input.up) exitQueued = true;
+                else if (!garageUnlocked && input.interact) {
+                    if (!hasKey) Notify("Locked");
+                    else {
+                        garageUnlocked = true;
+                        doorOpenedAt = ElapsedSeconds();
+                        ActivateObject("exit-garage");
+                        Objects().Get("side-door")->SetState("open");
+                        notification.clear();
+                    }
+                }
+                if (exitQueued && ElapsedSeconds() - doorOpenedAt >= garageOpeningSeconds)
+                    Level::OnTrigger(*Objects().Get("exit-garage"));
+                break;
+            case Door::None: exitQueued = false; break;
+        }
+    }
+
+    void Level0::StartEntityScare()
+    {
+        phase = Phase::Jumpscare;
+        phaseStart = ElapsedSeconds();
+        entityUntil = phaseStart + entityScareSeconds;
+        Tell("");
+    }
+
+    void Level0::OnDeathUpdate(float dt)
+    {
+        UpdateEnvironment(dt);
     }
 
     void Level0::OnUpdate(float dt, const InputFrame &input)
     {
-        const float age = ElapsedSeconds() - phaseStart;
-        switch (phase) {
-            case Phase::Sleeping:
-                if (age >= 0.8f) {
-                    phase = Phase::Alarm;
-                    wakePrompt.Reset();
-                }
-                return;
-            case Phase::Alarm:
-                wakePrompt.Update(dt);
-                if (input.interact && ++presses == wakePresses) {
-                    phase = Phase::Briefing;
-                    DeactivateObject("sleeper");
-                    MutablePlayer().Reset(SafeSpawn(CP::Refreshed));
-                    MutablePlayer().EmptyStamina();
-                    briefing = Say({.text = "You're late. A/D to move. Space to jump. S to crouch. I'm in your head btw. Now MOVE. Bro, get up. GO."}, DialoguePolicy::Interrupt);
-                }
-                return;
-            case Phase::Briefing: return; // The typewriter's completion event starts the trap.
-            case Phase::Unsteady:
-                MutablePlayer().SetStaminaPercent(age / 10.0f);
-                if (age >= 10.0f) {
-                    phase = Phase::Exploring;
-                    SetCheckpoint(CP::Refreshed);
-                    MutablePlayer().Reset(RespawnPoint());
-                } else if (input.move != 0 || input.jump || input.duck) {
-                    Fail("bedroom-trip", "Bro can't even walk.");
-                }
-                return;
-            case Phase::Exploring: break;
+        if (phase == Phase::Sleeping) {
+            if (ElapsedSeconds() >= 0.8f) { phase = Phase::Alarm; wakePrompt.Reset(); }
+            return;
         }
-        const auto x = GetPlayer().Position().x;
-        if (checkpoint == CP::Bathroom && x >= 1965 && GetPlayer().Bounds().y < 430)
-            enteredVent = true;
-        if (enteredVent && !ventTrapDropped && checkpoint == CP::Bathroom && x < 1945) {
+        if (phase == Phase::Alarm) {
+            wakePrompt.Update(dt);
+            if (input.interact && ++presses >= wakePresses) {
+                phase = Phase::Recovering;
+                phaseStart = ElapsedSeconds();
+                DeactivateObject("sleeper");
+                MutablePlayer().Reset(SafeSpawn(CP::Refreshed));
+                MutablePlayer().EmptyStamina();
+                Tell("A/D to move. Space to jump. S to crouch.");
+            }
+            return;
+        }
+        if (phase == Phase::Jumpscare) {
+            if (ElapsedSeconds() - phaseStart >= entityKillDelay) Die("entity-backtrack");
+            return;
+        }
+        if (phase == Phase::Recovering) {
+            const float age = ElapsedSeconds() - phaseStart;
+            MutablePlayer().SetStaminaPercent(age / 10);
+            if (age >= 10) {
+                phase = Phase::Exploring;
+                SetCheckpoint(CP::Refreshed);
+                MutablePlayer().Reset(RespawnPoint());
+            } else if (input.move != 0 || input.jump || input.duck || input.climb) Die("bedroom-trip");
+            return;
+        }
+        const auto body = GetPlayer().Bounds();
+        if (body.x >= 680 && body.y + body.height <= 81) enteredVent = true;
+        if (enteredVent && !ventTrapDropped && body.x < 648 && body.y + body.height <= 112) {
             ventTrapDropped = true;
-            DropFromAbove("vent-anvil", x - 46);
+            ActivateObject("vent-anvil");
+            StartObjectFall("vent-anvil");
         }
-        if ((hallEntered && checkpoint == CP::Refreshed && x < 525) ||
-            (checkpoint == CP::Bathroom && x < 930) ||
-            (checkpoint == CP::LivingRoom && x > 1590) ||
-            (checkpoint == CP::Garage && x > 960)) {
-            Fail("backtrack", "Wrong way, genius.");
+        // Repositioning and returning through the previous room are safe. Only a
+        // sustained retreat deep into an earlier section calls the Entity.
+        const bool farBack = (checkpoint == CP::Refreshed && hallEntered && body.x < 96) ||
+            (checkpoint == CP::Bathroom && body.x < 176) ||
+            (checkpoint == CP::LivingRoom && body.x > 816) ||
+            (checkpoint == CP::Garage && body.x > 624);
+        backtrackSeconds = farBack ? backtrackSeconds + dt : 0;
+        if (backtrackSeconds >= backtrackGrace) {
+            StartEntityScare();
             return;
         }
         UpdateEnvironment(dt);

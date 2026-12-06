@@ -36,6 +36,13 @@ namespace rage {
         Reset(spawn);
     }
 
+    void Player::ResetCrouched(Vector2 standingSpawn, float height) {
+        Reset(standingSpawn);
+        bodyHeight = std::clamp(height, 1.0f, standingSize.y);
+        position.y += standingSize.y - bodyHeight;
+        crouching = bodyHeight < standingSize.y;
+    }
+
     void Player::Bounce(Vector2 launchVelocity) {
         velocity = launchVelocity;
         grounded = false;
