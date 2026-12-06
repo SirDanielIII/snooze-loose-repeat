@@ -6,9 +6,11 @@
 
 namespace rage::level3art {
 
-    void Hallway(const Resources &resources, float worldWidth, float hallX, float time);
+    void Hallway(const Resources &resources, float hallX, float time);
 
     void LectureHall(const Resources &resources, float hallX);
+    void Vent(float hallX);
+    void LectureRoom(const Resources &resources, float roomX, float worldWidth);
 
 
 

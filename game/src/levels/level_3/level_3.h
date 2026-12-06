@@ -25,6 +25,9 @@ namespace rage {
         bool StandingOnChair() const;
         bool PlayerBetween(float left, float right) const;
         bool InParkour() const;
+        bool InVent() const;
+        bool AboveObject(float x) const;
+        bool InLectureRoom() const;
         void UpdateDroppingAnvils(float dt);
         void ResetDroppingAnvils();
         void UpdateBirds(float dt);
@@ -33,6 +36,7 @@ namespace rage {
         bool BirdOnScreen(int i) const;
         void SubmitSprites(RenderQueue &queue, const Resources &resources) const override;
         void SendEntityToDoor();
+        void SendEntityToRoom();
 
         Vector2 entityPosition = {};
         Vector2 entityTarget = {};
@@ -44,7 +48,8 @@ namespace rage {
         float secondsSinceBookFell = 999.0f;
         float secondsSinceDeath = 999.0f;
 
-        float dropTimer = 0.0f;
+        float idleTimer = 0.0f;
+        Vector2 idleSpot = {0, 0};
         int dropNext = 0;
         std::array<bool, 4> dropTurned = {};
         std::array<float, 4> dropTargetX = {};

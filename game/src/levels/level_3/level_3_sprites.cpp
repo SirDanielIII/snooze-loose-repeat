@@ -4,7 +4,7 @@
 namespace rage {
     std::vector<SpriteAssignment> Level3Sprites() {
         return {
-            {"floor", "platform"},  // 3800 x 50
+            {"floor", "platform"},  // 4600 x 50
             {"spikes-1", "spikes"}, // 1150 x 75, thumbtack floor
             {"chair-*", "chair"},   // 40 x 30, just the seat
             {"table-*", "table"},   // 80 x 40
@@ -12,7 +12,7 @@ namespace rage {
             {"pillar-*", "pillar"}, // 75 x 150, textbook tower
             {"fall-*", "anvil"},    // 40 x 40, falling anvils
             // Phase 2
-            {"spikes-2", "spikes"}, // 1660 x 75
+            {"spikes-2", "spikes"}, // 1700 x 75
             {"drop-*", "anvil"},    // 40 x 40, anvils that change direction mid-air
         };
     }

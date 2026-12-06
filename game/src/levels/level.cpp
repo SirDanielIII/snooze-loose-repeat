@@ -454,7 +454,8 @@ namespace rage {
         const auto velocity = player.Velocity();
         if (velocity.x < 0) playerFacing = Facing::Left;
         else if (velocity.x > 0) playerFacing = Facing::Right;
-        if (player.Crouching()) playerAnimator.SetState(velocity.x != 0 ? "crouch_walk" : "crouch");
+        if (player.Climbing()) playerAnimator.SetState("climb");
+        else if (player.Crouching()) playerAnimator.SetState(velocity.x != 0 ? "crouch_walk" : "crouch");
         else if (!player.Grounded()) playerAnimator.SetState(velocity.y < 0 ? "jump" : "fall");
         else playerAnimator.SetState(velocity.x != 0 ? "walk" : "idle");
         playerAnimator.Update(dt);
@@ -468,6 +469,7 @@ namespace rage {
         if (!animation && state == "crouch_walk") animation = assets.Find(playerAssetId, "crouch");
         const bool hasCrouchAnimation = player.Crouching() && animation;
         if (!animation && state == "fall") animation = assets.Find(playerAssetId, "jump");
+        if (!animation && state == "climb") animation = assets.Find(playerAssetId, "jump");
         if (!animation) animation = assets.Find(playerAssetId, "idle");
         if (!animation) animation = assets.Find(playerAssetId, "");
         const Rectangle body = player.VisualBounds();

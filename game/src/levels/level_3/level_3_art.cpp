@@ -125,7 +125,7 @@ namespace rage::level3art {
         }
     }
 
-    void Hallway(const Resources &resources, float worldWidth, float hallX, float time) {
+    void Hallway(const Resources &resources, float hallX, float time) {
         // The wall fades from lighter to darker
         DrawRectangleGradientH(0, 0, static_cast<int>(hallX), 650, wallLight, wallDark);
         DrawRectangleRec({0, 562, hallX, 88}, panel);
@@ -144,7 +144,7 @@ namespace rage::level3art {
         Sign(resources, {2390, 392, 170, 26}, {57, 110, 142, 255}, "CISC 320 - 8:30 AM >");
         Window(2600, 395, true);
 
-        for (float x = 60; x < worldWidth; x += 340) CeilingLight(x);
+        for (float x = 60; x < hallX; x += 340) CeilingLight(x);
     }
 
     void LectureHall(const Resources &resources, float hallX) {
@@ -163,6 +163,47 @@ namespace rage::level3art {
         DrawRectangleRounded({doorX - 25, 462, doorW + 50, 40}, 0.2f, 4, {30, 38, 56, 255});
         TextCentred(resources, "LECTURE HALL 101", doorX + doorW / 2, 468, 12, RAYWHITE);
         TextCentred(resources, "IN SESSION", doorX + doorW / 2, 485, 10, {235, 120, 120, 255});
+    }
+
+    // The vent through the top of the lecture hall wall.
+    void Vent(float hallX) {
+        DrawRectangleRec({hallX, 300, 400, 80}, {22, 22, 30, 255});       // dark inside
+        DrawRectangleRec({hallX + 160, 300, 100, 40}, metalDark);         // low part you crouch under
+        DrawRectangleRec({hallX + 160, 336, 100, 4}, metal);
+        DrawRectangleRec({hallX, 300, 400, 4}, metal);                    // top edge
+        DrawRectangleRec({hallX, 376, 400, 4}, metal);                    // bottom edge
+        for (float x = hallX + 40; x < hallX + 400; x += 80) {
+            DrawCircle(static_cast<int>(x), 302, 1.5f, metalDark);       // rivets
+            DrawCircle(static_cast<int>(x), 378, 1.5f, metalDark);
+        }
+        // The grate fell off and is hanging from the opening.
+        DrawLineEx({hallX + 2, 304}, {hallX - 14, 372}, 4, metalDark);
+        for (float t = 0.2f; t < 1.0f; t += 0.2f)
+            DrawLineEx({hallX + 2 - 16 * t - 8, 304 + 68 * t}, {hallX + 2 - 16 * t + 8, 304 + 68 * t}, 2, metal);
+    }
+
+    // Inside the lecture hall, where you drop out of the vent.
+    void LectureRoom(const Resources &resources, float roomX, float worldWidth) {
+        const float width = worldWidth - roomX;
+        DrawRectangleGradientV(static_cast<int>(roomX), 296, static_cast<int>(width), 354, {58, 50, 44, 255}, {38, 32, 30, 255});
+        DrawRectangleRec({roomX, 296, width, 8}, trim);
+
+        // Chalkboard
+        DrawRectangleRec({roomX + 200, 380, 300, 110}, {44, 70, 56, 255});
+        DrawRectangleLinesEx({roomX + 200, 380, 300, 110}, 4, {120, 90, 60, 255});
+        TextCentred(resources, "CISC 320", roomX + 350, 400, 18, paper);
+        TextCentred(resources, "MIDTERM REVIEW", roomX + 350, 428, 12, paper);
+        TextCentred(resources, "8:30 AM", roomX + 350, 452, 12, {235, 120, 120, 255});
+
+        // Rows of seats
+        for (float x = roomX + 60; x < worldWidth - 60; x += 90) {
+            DrawRectangleRec({x, 600, 60, 10}, {96, 70, 52, 255});
+            DrawRectangleRec({x + 6, 610, 6, 40}, {70, 50, 40, 255});
+            DrawRectangleRec({x + 48, 610, 6, 40}, {70, 50, 40, 255});
+        }
+        // Your seat (the exit)
+        DrawRectangleRec({roomX + 640, 590, 70, 20}, {211, 133, 136, 255});
+        TextCentred(resources, "YOUR SEAT", roomX + 675, 566, 10, paper);
     }
 
     void Floor(Rectangle b) {

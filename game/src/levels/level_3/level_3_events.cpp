@@ -80,8 +80,8 @@ namespace rage {
                 .id = "anvil-swerve",
                 .condition = [this] { return anvilHasSwerved && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "HA! You thought anvils only fall STRAIGHT down?\n"
-                                 "These are honours anvils. They think for themselves.",
+                    Say({.text = "Standing still? In MY hallway? Bad idea.\n"
+                                 "Stop for three seconds and the anvils come looking for you.",
                          .effects = {.shakePixels = 1.0f, .holdSeconds = 2.5f, .fadeSeconds = 0.5f}});
                 }
             },
@@ -101,7 +101,8 @@ namespace rage {
                 .matchesNotification = [](const EventNotification &n) {
                     return n.topic == objectEvents::hazardHit && n.objectId.starts_with("drop-");
                 },
-                .repeatable = true
+                .repeatable = true,
+                .runDuringDeath = true
             },
             {
                 .id = "bird-1-arrives",
@@ -140,28 +141,52 @@ namespace rage {
                          .effects = {.holdSeconds = 2.5f, .fadeSeconds = 0.5f}});
                 }
             },
-            // Taunts as you get closer to the door.
+            // The Entity gets more nervous the closer you get.
             {
-                .id = "taunt-late",
-                .condition = [this] { return PlayerBetween(3000.0f, 3430.0f) && quietSeconds >= 0.5f && CanSay(); },
+                .id = "nervous-1",
+                .condition = [this] { return PlayerBetween(2150.0f, 3400.0f) && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "You will NEVER make it to 8:30!\n"
-                                 "I am the snooze button made flesh!",
-                         .effects = {.shakePixels = 2.0f, .holdSeconds = 2.5f, .fadeSeconds = 0.5f}});
+                    Say({.text = "Okay, okay. You can jump. Big deal.",
+                         .effects = {.holdSeconds = 1.5f, .fadeSeconds = 0.5f}});
                 }
             },
             {
-                .id = "taunt-end",
-                .condition = [this] { return PlayerBetween(3200.0f, 3430.0f) && quietSeconds >= 0.5f && CanSay(); },
+                .id = "nervous-2",
+                .condition = [this] { return PlayerBetween(2550.0f, 3400.0f) && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "Stop! STOP! I'm warning you!\n"
-                                 "...please?",
-                         .effects = {.shakePixels = 3.0f, .holdSeconds = 2.0f, .fadeSeconds = 0.5f}});
+                    Say({.text = "Hey, uh... why not take a little break?\nStanding still is REALLY nice.",
+                         .effects = {.shakePixels = 1.0f, .holdSeconds = 1.5f, .fadeSeconds = 0.5f}});
+                }
+            },
+            {
+                .id = "nervous-3",
+                .condition = [this] { return PlayerBetween(2850.0f, 3400.0f) && quietSeconds >= 0.3f && CanSay(); },
+                .execute = [this] {
+                    Say({.text = "Y-you'll NEVER make it to 8:30!\nI am the snooze button made flesh! ...I think.",
+                         .effects = {.shakePixels = 2.0f, .holdSeconds = 1.5f, .fadeSeconds = 0.5f}});
+                }
+            },
+            {
+                .id = "nervous-4",
+                .condition = [this] { return PlayerBetween(3150.0f, 3400.0f) && quietSeconds >= 0.3f && CanSay(); },
+                .execute = [this] {
+                    Say({.text = "Stop getting closer! I mean it!\nThe door's locked anyway! HA!",
+                         .effects = {.shakePixels = 3.0f, .holdSeconds = 1.5f, .fadeSeconds = 0.5f}});
+                }
+            },
+            {
+                // You climb into the vent and the Entity flies into the lecture hall.
+                .id = "vent",
+                .condition = [this] { return InVent(); },
+                .execute = [this] {
+                    SendEntityToRoom();
+                    Say({.text = "The VENT?! Who goes through the VENT?!\nStop! STOP! ...please?",
+                         .effects = {.shakePixels = 3.0f, .holdSeconds = 2.0f, .fadeSeconds = 0.5f}}, DialoguePolicy::Interrupt);
                 }
             },
             {
                 .id = "entity-confront",
-                .condition = [this] { return GetPlayer().Position().x >= 3430.0f; },
+                .condition = [this] { return InLectureRoom(); },
                 .execute = [this] {
                     Say({.text = "Wait. Please wait. I've been trying to stop you this whole time.\n"
                                  "If you go in there and actually focus... I disappear.",
@@ -193,7 +218,8 @@ namespace rage {
                     secondsSinceDeath = 0.0f;
                 },
                 .matchesNotification = [](const EventNotification &n) { return n.topic == objectEvents::hazardHit; },
-                .repeatable = true
+                .repeatable = true,
+                .runDuringDeath = true // the death animation is playing when you get hit
             },
         };
     }

@@ -101,7 +101,7 @@ An animation listed in Game Data without a PNG draws a translucent box at its Fr
 
 ### Player
 
-The player uses Asset ID `player_character` and the states `idle`, `walk`, `jump` (rising), `fall`, `crouch` and `crouch_walk`. Name the animations `player_idle`, `player_walk`, `player_jump` and `player_fall`, or anything ending in `_<state>` with that Asset ID. A missing `fall` uses `jump`; `crouch_walk` can use `crouch`. If crouch art is unavailable, standing art is compressed to the crouch height. Other missing states fall back to idle or the first available animation. Draw the art facing right with Faces = `right`; it is mirrored when the player moves left. With no `player_character` rows, the original drawing is used at the collision-box size.
+The player uses Asset ID `player_character` and the states `idle`, `walk`, `jump` (rising), `fall`, `crouch`, `crouch_walk` and `climb` (Level 2 wall climbing). Name the animations `player_idle`, `player_walk`, `player_jump` and `player_fall`, or anything ending in `_<state>` with that Asset ID. A missing `fall` uses `jump`; `crouch_walk` can use `crouch`; a missing `climb` uses `jump`. If crouch art is unavailable, standing art is compressed to the crouch height. Other missing states fall back to idle or the first available animation. Draw the art facing right with Faces = `right`; it is mirrored when the player moves left. With no `player_character` rows, the original drawing is used at the collision-box size.
 
 Sprite size does not change collision. The shared packaged standing collision box is 30 × 44 world pixels; Level 0 overrides it to 16 × 32, or 16 × 16 while crouching. Collision tuning is independent of art. The player sprite is anchored at the visual feet (bottom-centre).
 

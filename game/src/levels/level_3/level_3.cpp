@@ -25,10 +25,10 @@ namespace rage {
             },
             .accent = {211, 133, 136, 255},
             .backdrop = ArtId::Level3,
-            .world = {0, 0, 3800, 700},
+            .world = {0, 0, 4600, 700},
             .spawn = {100, 606},
             .objects = {
-                {.id = "floor", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 650}, .size = {3800, 50}, .assetId = "platform"},
+                {.id = "floor", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 650}, .size = {4600, 50}, .assetId = "platform"},
                 // Phase 1
                  {.id = "spikes-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {330, 640}, .size = {1150, 75}, .assetId = "spikes"},
                 {.id = "table-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {250, 610}, .size = {80, 40}, .assetId = "table"},
@@ -46,7 +46,7 @@ namespace rage {
                 // Phase 2
 
                 {.id = "checkpoint-1", .type = ObjectType::Trigger, .collision = CollisionType::Trigger, .position = {1515, 606}, .size = {40, 44}},
-                {.id = "spikes-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {1700, 640}, .size = {1660, 75}, .assetId = "spikes"}, // ends at 3360, before the door
+                {.id = "spikes-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {1700, 640}, .size = {1700, 75}, .assetId = "spikes"}, // ends at the lecture hall wall
                 {.id = "book-5", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {1655, 560}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
                 {.id = "drop-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
                 {.id = "drop-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
@@ -62,17 +62,23 @@ namespace rage {
                 {.id = "book-8", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2040, 445}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
                 {.id = "table-5", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2090, 505}, .size = {80, 40}, .assetId = "table"},
                 {.id = "book-9", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2240, 460}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
-                {.id = "chair-5", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2335, 520}, .size = {40, 30}, .assetId = "chair"},
-                {.id = "book-10", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2430, 450}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
+                {.id = "book-10", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2390, 440}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
                 {.id = "table-6", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2520, 500}, .size = {80, 40}, .assetId = "table"},
                 {.id = "book-11", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2670, 540}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
                 {.id = "chair-6", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2760, 480}, .size = {40, 30}, .assetId = "chair"},
                 {.id = "book-12", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2860, 430}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
-                {.id = "table-7", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2950, 480}, .size = {80, 40}, .assetId = "table"},
-                {.id = "book-13", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3090, 420}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
-                {.id = "book-14", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3180, 500}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
-                {.id = "chair-7", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3270, 450}, .size = {40, 30}, .assetId = "chair"},
-                {.id = "exit-lecture-hall", .type = ObjectType::Trigger, .collision = CollisionType::Trigger, .position = {3500, 530}, .size = {70, 120}, .active = false},
+                {.id = "book-13", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {2990, 440}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
+                {.id = "chair-7", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3110, 470}, .size = {40, 30}, .assetId = "chair"},
+                {.id = "book-14", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3230, 450}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
+                {.id = "chair-8", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3340, 420}, .size = {40, 30}, .assetId = "chair"}, // jump into the vent from here
+
+                // The vent through the lecture hall wall (no assetId = invisible, the art is drawn in level_3_art.cpp)
+                {.id = "hall-wall", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3400, 380}, .size = {400, 270}},
+                {.id = "vent-roof", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3400, 290}, .size = {400, 10}},
+                {.id = "vent-low", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3560, 300}, .size = {100, 40}}, // crouch to get under
+
+                // Inside the lecture hall
+                {.id = "exit-lecture-hall", .type = ObjectType::Trigger, .collision = CollisionType::Trigger, .position = {4440, 530}, .size = {70, 120}, .active = false},
 
                 {.id = "fall-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, 0}, .size = {40, 40}, .velocity = {0, 700}, .range = {0, 610}, .falls = true, .assetId = "anvil", .active = false},
                 {.id = "fall-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, 0}, .size = {40, 40}, .velocity = {0, 700}, .range = {0, 610}, .falls = true, .assetId = "anvil", .active = false},
@@ -97,7 +103,9 @@ namespace rage {
         constexpr float entityHeight = 130.0f;
         constexpr Vector2 entityStart = {640.0f, 480.0f};
         constexpr Vector2 entityPillarSpot = {1745.0f, 470.0f};
-        constexpr Vector2 entityDoorSpot = {3380.0f, 470.0f};
+        constexpr Vector2 entityDoorSpot = {3300.0f, 470.0f};
+        constexpr Vector2 entityRoomSpot = {4250.0f, 500.0f};
+        constexpr float hallX = 3400.0f;
         constexpr float entityLeaveTime = 4.0f;
         constexpr float entitySpeed = 450.0f;
         constexpr int bookCount = 14;
@@ -108,12 +116,13 @@ namespace rage {
         constexpr float fallObjectSize = 40.0f;
         constexpr float fallDuration = 610.0f / 700.0f;
         constexpr int fallPoolSize = 3;
-        constexpr float fallPattern[] = {430, 545, 675, 850, 1020, 1125, 1235, 1335, 1450};
-        constexpr int fallPatternCount = 9;
+        constexpr float firstFallX = 430.0f;
+        constexpr float lastFallX = 1450.0f;
         std::string FallId(int i) { return "fall-" + std::to_string(i + 1); }
         constexpr float phase2Start = 1580.0f;
         constexpr float phase2End = 3360.0f;
-        constexpr float dropInterval = 1.8f;
+        constexpr float idleSeconds = 3.0f;
+        constexpr float idleRange = 40.0f;
         constexpr int dropPoolSize = 4;
         constexpr float dropTurnAbove = 180.0f;
         constexpr float dropMaxSwerve = 80.0f;
@@ -184,9 +193,10 @@ namespace rage {
     // Background and the Entity.
     void Level3::DrawWorld(const Resources &resources) const {
 
-        const float hallX = Definition().world.width - 400;
-        level3art::Hallway(resources, Definition().world.width, hallX, ElapsedSeconds());
+        level3art::Hallway(resources, hallX, ElapsedSeconds());
         level3art::LectureHall(resources, hallX);
+        level3art::Vent(hallX);
+        level3art::LectureRoom(resources, hallX + 400, Definition().world.width);
         if (!entityVisible) return;
         const float bob = std::sin(ElapsedSeconds() * 2.0f) * 8.0f;
         float panic = 0.0f;
@@ -269,7 +279,18 @@ namespace rage {
         const int slot = fallIndex % fallPoolSize;
         if (GameObject *object = Objects().Get(FallId(slot))) {
             object->Reset();
-            object->SetPosition({fallPattern[fallIndex % fallPatternCount] - fallObjectSize / 2, object->Position().y});
+            // The first anvil always falls in the same spot, the rest fall
+            // in a random spot near you that isn't above a table, chair, book or the pillar.
+            float x = firstFallX;
+            if (fallIndex > 0) {
+                for (int tries = 0; tries < 20; ++tries) {
+                    x = GetPlayer().Position().x + GetRandomValue(-60, 220);
+                    x = std::clamp(x, firstFallX, lastFallX);
+                    if (!AboveObject(x)) break;
+                }
+                if (AboveObject(x)) return; // no clear spot this time, skip this anvil
+            }
+            object->SetPosition({x - fallObjectSize / 2, object->Position().y});
             object->SetActive(true);
             StartObjectFall(FallId(slot));
             fallAge[slot] = 0.0f;
@@ -285,22 +306,28 @@ namespace rage {
             if (GameObject *object = Objects().Get(FallId(i))) object->Reset();
         }
     }
-    // Phase 2 anvils: drop near you, then turn toward you mid-air.
+    // Phase 2 anvils: if you stay in one spot for 3 seconds, one drops on you
+    // and turns toward you mid-air.
     void Level3::UpdateDroppingAnvils(float dt) {
         const Rectangle player = GetPlayer().Bounds();
         const float playerX = player.x + player.width / 2;
         const float playerTop = player.y;
 
+        // Moving far enough away from the spot restarts the idle timer.
+        if (std::abs(playerX - idleSpot.x) > idleRange || std::abs(playerTop - idleSpot.y) > idleRange) {
+            idleSpot = {playerX, playerTop};
+            idleTimer = 0.0f;
+        }
+
         if (PlayerBetween(phase2Start, phase2End)) {
-            dropTimer += dt;
-            if (dropTimer >= dropInterval) {
-                dropTimer = 0.0f;
+            idleTimer += dt;
+            if (idleTimer >= idleSeconds) {
+                idleTimer = 0.0f;
                 const int slot = dropNext;
                 dropNext = (dropNext + 1) % dropPoolSize;
                 if (GameObject *anvil = Objects().Get(DropId(slot))) {
-                    const float x = playerX + GetRandomValue(-200, 200);
                     anvil->Reset();
-                    anvil->SetPosition({x - 20, playerTop - 420});
+                    anvil->SetPosition({playerX - 20, playerTop - 420});
                     anvil->SetActive(true);
                     StartObjectFall(DropId(slot));
                     dropTurned[slot] = false;
@@ -330,7 +357,8 @@ namespace rage {
     }
 
     void Level3::ResetDroppingAnvils() {
-        dropTimer = 0.0f;
+        idleTimer = 0.0f;
+        idleSpot = {0, 0};
         dropNext = 0;
         dropTurned.fill(false);
         for (int i = 0; i < dropPoolSize; ++i) {
@@ -439,8 +467,36 @@ namespace rage {
         entityTarget = entityDoorSpot;
     }
 
+    void Level3::SendEntityToRoom() {
+        entityTarget = entityRoomSpot;
+    }
+
     bool Level3::InParkour() const {
         return GetPlayer().Position().x < 1480.0f;
+    }
+
+    // True if an anvil falling at x would land on one of the Phase 1 objects.
+    bool Level3::AboveObject(float x) const {
+        const char *ids[] = {"table-1", "table-2", "table-3", "chair-1", "chair-2", "chair-3",
+                             "book-1", "book-2", "book-3", "book-4", "pillar-1"};
+        for (const char *id : ids) {
+            const GameObject *object = Objects().Get(id);
+            if (!object) continue;
+            const Rectangle b = object->CollisionBounds();
+            if (x + fallObjectSize / 2 > b.x - 5 && x - fallObjectSize / 2 < b.x + b.width + 5) return true;
+        }
+        return false;
+    }
+
+    // Inside the vent through the lecture hall wall.
+    bool Level3::InVent() const {
+        const Vector2 position = GetPlayer().Position();
+        return position.x >= hallX - 5 && position.x < hallX + 400 && position.y < 380.0f;
+    }
+
+    // Standing on the floor inside the lecture hall.
+    bool Level3::InLectureRoom() const {
+        return GetPlayer().Position().x >= hallX + 410 && GetPlayer().Grounded();
     }
 
     bool Level3::PlayerBetween(float left, float right) const {
