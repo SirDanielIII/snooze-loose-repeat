@@ -1,7 +1,7 @@
 Animation ID,Asset ID,File Name,Frame Width (px),Frame Height (px),Frames,Frames per Row,FPS,Loops,Pivot,Faces,Layer,Notes
-player_idle,player_character,male_character.png,16,32,1,,,,bottom-centre,,Middle,test sprite
-bird_fly,bird,,19,14,1,,,,centre,right,Middle,Shared Level 1 and Level 2 bird; add a PNG when ready
-bird_swoop,bird,,19,14,1,,,,centre,right,Middle,Optional Level 2 swoop art
+player_idle,player_character,male_character2.png,16,32,1,,,,bottom-centre,,Middle,test sprite
+bird_fly,bird,bird.png,19,14,2,,6,Yes,centre,left,Middle,Shared Level 1 and Level 2 bird; add a PNG when ready
+bird_swoop,bird,bird.png,19,14,2,,6,Yes,centre,left,Middle,Optional Level 2 swoop art
 menu_main_idle,menu_main,menus/main.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background
 menu_settings_idle,menu_settings,menus/settings.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background
 menu_level_select_idle,menu_level_select,menus/stage_select.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background
@@ -11,7 +11,34 @@ menu_preview_level_0_idle,menu_preview_level_0,menus/previews/level_0.png,1920,1
 menu_preview_level_1_idle,menu_preview_level_1,menus/previews/level_1.png,1920,1080,1,,,,centre,,UI,Level preview 16:9
 menu_preview_level_2_idle,menu_preview_level_2,menus/previews/level_2.png,1920,1080,1,,,,centre,,UI,Level preview 16:9
 menu_preview_level_3_idle,menu_preview_level_3,menus/previews/level_3.png,1920,1080,1,,,,centre,,UI,Level preview 16:9
+player_walk,player_character,player_walk.png,16,32,4,,8,Yes,bottom-centre,right,Middle,
+player_jump,player_character,player_jump.png,16,32,5,,10,No,bottom-centre,right,Middle,
+player_crouch,player_character,player_crouch.png,16,32,1,,,,bottom-centre,right,Middle,
+player_fall,player_character,player_fall.png,16,32,3,,6,No,bottom-centre,right,Middle,
 menu_cover_idle,menu_cover,menus/cover_image.png,144,192,1,,,,centre,,UI,Main menu cover art
+trash-can,trash_can,trash_can.png,32,32,1,,,,centre,,Middle,
+hydrant,hydrant,hydrant.png,32,32,1,,,,centre,,Middle,
+car-1,car,car1.png,60,26,1,,,,centre,left,Middle,
+car-2,car,car2.png,60,26,1,,,,centre,left,Middle,
+car-3,car,car3.png,60,26,1,,,,centre,left,Middle,
+chicken,chicken,chicken.png,16,16,4,,8,Yes,centre,right,Middle,
+sidewalk,sidewalk,sidewalk.png,290,62,1,,,,centre,,Background,
+road,road,road.png,1230,60,1,,,,centre,,Background,
+traffic_light_green,traffic_light,traffic_light_green.png,16,95,1,,,,centre,,Middle,
+traffic_light_red,traffic_light,traffic_light_red.png,16,95,1,,,,centre,,Middle,
+underpass-road,underpass_road,underpass_road.png,120,66,1,,,,centre,,Background,
+sign-school,sign_school,sign_school.png,41,66,1,,,,centre,,Middle,
+sign-wrong-way,sign_wrong_way,sign_wrong_way.png,50,65,1,,,,centre,,Middle,
+sign-chicken,sign_chicken,sign_chicken.png,73,17,1,,,,centre,,Middle,
+crash-blast,crash_blast,crash_blast.png,140,140,5,,10,No,centre,,Middle,
+sky-cloud-1,cloud,cloud.png,100,16,1,,,,centre,,Middle,
+gas-puff,gas_puff,gas_puff.png,93,81,5,,10,No,centre,,Middle,
+sign-duck,sign_duck,sign_duck.png,66,11,1,,,,centre,,Middle,
+cable_idle,cable,cable_idle.png,120,6,1,,,,centre,,Middle,
+cable_warning,cable,cable_warning.png,120,6,1,,,,centre,,Middle,
+cable_live,cable,cable_live.png,120,6,1,,,,centre,,Middle,
+flying_pig,flying_pig,flying_pig.png,61,26,3,,6,Yes,centre,,Middle,
+falling_star,falling_star,falling_star.png,17,41,1,,,,centre,,Middle,
 kitchen_chair_idle,kitchen_chair,sideways_wooden_chair.png,16,32,1,,,,bottom-centre,,Middle,Level 0 kitchen chair (sideways view)
 kitchen_chair_front_idle,kitchen_chair_front,forward_wooden_chair.png,16,32,1,,,,bottom-centre,,Middle,Level 0 front-facing kitchen chair
 laundry_idle,laundry,small_clothes_pile.png,16,16,1,,,,bottom-centre,,Middle,Level 0 laundry piles
