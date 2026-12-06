@@ -1,123 +1,162 @@
-Animation ID,Asset ID,File Name,Frame Width (px),Frame Height (px),Frames,Frames per Row,FPS,Loops,Pivot,Faces,Layer,Notes
-player_idle,player_character,male_character2.png,16,32,1,,,,bottom-centre,right,Middle,test sprite
-bird_fly,bird,bird.png,19,14,2,,6,Yes,centre,left,Middle,Shared Level 1 and Level 2 bird; add a PNG when ready
-bird_swoop,bird,bird.png,19,14,2,,6,Yes,centre,left,Middle,Optional Level 2 swoop art
-menu_main_idle,menu_main,menus/main.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background
-menu_settings_idle,menu_settings,menus/settings.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background
-menu_level_select_idle,menu_level_select,menus/stage_select.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background
-menu_pause_idle,menu_pause,menus/pause.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background
-menu_pause_sprite_idle,menu_pause_sprite,menus/pause_sprite.png,1920,1440,1,,,,centre,,UI,Transparent pause artwork 4:3
-menu_preview_level_0_idle,menu_preview_level_0,menus/previews/level_0.png,1920,1080,1,,,,centre,,UI,Level preview 16:9
-menu_preview_level_1_idle,menu_preview_level_1,menus/previews/level_1.png,1920,1080,1,,,,centre,,UI,Level preview 16:9
-menu_preview_level_2_idle,menu_preview_level_2,menus/previews/level_2.png,1920,1080,1,,,,centre,,UI,Level preview 16:9
-menu_preview_level_3_idle,menu_preview_level_3,menus/previews/level_3.png,1920,1080,1,,,,centre,,UI,Level preview 16:9
-player_walk,player_character,player_walk.png,16,32,4,,8,Yes,bottom-centre,right,Middle,
-player_jump,player_character,player_jump.png,16,32,5,,10,No,bottom-centre,right,Middle,
-player_crouch,player_character,player_crouch.png,16,32,1,,,,bottom-centre,right,Middle,
-player_fall,player_character,player_fall.png,16,32,3,,6,No,bottom-centre,right,Middle,
-menu_cover_idle,menu_cover,menus/cover_image.png,144,192,1,,,,centre,,UI,Main menu cover art
-trash-can,trash_can,trash_can.png,32,32,1,,,,centre,,Middle,
-hydrant,hydrant,hydrant.png,32,32,1,,,,centre,,Middle,
-car-1,car,car1.png,60,26,1,,,,centre,left,Middle,
-car-2,car,car2.png,60,26,1,,,,centre,left,Middle,
-car-3,car,car3.png,60,26,1,,,,centre,left,Middle,
-chicken,chicken,chicken.png,16,16,4,,8,Yes,centre,right,Middle,
-sidewalk,sidewalk,sidewalk.png,290,62,1,,,,centre,,Background,
-road,road,road.png,1230,60,1,,,,centre,,Background,
-traffic_light_green,traffic_light,traffic_light_green.png,16,95,1,,,,centre,,Middle,
-traffic_light_red,traffic_light,traffic_light_red.png,16,95,1,,,,centre,,Middle,
-underpass-road,underpass_road,underpass_road.png,120,66,1,,,,centre,,Background,
-sign-school,sign_school,sign_school.png,41,66,1,,,,centre,,Middle,
-sign-wrong-way,sign_wrong_way,sign_wrong_way.png,50,65,1,,,,centre,,Middle,
-sign-chicken,sign_chicken,sign_chicken.png,73,17,1,,,,centre,,Middle,
-crash-blast,crash_blast,crash_blast.png,140,140,5,,10,No,centre,,Middle,
-sky-cloud-1,cloud,cloud.png,100,16,1,,,,centre,,Middle,
-gas-puff,gas_puff,gas_puff.png,93,81,5,,10,No,centre,,Middle,
-sign-duck,sign_duck,sign_duck.png,66,11,1,,,,centre,,Middle,
-cable_idle,cable,cable_idle.png,120,6,1,,,,centre,,Middle,
-cable_warning,cable,cable_warning.png,120,6,1,,,,centre,,Middle,
-cable_live,cable,cable_live.png,120,6,1,,,,centre,,Middle,
-flying_pig,flying_pig,flying_pig.png,61,26,3,,6,Yes,centre,,Middle,
-falling_star,falling_star,falling_star.png,17,41,1,,,,centre,,Middle,
-kitchen_chair_idle,kitchen_chair,sideways_wooden_chair.png,16,32,1,,,,bottom-centre,,Middle,Level 0 kitchen chair (sideways view)
-kitchen_chair_front_idle,kitchen_chair_front,forward_wooden_chair.png,16,32,1,,,,bottom-centre,,Middle,Level 0 front-facing kitchen chair
-laundry_idle,laundry,small_clothes_pile.png,16,16,1,,,,bottom-centre,,Middle,Level 0 laundry piles
-table_idle,table,small_table.png,32,16,1,,,,top-left,,Middle,Level 0 kitchen table; top-left so the tabletop lines up with the ledge you stand on
-the_entity_idle,the_entity,the_entity.png,32,48,1,,,,bottom-centre,,Middle,The Entity appears when the player wakes in Level 0
-parked_car_idle,parked_car,car_front.png,48,32,1,,,,bottom-centre,,Middle,Level 0 garage cars (red car seen from the front)
-dishwasher_idle,dishwasher,kitchen_dishwasher.png,32,32,1,,,,bottom-centre,,Middle,Level 0 dishwasher
-island_idle,island,kitchen_double_cabinet.png,32,32,1,,,,bottom-centre,,Middle,Level 0 kitchen island (double cabinet)
-counter_idle,counter,kitchen_double_counter.png,32,32,1,,,,bottom-centre,,Middle,Level 0 kitchen counter (double counter)
-microwave_idle,microwave,kitchen_microwave.png,32,16,1,,,,bottom-centre,,Middle,Level 0 microwave
-stove_idle,stove,kitchen_stove.png,32,32,1,,,,bottom-centre,,Middle,Level 0 stove
-kitchen_cabinet_idle,kitchen_cabinet,kitchen_single_cabinet.png,16,32,1,,,,bottom-centre,,Middle,Level 0 wall cabinet
-kitchen_sink_idle,kitchen_sink,kitchen_sink.png,48,32,1,,,,bottom-centre,,Middle,Level 0 kitchen sink counter
-toilet_idle,toilet,bathroom_toilet.png,16,32,1,,,,bottom-centre,,Middle,Level 0 toilet
-bath_sink_idle,bath_sink,bathroom_sink.png,32,32,1,,,,bottom-centre,,Middle,Level 0 bathroom sink
-shower_idle,shower,bathroom_shower.png,32,64,1,,,,bottom-centre,,Middle,Level 0 shower
-bath_shelf_idle,bath_shelf,bathroom_shelf.png,32,16,1,,,,bottom-centre,,Middle,Level 0 bathroom shelf
-towels_idle,towels,bathroom_towels.png,32,32,1,,,,top-left,,Foreground,Level 0 towels under the vent step; drawn in front of the player so you pass behind them
-fridge_idle,fridge,kitchen_fridge.png,32,48,1,,,,bottom-centre,,Middle,Level 0 fridge
-ceiling_light_idle,ceiling_light,ceiling_light.png,24,6,1,,,,top-left,,Middle,Level 0 falling ceiling lights
-toaster_idle,toaster,kitchen_toaster.png,12,10,1,,,,bottom-centre,,Middle,Level 0 toaster
-anvil_idle,anvil,falling_anvil.png,36,16,1,,,,bottom-centre,,Middle,Falling anvil (Level 0 vent; also Level 3)
-student_bed_idle,student_bed,bedroom_bed.png,48,32,3,,,,bottom-centre,,Middle,Level 0 bed; frames: eyes closed, eyes open, empty (picked in code)
-fireplace_monster_idle,fireplace_monster,fireplace_monster.png,48,48,2,,,,bottom-centre,,Middle,Level 0 fireplace monster: two breathing frames, alternated in code
+Animation ID,Asset ID,File Name,Frame Width (px),Frame Height (px),Frames,Frames per Row,FPS,Loops,Pivot,Faces,Layer,Notes,,,
+player_idle,player_character,male_character2.png,16,32,1,,,,bottom-centre,right,Middle,test sprite,,,
+bird_fly,bird,bird.png,19,14,2,,6,Yes,centre,left,Middle,Shared Level 1 and Level 2 bird; add a PNG when ready,,,
+bird_swoop,bird,bird.png,19,14,2,,6,Yes,centre,left,Middle,Optional Level 2 swoop art,,,
+menu_main_idle,menu_main,menus/main.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background,,,
+menu_settings_idle,menu_settings,menus/settings.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background,,,
+menu_level_select_idle,menu_level_select,menus/stage_select.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background,,,
+menu_pause_idle,menu_pause,menus/pause.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background,,,
+menu_pause_sprite_idle,menu_pause_sprite,menus/pause_sprite.png,1920,1440,1,,,,centre,,UI,Transparent pause artwork 4:3,,,
+menu_preview_level_0_idle,menu_preview_level_0,menus/previews/level_0.png,1920,1080,1,,,,centre,,UI,Level preview 16:9,,,
+menu_preview_level_1_idle,menu_preview_level_1,menus/previews/level_1.png,1920,1080,1,,,,centre,,UI,Level preview 16:9,,,
+menu_preview_level_2_idle,menu_preview_level_2,menus/previews/level_2.png,1920,1080,1,,,,centre,,UI,Level preview 16:9,,,
+menu_preview_level_3_idle,menu_preview_level_3,menus/previews/level_3.png,1920,1080,1,,,,centre,,UI,Level preview 16:9,,,
+player_walk,player_character,player_walk.png,16,32,4,,8,Yes,bottom-centre,right,Middle,,,,
+player_jump,player_character,player_jump.png,16,32,5,,10,No,bottom-centre,right,Middle,,,,
+player_crouch,player_character,player_crouch.png,16,32,1,,,,bottom-centre,right,Middle,,,,
+player_fall,player_character,player_fall.png,16,32,3,,6,No,bottom-centre,right,Middle,,,,
+menu_cover_idle,menu_cover,menus/cover_image.png,144,192,1,,,,centre,,UI,Main menu cover art,,,
+trash-can,trash_can,trash_can.png,32,32,1,,,,centre,,Middle,,,,
+hydrant,hydrant,hydrant.png,32,32,1,,,,centre,,Middle,,,,
+car-1,car_1,car1.png,60,26,1,,,,centre,left,Middle,,,,
+car-2,car_2,car2.png,60,26,1,,,,centre,left,Middle,,,,
+car-3,car_3,car3.png,60,26,1,,,,centre,left,Middle,,,,
+car-4,car_4,car1.png,60,26,1,,,,centre,left,Middle,,,,
+car-5,car_5,car2.png,60,26,1,,,,centre,left,Middle,,,,
+chicken,chicken,chicken.png,16,16,4,,8,Yes,centre,right,Middle,,,,
+sidewalk,sidewalk,sidewalk.png,290,62,1,,,,centre,,Background,,,,
+road,road,road.png,1230,60,1,,,,centre,,Background,,,,
+traffic_light_green,traffic_light,traffic_light_green.png,16,95,1,,,,centre,,Middle,,,,
+traffic_light_red,traffic_light,traffic_light_red.png,16,95,1,,,,centre,,Middle,,,,
+underpass-road,underpass_road,underpass_road.png,120,66,1,,,,centre,,Background,,,,
+sign-school,sign_school,sign_school.png,41,66,1,,,,centre,,Middle,,,,
+sign-wrong-way,sign_wrong_way,sign_wrong_way.png,50,65,1,,,,centre,,Middle,,,,
+sign-chicken,sign_chicken,sign_chicken.png,73,17,1,,,,centre,,Middle,,,,
+crash-blast,crash_blast,crash_blast.png,140,140,5,,10,No,centre,,Middle,,,,
+sky-cloud-1,cloud,cloud.png,100,16,1,,,,centre,,Middle,,,,
+gas-puff,gas_puff,gas_puff.png,93,81,5,,10,No,centre,,Middle,,,,
+sign-duck,sign_duck,sign_duck.png,66,11,1,,,,centre,,Middle,,,,
+cable_idle,cable,cable_idle.png,120,6,1,,,,centre,,Middle,,,,
+cable_warning,cable,cable_warning.png,120,6,1,,,,centre,,Middle,,,,
+cable_live,cable,cable_live.png,120,6,1,,,,centre,,Middle,,,,
+flying_pig,flying_pig,flying_pig.png,61,26,3,,6,Yes,centre,,Middle,,,,
+falling_star,falling_star,falling_star.png,17,41,1,,,,centre,,Middle,,,,
+kitchen_chair_idle,kitchen_chair,sideways_wooden_chair.png,16,32,1,,,,bottom-centre,,Middle,Level 0 kitchen chair (sideways view),,,
+kitchen_chair_front_idle,kitchen_chair_front,forward_wooden_chair.png,16,32,1,,,,bottom-centre,,Middle,Level 0 front-facing kitchen chair,,,
+laundry_idle,laundry,small_clothes_pile.png,16,16,1,,,,bottom-centre,,Middle,Level 0 laundry piles,,,
+table_idle,table,small_table.png,32,16,1,,,,top-left,,Middle,Level 0 kitchen table; top-left so the tabletop lines up with the ledge you stand on,,,
+the_entity_idle,the_entity,the_entity.png,32,48,1,,,,bottom-centre,,Middle,The Entity appears when the player wakes in Level 0,,,
+parked_car_idle,parked_car,car_front.png,48,32,1,,,,bottom-centre,,Middle,Level 0 garage cars (red car seen from the front),,,
+dishwasher_idle,dishwasher,kitchen_dishwasher.png,32,32,1,,,,bottom-centre,,Middle,Level 0 dishwasher,,,
+island_idle,island,kitchen_double_cabinet.png,32,32,1,,,,bottom-centre,,Middle,Level 0 kitchen island (double cabinet),,,
+counter_idle,counter,kitchen_double_counter.png,32,32,1,,,,bottom-centre,,Middle,Level 0 kitchen counter (double counter),,,
+microwave_idle,microwave,kitchen_microwave.png,32,16,1,,,,bottom-centre,,Middle,Level 0 microwave,,,
+stove_idle,stove,kitchen_stove.png,32,32,1,,,,bottom-centre,,Middle,Level 0 stove,,,
+kitchen_cabinet_idle,kitchen_cabinet,kitchen_single_cabinet.png,16,32,1,,,,bottom-centre,,Middle,Level 0 wall cabinet,,,
+kitchen_sink_idle,kitchen_sink,kitchen_sink.png,48,32,1,,,,bottom-centre,,Middle,Level 0 kitchen sink counter,,,
+toilet_idle,toilet,bathroom_toilet.png,16,32,1,,,,bottom-centre,,Middle,Level 0 toilet,,,
+bath_sink_idle,bath_sink,bathroom_sink.png,32,32,1,,,,bottom-centre,,Middle,Level 0 bathroom sink,,,
+shower_idle,shower,bathroom_shower.png,32,64,1,,,,bottom-centre,,Middle,Level 0 shower,,,
+bath_shelf_idle,bath_shelf,bathroom_shelf.png,32,16,1,,,,bottom-centre,,Middle,Level 0 bathroom shelf,,,
+towels_idle,towels,bathroom_towels.png,32,32,1,,,,top-left,,Foreground,Level 0 towels under the vent step; drawn in front of the player so you pass behind them,,,
+fridge_idle,fridge,kitchen_fridge.png,32,48,1,,,,bottom-centre,,Middle,Level 0 fridge,,,
+ceiling_light_idle,ceiling_light,ceiling_light.png,24,6,1,,,,top-left,,Middle,Level 0 falling ceiling lights,,,
+toaster_idle,toaster,kitchen_toaster.png,12,10,1,,,,bottom-centre,,Middle,Level 0 toaster,,,
+anvil_idle,anvil,falling_anvil.png,36,16,1,,,,bottom-centre,,Middle,Falling anvil (Level 0 vent; also Level 3),,,
+student_bed_idle,student_bed,bedroom_bed.png,48,32,3,,,,bottom-centre,,Middle,Level 0 bed; frames: eyes closed, eyes open, empty (picked in code),
+fireplace_monster_idle,fireplace_monster,fireplace_monster.png,48,48,2,,,,bottom-centre,,Middle,Level 0 fireplace monster: two breathing frames, alternated in code,,
 fire_pillar_idle,fire_pillar,flame_spire.png,32,80,5,,,,bottom-centre,,Middle,Level 0 fire pillars: safe, charging, two quick rising frames, deadly (picked in code)
-parked_car_back_idle,parked_car_back,car_back.png,48,32,1,,,,bottom-centre,,Middle,Level 0 garage car seen from the back
+parked_car_back_idle,parked_car_back,car_back.png,48,32,1,,,,bottom-centre,,Middle,Level 0 garage car seen from the back,,,
 house_door_idle,house_door,house_door.png,24,48,4,,,,bottom-centre,,Middle,Doors: closed, locked (Level 3), real door open, fake door open (picked in code)
-garage_door_idle,garage_door,garage_door.png,80,96,2,,,,bottom-centre,,Middle,Level 0 garage door: closed, open (picked in code)
-fireball_idle,fireball,fire_ball.png,12,12,1,,,,centre,,Middle,Level 0 fireplace fireballs
-car_hole_idle,car_hole,car_hole.png,16,21,1,,,,bottom-centre,,Foreground,Level 0 hole in the left car's roof; in front of the player
-workbench_idle,workbench,garage_workbench.png,32,32,1,,,,bottom-centre,,Middle,Level 0 garage workbench
-gas_pipe_idle,gas_pipe,gas_pipe.png,48,16,4,,,,top-left,,Middle,Level 0 garage gas pipe: intact, then three leaking frames that cycle (picked in code)
-return_box_idle,return_box,re_box.png,24,24,1,,,,bottom-centre,,Middle,Level 0 crate by the left car (car-return-step)
-trim_floor_bedroom_idle,trim_floor_bedroom,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 0 bedroom floor edge (wood; tiles along the floor)
-trim_floor_hall_idle,trim_floor_hall,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 0 hall floor edge (wood; tiles along the floor)
-trim_floor_living_idle,trim_floor_living,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 0 living floor edge (wood; tiles along the floor)
-trim_floor_garage_idle,trim_floor_garage,stone_floor.png,32,10,1,,,,top-left,,Middle,Level 0 garage floor edge (stone; tiles along the floor)
-trim_floor_exit_idle,trim_floor_exit,stone_floor.png,32,10,1,,,,top-left,,Middle,Level 0 exit floor edge (stone; tiles along the floor)
-trim_floor_bathroom_idle,trim_floor_bathroom,tile_floor.png,32,10,1,,,,top-left,,Middle,Level 0 bathroom floor edge (tile; tiles along the floor)
-trim_floor_kitchen_idle,trim_floor_kitchen,tile_floor.png,32,10,1,,,,top-left,,Middle,Level 0 kitchen floor edge (tile; tiles along the floor)
-trim_floor_vent_idle,trim_floor_vent,metal_floor.png,32,10,1,,,,top-left,,Middle,Level 0 vent floor edge (metal; tiles along the floor)
-vent_ceiling_idle,vent_ceiling,metal_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 vent ceiling edge (metal; tiles along the ceiling)
-vent_wall_idle,vent_wall,metal_wall.png,10,32,1,,,,top-left,,Middle,Level 0 vent wall edge (metal; drawn for a right-side wall, mirrored for left walls)
-popcorn_ceiling_idle,popcorn_ceiling,popcorn_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 bedroom, hall and living room ceiling edge (tiles along the ceiling)
-smooth_ceiling_idle,smooth_ceiling,smooth_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 bathroom, kitchen and garage ceiling edge (tiles along the ceiling)
-dark_stone_ceiling_idle,dark_stone_ceiling,dark_stone_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 exit hallway ceiling edge (tiles along the ceiling)
-bedroom_wall_idle,bedroom_wall,bedroom_wall.png,10,32,1,,,,top-left,,Middle,Level 0 bedroom wall edge (drawn for a right-side wall, mirrored for left walls)
-hallway_wall_idle,hallway_wall,hallway_wall.png,10,32,1,,,,top-left,,Middle,Level 0 hall wall edge (drawn for a right-side wall, mirrored for left walls)
-bathroom_wall_idle,bathroom_wall,bathroom_wall.png,10,32,1,,,,top-left,,Middle,Level 0 bathroom wall edge (drawn for a right-side wall, mirrored for left walls)
-kitchen_wall_idle,kitchen_wall,kitchen_wall.png,10,32,1,,,,top-left,,Middle,Level 0 kitchen wall edge (drawn for a right-side wall, mirrored for left walls)
-living_room_wall_idle,living_room_wall,living_room_wall.png,10,32,1,,,,top-left,,Middle,Level 0 living room wall edge (drawn for a right-side wall, mirrored for left walls)
-garage_wall_idle,garage_wall,garage_wall.png,10,32,1,,,,top-left,,Middle,Level 0 garage wall edge (drawn for a right-side wall, mirrored for left walls)
-garage_hallway_wall_idle,garage_hallway_wall,garage_hallway_wall.png,10,32,1,,,,top-left,,Middle,Level 0 exit hallway wall edge (drawn for a right-side wall, mirrored for left walls)
-chair_idle,chair,school_chair.png,32,32,1,,,,bottom-centre,,Middle,Level 3 school chairs; only the seat is solid, the backrest shows above the hitbox
-book_pages_1_idle,book_pages_1,book_pages_1.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (pages side, cover 1)
-book_pages_2_idle,book_pages_2,book_pages_2.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (pages side, cover 2)
-book_pages_3_idle,book_pages_3,book_pages_3.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (pages side, cover 3)
-book_pages_4_idle,book_pages_4,book_pages_4.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (pages side, cover 4)
-book_pages_5_idle,book_pages_5,book_pages_5.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (pages side, cover 5)
-book_spine_1_idle,book_spine_1,book_spine_1.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 1)
-book_spine_2_idle,book_spine_2,book_spine_2.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 2)
-book_spine_3_idle,book_spine_3,book_spine_3.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 3)
-book_spine_4_idle,book_spine_4,book_spine_4.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 4)
-book_spine_5_idle,book_spine_5,book_spine_5.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 5)
-desk_idle,desk,school_table.png,40,20,1,,,,bottom-centre,,Middle,Level 3 classroom desks (table-*)
-pillar_idle,pillar,textbook_tower.png,38,75,1,,,,bottom-centre,,Middle,Level 3 textbook tower (pillar-1)
-thumbtack_idle,thumbtack,thumbtack.png,16,39,7,,,,bottom-centre,,Middle,Level 3 thumbtack floor; frames in rainbow order, picked in code
-l3_floor_idle,l3_floor,none,4600,50,1,,,,top-left,,Middle,Level 3 floor object; drawn as tiles in code instead
-l3_floor_tile_idle,l3_floor_tile,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 3 floor tile (wood for now; repeats along the floor at 2x)
-lockers_idle,lockers,school_lockers.png,43,64,1,,,,bottom-centre,,Background,Level 3 hallway lockers (drawn in level_3_art.cpp)
-clock_face_idle,clock_face,school_clock.png,20,20,1,,,,centre,,Background,Level 3 hallway clock face; the hands are drawn by the game
-school_window_idle,school_window,school_window.png,43,52,2,,,,top-left,,Background,Level 3 hallway windows: plain, and the special one (picked in code)
-chalkboard_idle,chalkboard,school_chalkboard.png,150,55,1,,,,top-left,,Background,Level 3 classroom chalkboard; the message is written by the game
-wet_floor_sign_idle,wet_floor_sign,wet_floor_sign.png,15,22,1,,,,bottom-centre,,Background,Level 3 hallway wet floor sign
-school_light_idle,school_light,school_light.png,36,9,1,,,,top-left,,Background,Level 3 hallway ceiling light; the rods and glow are drawn by the game
-painted_brick_idle,painted_brick,painted_brick.png,32,20,1,,,,top-left,,Background,Level 3 lecture hall wall block; tiled in staggered rows by the game
-classroom_sign_idle,classroom_sign,classroom_sign.png,80,20,1,,,,top-left,,Background,Level 3 sign above the classroom door; the text is written by the game
-class_desk_idle,class_desk,class_desk.png,32,24,2,,,,top-left,,Background,Level 3 classroom chair and desk: empty, yours (picked in code)
-player_sleepy_idle,player_sleepy,player_sleepy.png,16,32,1,,,,bottom-centre,right,Middle,Level 3 ending: the player asleep with his eyes shut
-house_water_idle,house_water,house_water.png,16,5,11,,,,top-left,,Middle,Level 0 water: left end, three water tiles, then sparks (all picked in code)
-house_gas_idle,house_gas,house_gas.png,16,6,4,,,,top-left,,Middle,Level 0 garage gas on the floor: right end, then three gas tiles (picked in code)
-bedroom_storage_idle,bedroom_storage,bedroom_storage.png,32,32,1,,,,bottom-centre,,Middle,Level 0 bedroom storage shelf (the laundry-red object)
+garage_door_idle,garage_door,garage_door.png,80,96,2,,,,bottom-centre,,Middle,Level 0 garage door: closed, open (picked in code),,
+fireball_idle,fireball,fire_ball.png,12,12,1,,,,centre,,Middle,Level 0 fireplace fireballs,,,
+car_hole_idle,car_hole,car_hole.png,16,21,1,,,,bottom-centre,,Foreground,Level 0 hole in the left car's roof; in front of the player,,,
+workbench_idle,workbench,garage_workbench.png,32,32,1,,,,bottom-centre,,Middle,Level 0 garage workbench,,,
+gas_pipe_idle,gas_pipe,gas_pipe.png,48,16,4,,,,top-left,,Middle,Level 0 garage gas pipe: intact, then three leaking frames that cycle (picked in code),,
+return_box_idle,return_box,re_box.png,24,24,1,,,,bottom-centre,,Middle,Level 0 crate by the left car (car-return-step),,,
+trim_floor_bedroom_idle,trim_floor_bedroom,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 0 bedroom floor edge (wood; tiles along the floor),,,
+trim_floor_hall_idle,trim_floor_hall,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 0 hall floor edge (wood; tiles along the floor),,,
+trim_floor_living_idle,trim_floor_living,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 0 living floor edge (wood; tiles along the floor),,,
+trim_floor_garage_idle,trim_floor_garage,stone_floor.png,32,10,1,,,,top-left,,Middle,Level 0 garage floor edge (stone; tiles along the floor),,,
+trim_floor_exit_idle,trim_floor_exit,stone_floor.png,32,10,1,,,,top-left,,Middle,Level 0 exit floor edge (stone; tiles along the floor),,,
+trim_floor_bathroom_idle,trim_floor_bathroom,tile_floor.png,32,10,1,,,,top-left,,Middle,Level 0 bathroom floor edge (tile; tiles along the floor),,,
+trim_floor_kitchen_idle,trim_floor_kitchen,tile_floor.png,32,10,1,,,,top-left,,Middle,Level 0 kitchen floor edge (tile; tiles along the floor),,,
+trim_floor_vent_idle,trim_floor_vent,metal_floor.png,32,10,1,,,,top-left,,Middle,Level 0 vent floor edge (metal; tiles along the floor),,,
+vent_ceiling_idle,vent_ceiling,metal_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 vent ceiling edge (metal; tiles along the ceiling),,,
+vent_wall_idle,vent_wall,metal_wall.png,10,32,1,,,,top-left,,Middle,Level 0 vent wall edge (metal; drawn for a right-side wall, mirrored for left walls),,
+popcorn_ceiling_idle,popcorn_ceiling,popcorn_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 bedroom, hall and living room ceiling edge (tiles along the ceiling),,
+smooth_ceiling_idle,smooth_ceiling,smooth_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 bathroom, kitchen and garage ceiling edge (tiles along the ceiling),,
+dark_stone_ceiling_idle,dark_stone_ceiling,dark_stone_ceiling.png,32,10,1,,,,top-left,,Middle,Level 0 exit hallway ceiling edge (tiles along the ceiling),,,
+bedroom_wall_idle,bedroom_wall,bedroom_wall.png,10,32,1,,,,top-left,,Middle,Level 0 bedroom wall edge (drawn for a right-side wall, mirrored for left walls),,
+hallway_wall_idle,hallway_wall,hallway_wall.png,10,32,1,,,,top-left,,Middle,Level 0 hall wall edge (drawn for a right-side wall, mirrored for left walls),,
+bathroom_wall_idle,bathroom_wall,bathroom_wall.png,10,32,1,,,,top-left,,Middle,Level 0 bathroom wall edge (drawn for a right-side wall, mirrored for left walls),,
+kitchen_wall_idle,kitchen_wall,kitchen_wall.png,10,32,1,,,,top-left,,Middle,Level 0 kitchen wall edge (drawn for a right-side wall, mirrored for left walls),,
+living_room_wall_idle,living_room_wall,living_room_wall.png,10,32,1,,,,top-left,,Middle,Level 0 living room wall edge (drawn for a right-side wall, mirrored for left walls),,
+garage_wall_idle,garage_wall,garage_wall.png,10,32,1,,,,top-left,,Middle,Level 0 garage wall edge (drawn for a right-side wall, mirrored for left walls),,
+garage_hallway_wall_idle,garage_hallway_wall,garage_hallway_wall.png,10,32,1,,,,top-left,,Middle,Level 0 exit hallway wall edge (drawn for a right-side wall, mirrored for left walls),,
+chair_idle,chair,school_chair.png,32,32,1,,,,bottom-centre,,Middle,Level 3 school chairs; only the seat is solid, the backrest shows above the hitbox,,
+book_pages_1_idle,book_pages_1,book_pages_1.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (pages side, cover 1),,
+book_pages_2_idle,book_pages_2,book_pages_2.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (pages side, cover 2),,
+book_pages_3_idle,book_pages_3,book_pages_3.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (pages side, cover 3),,
+book_pages_4_idle,book_pages_4,book_pages_4.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (pages side, cover 4),,
+book_pages_5_idle,book_pages_5,book_pages_5.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (pages side, cover 5),,
+book_spine_1_idle,book_spine_1,book_spine_1.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 1),,,
+book_spine_2_idle,book_spine_2,book_spine_2.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 2),,,
+book_spine_3_idle,book_spine_3,book_spine_3.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 3),,,
+book_spine_4_idle,book_spine_4,book_spine_4.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 4),,,
+book_spine_5_idle,book_spine_5,book_spine_5.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 5),,,
+desk_idle,desk,school_table.png,40,20,1,,,,bottom-centre,,Middle,Level 3 classroom desks (table-*),,,
+pillar_idle,pillar,textbook_tower.png,38,75,1,,,,bottom-centre,,Middle,Level 3 textbook tower (pillar-1),,,
+thumbtack_idle,thumbtack,thumbtack.png,16,39,7,,,,bottom-centre,,Middle,Level 3 thumbtack floor; frames in rainbow order, picked in code,,
+l3_floor_idle,l3_floor,none,4600,50,1,,,,top-left,,Middle,Level 3 floor object; drawn as tiles in code instead,,,
+l3_floor_tile_idle,l3_floor_tile,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 3 floor tile (wood for now; repeats along the floor at 2x),,,
+lockers_idle,lockers,school_lockers.png,43,64,1,,,,bottom-centre,,Background,Level 3 hallway lockers (drawn in level_3_art.cpp),,,
+clock_face_idle,clock_face,school_clock.png,20,20,1,,,,centre,,Background,Level 3 hallway clock face; the hands are drawn by the game,,,
+school_window_idle,school_window,school_window.png,43,52,2,,,,top-left,,Background,Level 3 hallway windows: plain, and the special one (picked in code),,
+chalkboard_idle,chalkboard,school_chalkboard.png,150,55,1,,,,top-left,,Background,Level 3 classroom chalkboard; the message is written by the game,,,
+wet_floor_sign_idle,wet_floor_sign,wet_floor_sign.png,15,22,1,,,,bottom-centre,,Background,Level 3 hallway wet floor sign,,,
+school_light_idle,school_light,school_light.png,36,9,1,,,,top-left,,Background,Level 3 hallway ceiling light; the rods and glow are drawn by the game,,,
+painted_brick_idle,painted_brick,painted_brick.png,32,20,1,,,,top-left,,Background,Level 3 lecture hall wall block; tiled in staggered rows by the game,,,
+classroom_sign_idle,classroom_sign,classroom_sign.png,80,20,1,,,,top-left,,Background,Level 3 sign above the classroom door; the text is written by the game,,,
+class_desk_idle,class_desk,class_desk.png,32,24,2,,,,top-left,,Background,Level 3 classroom chair and desk: empty, yours (picked in code),,
+player_sleepy_idle,player_sleepy,player_sleepy.png,16,32,1,,,,bottom-centre,right,Middle,Level 3 ending: the player asleep with his eyes shut,,,
+house_water_idle,house_water,house_water.png,16,5,11,,,,top-left,,Middle,Level 0 water: left end, three water tiles, then sparks (all picked in code),
+house_gas_idle,house_gas,house_gas.png,16,6,4,,,,top-left,,Middle,Level 0 garage gas on the floor: right end, then three gas tiles (picked in code),,
+bedroom_storage_idle,bedroom_storage,bedroom_storage.png,32,32,1,,,,bottom-centre,,Middle,Level 0 bedroom storage shelf (the laundry-red object),,,
+flying_pig,flying_pig,flying_pig.png,61,26,3,,6,Yes,centre,,Middle,,,,
+falling_star,falling_star,falling_star.png,17,41,1,,,,centre,,Middle,,,,
+rainbow-slide,rainbow_slide,rainbow_slide.png,179,352,1,,,,centre,,Middle,,,,
+sign-rainbow,sign_rainbow,sign_rainbow.png,66,12,1,,,,centre,,Middle,,,,
+campus-path,campus_sidewalk,campus_sidewalk.png,163,60,1,,,,centre,,Middle,,,,
+floor,floor,platform.png,500,25,1,,,,centre,,Middle,,,,
+utility-pole,utility_pole,utility_pole.png,26,9,1,,,,centre,,Middle,,,,
+tunnel-back,tunnel_back,tunnel_back.png,35,52,1,,,,centre,,Middle,,,,
+tunnel-front,tunnel_front,tunnel_front.png,212,68,1,,,,centre,,Middle,,,,
+road-edge-wall,road_edge_wall,road_edge_wall.png,200,76,1,,,,centre,,Foreground,,,,
+road-spring,road_spring,road_spring.png,63,22,3,,9,No,centre,,Middle,,,,
+wreck-car-1,wreck_car_1,wreck_car_1.png,66,27,1,,,,centre,,Middle,,,,
+wreck-car-2,wreck_car_2,wreck_car_2.png,66,27,1,,,,centre,,Middle,,,,
+wreck-car-3,wreck_car_3,wreck_car_3.png,66,27,1,,,,centre,,Middle,,,,
+scrap-car-1,scrap_car_1,scrap_car_1.png,66,25,1,,,,centre,,Middle,,,,
+scrap-car-2,scrap_car_2,scrap_car_3.png,66,25,1,,,,centre,,Middle,,,,
+scrap-car-3,scrap_car_3,scrap_car_2.png,66,25,1,,,,centre,,Middle,,,,
+scrap-car-4,scrap_car_4,scrap_car_1.png,66,25,1,,,,centre,,Middle,,,,
+scrap-car-5,scrap_car_5,scrap_car_1.png,66,25,1,,,,centre,,Middle,,,,
+scrap-car-6,scrap_car_6,scrap_car_3.png,66,25,1,,,,centre,,Middle,,,,
+scrap-car-7,scrap_car_7,scrap_car_2.png,66,25,1,,,,centre,,Middle,,,,
+scrap-car-8,scrap_car_8,scrap_car_1.png,66,25,1,,,,centre,,Middle,,,,
+scrap-car-9,scrap_car_9,scrap_car_2.png,66,25,1,,,,centre,,Middle,,,,
+awning-1,awning_1,awning_1.png,50,10,1,,,,centre,,Middle,,,,
+awning-2,awning_2,awning_2.png,55,10,1,,,,centre,,Middle,,,,
+awning-3,awning_3,awning_3.png,60,10,1,,,,centre,,Middle,,,,
+lamppost-1,lamppost_1,wall_1.png,23,250,1,,,,centre,,Middle,,,,
+lamppost-2,lamppost_2,wall_2.png,20,550,1,,,,centre,,Middle,,,,
+window-ledge-1,window_ledge_1,window_ledge_1.png,45,10,1,,,,centre,,Middle,,,,
+window-ledge-2,window_ledge_2,window_ledge_1.png,45,10,1,,,,centre,,Middle,,,,
+window-ledge-3,window_ledge_3,window_ledge_2.png,50,10,1,,,,centre,,Middle,,,,
+window-ledge-4,window_ledge_4,window_ledge_2.png,50,10,1,,,,centre,,Middle,,,,
+fire-escape-1,fire_escape_1,fire_escape.png,75,10,1,,,,centre,,Middle,,,,
+fire-escape-2,fire_escape_2,fire_escape.png,75,10,1,,,,centre,,Middle,,,,
+fire-escape-3,fire_escape_3,fire_escape.png,75,10,1,,,,centre,,Middle,,,,
+ac-unit-1,ac_unit_1,ac_unit.png,45,15,1,,,,centre,,Middle,,,,
+ac-unit-2,ac_unit_2,ac_unit.png,45,15,1,,,,centre,,Middle,,,,

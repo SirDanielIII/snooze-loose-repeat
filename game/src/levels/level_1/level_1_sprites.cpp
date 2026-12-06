@@ -32,20 +32,36 @@ namespace rage {
             {"hydrant", "hydrant"},                   // 38 x 43, a hazard
             {"sign-school", "sign_school"},           // 82 x 138, with its post; "SCHOOL >" stays text
             {"sign-wrong-way", "sign_wrong_way"},     // 100 x 130, with its post; the words stay text
-            {"traffic-light-*", "traffic_light"},     // 33 x 190; states: red, green
+            {"traffic-light-*", "traffic_light"}, // 33 x 190; states: red, green
 
             // --- Traffic and the crash ---
-            {"car-*", "car"},                         // 86-120 x 38-52, drives left; state "crash" while crashing
+            {"car-1", "car_1"},
+            {"car-2", "car_2"},
+            {"car-3", "car_3"},
+            {"car-4", "car_4"},
+            {"car-5", "car_5"},   // 86-120 x 38-52, drives left; state "crash" while crashing
             {"chicken", "chicken"},                   // 50 x 41, faces left
             {"sign-chicken", "sign_chicken"},         // 146 x 33; "CHICKEN CROSSING" stays text
-            {"wreck-car-*", "wreck_car"},             // 132 x 54, the three roofs you climb
-            {"scrap-car-*", "scrap_car"},             // 132 x 50, stacked under the roofs
+            {"wreck-car-1", "wreck_car_1"},
+            {"wreck-car-2", "wreck_car_2"},
+            {"wreck-car-3", "wreck_car_3"},// 132 x 54, the three roofs you climb
+            {"scrap-car-1", "scrap_car_1"},
+            {"scrap-car-2", "scrap_car_2"},
+            {"scrap-car-3", "scrap_car_3"},
+            {"scrap-car-4", "scrap_car_4"},
+            {"scrap-car-5", "scrap_car_5"},
+            {"scrap-car-6", "scrap_car_6"},
+            {"scrap-car-7", "scrap_car_7"},
+            {"scrap-car-8", "scrap_car_8"},
+            {"scrap-car-9", "scrap_car_9"},// 132 x 50, stacked under the roofs
             {"crash-blast", "crash_blast"},           // up to 280 x 280, plays once; "CRASH!" stays text
 
             // --- Telephone poles and wires ---
             {"utility-pole-*", "utility_pole"},       // box is the 52 x 18 crossarm (the last is 100 wide); the pole hangs below (Pivot top-left)
             {"wire-mast-*", "wire_mast"},             // about 38-60 wide, from the wires down to the ground
-            {"cable-*", "wire"},                      // 220-240 x 12 cable; insulators hang below (Pivot top-left); states: idle, warning, live
+            {"cable-idle", "cable_idle"},
+            {"cable-warning", "cable_warning"},
+            {"cable-live", "cable_live"},             // 220-240 x 12 cable; insulators hang below (Pivot top-left); states: idle, warning, live
             {"sign-duck", "sign_duck"},               // 112 x 22; "HOLD S: DUCK" stays text
 
             // --- Clouds and sky ---
