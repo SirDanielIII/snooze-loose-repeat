@@ -1,5 +1,6 @@
 #include "engine/window/game_window.h"
 #include "levels/progression.h"
+#include "levels/level_0/level_0.h"
 #include "test_support.h"
 #include "ui/dialogue/dialogue.h"
 #include "ui/menus/menus.h"
@@ -13,6 +14,8 @@
 namespace rage
 {
 void TestLevelAuthoring();
+void CaptureLevel0Ending(Level0 &, const GameConfig &, const std::function<void(const char *)> &);
+void CaptureLevel0Fire(Level0 &, const GameConfig &, const std::function<void(const char *)> &);
 void TestEventManager();
 void TestGameData();
 void TestAssetRendering();
@@ -21,6 +24,10 @@ void TestAudioData();
 void TestAudioPlayback();
 void TestObjects();
 void TestCollisions();
+void TestCollisionDebugRendering();
+void TestDeathParticleRendering();
+void TestLevel0ScareRendering();
+void TestLevel0AnvilRendering();
 void TestBirds();
 void TestBirdRendering();
 void TestPlayerMovement();
@@ -273,6 +280,8 @@ void TestConfig()
         Check(!CompleteLevel(config, 0, count) && config.highestUnlockedLevel == 1, "Replaying Level 0 changed progression");
         Check(CompleteLevel(config, 2, count) && config.highestUnlockedLevel == 3, "Completing a level did not unlock the next one");
         Check(CompleteLevel(config, 3, count) && config.highestUnlockedLevel == 3 && config.gameCompleted, "Completing the final level did not record completion");
+        Check(!CompleteLevel(config, 0, count) && config.gameCompleted && config.highestUnlockedLevel == 3,
+              "Replaying the tutorial cleared a completed save");
         // The debug override opens every level but never writes the save,
         // and disabling it restores the normal restrictions.
         GameConfig debug;
@@ -981,6 +990,10 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
     TestMenuRendering(resources);
     TestAssetRendering();
     TestMappedLevelSpriteRendering();
+    TestCollisionDebugRendering();
+    TestDeathParticleRendering();
+    TestLevel0ScareRendering();
+    TestLevel0AnvilRendering();
     TestBirdRendering();
     TestJumpParticleRendering();
     TestAudioPlayback();
@@ -1005,6 +1018,8 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
     Check(resources.FontBuildCount() == stableBuilds, "Unchanged menu rebuilt font resources");
     TestNativeScale(resources, game, config.values);
     capture("main_menu");
+    // Exercise all four renderers even when a fresh player has only the house unlocked.
+    config.values.unlockAllLevels = true;
     click(ActionKind::OpenLevels);
     capture("level_select");
     for (const auto& level : LevelCatalog())
@@ -1015,6 +1030,14 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         Frame(0, {.completeDialogue = true});
         capture("stage_" + std::to_string(static_cast<int>(level.id)));
         TestNativeScale(resources, game, config.values);
+        if (level.id == LevelId::Level0) {
+            for (int i = 0; i < 9; ++i) Frame(0.1f, {});
+            if (IsAudioDeviceReady())
+                Check(resources.Audio().IsPlaying("morning_alarm"), "The supplied alarm did not play");
+            capture("stage_0_alarm");
+            for (int i = 0; i < 8; ++i) Frame(0.02f, {.interact = true});
+            Check(!resources.Audio().IsPlaying("morning_alarm"), "Alarm continued after waking");
+        }
         if (level.id == LevelId::Level1) {
             Frame(1.0f / 60, {.duck = true});
             Check(game.ActiveLevel()->GetPlayer().Crouching(), "Rendered crouch lost its shared player state");
@@ -1036,6 +1059,56 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         Frame(0, {.pause = true});
         TestNativeScale(resources, game, config.values);
         capture("pause");
+        click(ActionKind::OpenLevels);
+    }
+    if (!captureDirectory.empty()) {
+        config.values.showHitboxes = false;
+        click(ActionKind::StartLevel, 0);
+        auto *tutorial = dynamic_cast<Level0 *>(const_cast<Level *>(game.ActiveLevel()));
+        Check(tutorial != nullptr, "Tutorial capture fixture has the wrong level");
+        const auto scene = [&](TutorialCheckpoint checkpoint, Vector2 position, const char *name) {
+            tutorial->ResumeAt(checkpoint);
+            const_cast<Player &>(tutorial->GetPlayer()).SetPosition(position);
+            for (int i = 0; i < 120; ++i) Frame(1.0f / 60, {});
+            capture(name);
+        };
+        tutorial->ResumeAt(TutorialCheckpoint::Bed);
+        for (int i = 0; i < 54; ++i) Frame(1.0f / 60, {});
+        for (int i = 0; i < 8; ++i) Frame(0.02f, {.interact = true});
+        Frame(0, {.completeDialogue = true});
+        for (int i = 0; i < 300; ++i) Frame(1.0f / 60, {});
+        capture("tutorial_recovery");
+        tutorial->ResumeAt(TutorialCheckpoint::Bathroom);
+        const_cast<Player &>(tutorial->GetPlayer()).SetPosition({160, 128});
+        for (int i = 0; i < 130 && !tutorial->Dialogue().Text().empty(); ++i) Frame(1.0f / 60, {});
+        Check(tutorial->Dialogue().Text().empty() && !tutorial->IsDying(), "Deep backtracking capture missed the Entity wind-up");
+        capture("tutorial_entity_kill");
+        for (int i = 0; i < 27; ++i) Frame(1.0f / 60, {});
+        capture("tutorial_entity_gone");
+        tutorial->ResumeAt(TutorialCheckpoint::Kitchen);
+        Frame(0, {});
+        capture("tutorial_vent_checkpoint");
+        for (int i = 0; i < 600 && !tutorial->Objects().IsActive("vent-anvil"); ++i)
+            Frame(1.0f / 60, {.move = -1, .duck = true});
+        Check(tutorial->Objects().IsActive("vent-anvil") && !tutorial->IsDying(), "Retreat anvil capture never reached the trap");
+        config.values.showHitboxes = true;
+        capture("tutorial_vent_retreat_hitboxes");
+        config.values.showHitboxes = false;
+        scene(TutorialCheckpoint::Refreshed, {80, 160}, "tutorial_bedroom");
+        scene(TutorialCheckpoint::Bathroom, {532, 96}, "tutorial_bathroom");
+        scene(TutorialCheckpoint::Kitchen, {680, 363}, "tutorial_kitchen");
+        scene(TutorialCheckpoint::LivingRoom, {350, 320}, "tutorial_fireplace");
+        CaptureLevel0Fire(*tutorial, config.values, capture);
+        scene(TutorialCheckpoint::Garage, {52, 339}, "tutorial_garage");
+        config.values.showHitboxes = true;
+        Frame(0, {});
+        capture("tutorial_garage_hitboxes");
+        config.values.showHitboxes = false;
+        const_cast<Player &>(tutorial->GetPlayer()).SetPosition({-112, 384});
+        for (int i = 0; i < 120; ++i) Frame(1.0f / 60, {});
+        capture("tutorial_garage_shutter");
+        CaptureLevel0Ending(*tutorial, config.values, capture);
+        Frame(0, {.pause = true});
         click(ActionKind::OpenLevels);
     }
     click(ActionKind::MainMenu);
@@ -1087,7 +1160,7 @@ int GameWindow::RunSmokeTest(const std::filesystem::path& captureDirectory)
         click(ActionKind::OpenSettings);
         capture("settings_" + suffix);
         click(ActionKind::Back);
-        click(ActionKind::StartLevel);
+        click(ActionKind::ContinueGame);
         Frame(0, {.completeDialogue = true});
         capture("level_" + suffix);
         Frame(0, {.pause = true});

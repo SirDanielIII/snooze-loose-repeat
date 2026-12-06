@@ -150,6 +150,8 @@ void TestIntegration() {
     GameConfig config;
     config.maxHealth = 3;
     auto definition = Level0Definition();
+    definition.world = {-1000, 0, 4100, 1250};
+    definition.spawn = {100, 606};
     definition.objects = {{.id = "damage", .collision = CollisionType::Hazard, .position = {100, 590},
                            .size = {100, 100}, .damage = 1, .lethal = false},
                           {.id = "floor", .position = {0, 650}, .size = {1500, 20}}};
@@ -183,6 +185,7 @@ void TestIntegration() {
     Vector2 baseline{};
     for (const int fps : {15, 30, 60, 144, 240}) {
         auto movingDefinition = Level0Definition();
+        movingDefinition.world = {-1000, 0, 4100, 1250};
         movingDefinition.spawn = {100, 606};
         movingDefinition.objects = {{.id = "lift", .type = ObjectType::Moving, .position = {50, 650},
                                      .size = {250, 10}, .velocity = {80, -20}, .range = {1000, 0}}};
@@ -200,6 +203,8 @@ void TestIntegration() {
 
     config.collisionOffsetX = 0; config.collisionOffsetY = 0;
     auto scriptDefinition = Level0Definition();
+    scriptDefinition.world = {-1000, 0, 4100, 1250};
+    scriptDefinition.spawn = {100, 606};
     ScriptCollisionLevel scripted(scriptDefinition); scripted.Reset(config);
     scripted.Update(0, {}, config);
     scripted.shape.y = 800; scripted.enabled = true;

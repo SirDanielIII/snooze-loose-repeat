@@ -22,7 +22,7 @@ namespace rage {
         DrawRectangle(x + 4, y + 4, w - 8, h - 8, fill);
     }
 
-    void DrawPlayerCard(const Resources &resources, const Player &player, const GameConfig &config)
+    void DrawPlayerCard(const Resources &resources, const Player &player, const GameConfig &config, bool recoveringStamina)
     {
         DrawHudPanel({24, 24, 324, 140}, theme::border, theme::paper);
         DrawRectangle(28, 28, 316, 28, theme::mint);
@@ -60,7 +60,7 @@ namespace rage {
         resources.DrawText("STAMINA", {116, 108}, 16, 1, theme::border);
 
         const float stamina = std::clamp(player.StaminaPercent(), 0.0f, 1.0f);
-        const Color fill = player.LowStamina(config) ? theme::danger
+        const Color fill = recoveringStamina || player.LowStamina(config) ? theme::danger
             : stamina < 0.6f ? theme::gold : Color{116, 174, 151, 255};
         DrawRectangle(112, 128, 220, 20, theme::border);
         // Partial cells track the real value; each filled step is two canvas pixels.

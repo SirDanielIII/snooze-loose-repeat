@@ -114,7 +114,7 @@ namespace rage {
         return result;
     }
 
-    void ObjectManager::UpdateAll(float dt) {
+    void ObjectManager::UpdateAll(float dt, std::string_view heldObject) {
         // Retain map nodes between steps. Clear only when a removal can leave stale IDs.
         if (removedSinceSnapshot) {
             previousBounds.clear();
@@ -122,12 +122,12 @@ namespace rage {
         }
         for (auto &object : objects) {
             previousBounds.insert_or_assign(object->Id(), object->CollisionBounds());
-            if (object->IsActive()) object->Update(dt);
+            if (object->IsActive() && object->Id() != heldObject) object->Update(dt);
         }
         if (dt <= 0) return;
         CollisionSystem collisions;
         for (auto &object : objects) {
-            if (!object->IsActive() || !object->CollidesWithEnvironment()) continue;
+            if (!object->IsActive() || object->Id() == heldObject || !object->CollidesWithEnvironment()) continue;
             collisions.SetColliders(Colliders());
             Rectangle body = previousBounds[object->Id()];
             const auto target = object->CollisionBounds();

@@ -101,13 +101,40 @@ An animation listed in Game Data without a PNG draws a translucent box at its Fr
 
 ### Player
 
-The player uses Asset ID `player_character` and the states `idle`, `walk`, `jump` (rising), `fall`, `crouch` and `crouch_walk`. Name the animations `player_idle`, `player_walk`, `player_jump` and `player_fall`, or anything ending in `_<state>` with that Asset ID. A missing `fall` uses `jump`; `crouch_walk` can use `crouch`. If crouch art is unavailable, standing art is compressed to the crouch height. Other missing states fall back to idle or the first available animation. Draw the art facing right with Faces = `right`; it is mirrored when the player moves left. With no `player_character` rows, the original drawing is used at the collision-box size.
+The player uses Asset ID `player_character` and the states `idle`, `walk`, `jump` (rising), `fall`, `crouch`, `crouch_walk` and `climb` (Level 2 wall climbing). Name the animations `player_idle`, `player_walk`, `player_jump` and `player_fall`, or anything ending in `_<state>` with that Asset ID. A missing `fall` uses `jump`; `crouch_walk` can use `crouch`; a missing `climb` uses `jump`. If crouch art is unavailable, standing art is compressed to the crouch height. Other missing states fall back to idle or the first available animation. Draw the art facing right with Faces = `right`; it is mirrored when the player moves left. With no `player_character` rows, the original drawing is used at the collision-box size.
 
-Sprite size does not change collision. The packaged standing collision box is 30 × 44 world pixels; crouching reduces its height. Collision tuning is independent of art. The player sprite is anchored at the visual feet (bottom-centre).
+Sprite size does not change collision. The shared packaged standing collision box is 30 × 44 world pixels; Level 0 overrides it to 16 × 32, or 16 × 16 while crouching. Collision tuning is independent of art. The player sprite is anchored at the visual feet (bottom-centre).
 
 ### How sprites are scaled
 
-Game Data world sprites use nearest-neighbour filtering and uniform scaling. The default `pixelScale` is 2 world pixels per source pixel; with camera zoom 2 that is 4 logical canvas pixels, before native framebuffer scaling. `DrawFitted` rounds to whole logical screen pixels with a minimum of one, so oversized source art can exceed a small target. `art::DrawMenuArt` instead permits fractional downscaling and centers artwork in its logical slot. The camera and sprite anchors use logical pixel snapping; fractional framebuffer scales may produce uneven physical pixel widths. Legacy `Resources::DrawArt` can explicitly stretch backgrounds or panels. The settings are `pixelScale` in `game/src/engine/assets/asset_manager.h` and the camera zoom in `game/src/levels/level.cpp`; how to add sprites is in [game/src/engine/assets/README.md](../game/src/engine/assets/README.md).
+Game Data world sprites use nearest-neighbour filtering and uniform scaling. The default `pixelScale` is 2 world pixels per source pixel; with camera zoom 2 that is 4 logical canvas pixels, before framebuffer scaling. `LevelDefinition.cameraZoom` and `playerSpriteScale` allow per-level values. Level 0 uses zoom 4, player scale 1 and `SubmitFitted` for furniture at authored frame bounds. Native-size house sprites therefore also cover 4 logical canvas pixels per source pixel. Its cars use 1.5x source dimensions, giving 6 logical pixels per source pixel.
+
+`DrawFitted` rounds to whole logical screen pixels with a minimum of one, so oversized source art can exceed a small target. Preserve transparent padding when authoring collision offsets: fitting uses the complete frame, not its opaque crop. `art::DrawMenuArt` permits fractional downscaling into menu slots. Camera and sprite anchors use logical pixel snapping; fractional framebuffer scales may still produce uneven physical pixel widths. Legacy `Resources::DrawArt` can stretch backgrounds or panels. See the [sprite implementation guide](../game/src/engine/assets/README.md) for the drawing APIs.
+
+### Level 0 supplied sprites
+
+All 16 PNGs under `art/static/` supplied by `level-0-sprites` are used. Dimensions below describe source frames. Most props retain those world dimensions; the exceptions are the 72 × 48 cars and the second, 32 × 32 laundry pile.
+
+| Asset ID | PNG | Frame | Use |
+| --- | --- | --- | --- |
+| `player_character` | `male_character.png` | 16 × 32 | Student, sleeper and HUD portrait |
+| `the_entity` | `the_entity.png` | 32 × 48 | Enlarged, tilted backtracking scare |
+| `laundry` | `small_clothes_pile.png` | 16 × 16 | Bedroom jump obstacles |
+| `toilet` | `bathroom_toilet.png` | 16 × 32 | Bathroom foothold |
+| `bath_sink` | `bathroom_sink.png` | 32 × 32 | Bathroom foothold |
+| `kitchen_chair` | `sideways_wooden_chair.png` | 16 × 32 | Kitchen landing |
+| `kitchen_chair_front` | `forward_wooden_chair.png` | 16 × 32 | Chair at the table |
+| `table` | `small_table.png` | 32 × 16 | Kitchen tabletop landing |
+| `counter` | `kitchen_double_counter.png` | 32 × 32 | Landing below the vent drop |
+| `island` | `kitchen_double_cabinet.png` | 32 × 32 | Supports the microwave |
+| `microwave` | `kitchen_microwave.png` | 32 × 16 | Raised island landing |
+| `kitchen_sink` | `kitchen_sink.png` | 48 × 32 | Kitchen counter landing |
+| `kitchen_cabinet` | `kitchen_single_cabinet.png` | 16 × 32 | Grounded cabinet between sink and stove |
+| `stove` | `kitchen_stove.png` | 32 × 32 | Kitchen landing |
+| `dishwasher` | `kitchen_dishwasher.png` | 32 × 32 | Last kitchen landing |
+| `parked_car` | `car_front.png` | 48 × 32 | Two garage cars; the left roof breaks for the key |
+
+The fireplace monster, fireballs, shower, lights, vent geometry, shelf and doors use level-authored pixel drawings. There is no fireplace-monster PNG in the supplied branch. To replace its procedural drawing, add the animation rows and PNG, then bind the `fireplace` object in `Level0Sprites()`. Keep its hearth collision and projectile outlet aligned. The [tutorial guide](TUTORIAL.md) documents the current layout, timings and collision scale.
 
 ### Updating assets
 

@@ -185,6 +185,8 @@ void TestLevelIntegration() {
     GameConfig config;
     config.charactersPerSecond = 8;
     auto definition = Level0Definition();
+    definition.world = {-1000, 0, 4100, 1250};
+    definition.spawn = {100, 606};
     definition.objects = {
         {.id = "floor", .type = ObjectType::Static, .collision = CollisionType::Solid,
          .position = {0, 650}, .size = {1500, 50}, .assetId = "platform"},
@@ -220,6 +222,9 @@ void TestLevelIntegration() {
     // A hazard respawns the player at the checkpoint, not the spawn.
     scene.MutablePlayer().Reset({500, 606});
     scene.Update(0.016f, {}, config);
+    Check(scene.IsDying() && scene.GetPlayer().Position().x == 500,
+          "A hazard skipped the death effect");
+    scene.Update(2.01f, {}, config);
     Check(scene.GetPlayer().Position().x == 200 && scene.GetPlayer().Position().y == 600,
           "Hazard did not respawn the player at the checkpoint");
 
@@ -254,18 +259,16 @@ void TestShortcuts() {
     const auto art = ArtObject("car", {760, 1428, 108, 52}, "car");
     Check(art.collision == CollisionType::None && art.assetId == "car" && !art.drawPlaceholder &&
           art.size.x == 108 && art.size.y == 52, "ArtObject built the wrong definition");
-    // Level 0's objects are still four solid platforms, with the floor where it was.
-    const auto &level0 = Level0Definition().objects;
-    Check(level0.size() == 4 && level0[0].id == "floor" && level0[0].position.y == 650 &&
-          level0[0].size.x == 1500 && level0[0].collision == CollisionType::Solid,
-          "Level 0's objects changed");
+
 }
 
 void TestSpriteAssignments() {
     // A level's sprites file gives its objects Asset IDs by name. "step-*" names a group,
     // and a later line wins for one object of the group.
     auto definition = Level0Definition();
-    definition.sprites = {{"floor", "street"}, {"step-*", "ledge"}, {"step-2", "fancy_ledge"}};
+    definition.world = {-1000, 0, 4100, 1250};
+    definition.spawn = {100, 606};
+    definition.sprites = {{"upstairs-floor", "street"}, {"car-*", "ledge"}, {"car-right", "fancy_ledge"}};
     ObjectTestLevel scene(definition);
     // Every line of every real level's sprites file names an object.
     GameConfig config;
@@ -273,9 +276,8 @@ void TestSpriteAssignments() {
         const auto level = CreateLevel(id, config);
         Check(level->UnmatchedSprites().empty(), "A sprites file names a thing that doesn't exist in its level");
     }
-    Check(scene.Objects().Get("floor")->AssetId() == "street" && scene.Objects().Get("step-1")->AssetId() == "ledge" &&
-              scene.Objects().Get("step-2")->AssetId() == "fancy_ledge" &&
-              scene.Objects().Get("step-3")->AssetId() == "ledge",
+    Check(scene.Objects().Get("upstairs-floor")->AssetId() == "street" && scene.Objects().Get("car-left")->AssetId() == "ledge" &&
+              scene.Objects().Get("car-right")->AssetId() == "fancy_ledge",
           "The sprites file did not assign Asset IDs by name, group and override");
 }
 

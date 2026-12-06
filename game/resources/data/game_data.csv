@@ -39,3 +39,18 @@ cable_warning,cable,cable_warning.png,120,6,1,,,,centre,,Middle,
 cable_live,cable,cable_live.png,120,6,1,,,,centre,,Middle,
 flying_pig,flying_pig,flying_pig.png,61,26,3,,6,Yes,centre,,Middle,
 falling_star,falling_star,falling_star.png,17,41,1,,,,centre,,Middle,
+kitchen_chair_idle,kitchen_chair,sideways_wooden_chair.png,16,32,1,,,,bottom-centre,,Middle,Level 0 kitchen chair (sideways view)
+kitchen_chair_front_idle,kitchen_chair_front,forward_wooden_chair.png,16,32,1,,,,bottom-centre,,Middle,Level 0 front-facing kitchen chair
+laundry_idle,laundry,small_clothes_pile.png,16,16,1,,,,bottom-centre,,Middle,Level 0 laundry piles
+table_idle,table,small_table.png,32,16,1,,,,top-left,,Middle,Level 0 kitchen table; top-left so the tabletop lines up with the ledge you stand on
+the_entity_idle,the_entity,the_entity.png,32,48,1,,,,bottom-centre,,Middle,The Entity appears when the player wakes in Level 0
+parked_car_idle,parked_car,car_front.png,48,32,1,,,,bottom-centre,,Middle,Level 0 garage cars (red car seen from the front)
+dishwasher_idle,dishwasher,kitchen_dishwasher.png,32,32,1,,,,bottom-centre,,Middle,Level 0 dishwasher
+island_idle,island,kitchen_double_cabinet.png,32,32,1,,,,bottom-centre,,Middle,Level 0 kitchen island (double cabinet)
+counter_idle,counter,kitchen_double_counter.png,32,32,1,,,,bottom-centre,,Middle,Level 0 kitchen counter (double counter)
+microwave_idle,microwave,kitchen_microwave.png,32,16,1,,,,bottom-centre,,Middle,Level 0 microwave
+stove_idle,stove,kitchen_stove.png,32,32,1,,,,bottom-centre,,Middle,Level 0 stove
+kitchen_cabinet_idle,kitchen_cabinet,kitchen_single_cabinet.png,16,32,1,,,,bottom-centre,,Middle,Level 0 wall cabinet
+kitchen_sink_idle,kitchen_sink,kitchen_sink.png,48,32,1,,,,bottom-centre,,Middle,Level 0 kitchen sink counter
+toilet_idle,toilet,bathroom_toilet.png,16,32,1,,,,bottom-centre,,Middle,Level 0 toilet
+bath_sink_idle,bath_sink,bathroom_sink.png,32,32,1,,,,bottom-centre,,Middle,Level 0 bathroom sink

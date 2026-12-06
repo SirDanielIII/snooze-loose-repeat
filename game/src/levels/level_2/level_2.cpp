@@ -12,7 +12,7 @@ namespace rage {
             .description = "Climb the stairwell to the top-floor classroom.",
             .plannedContent = "Climb exposed wall bricks; watch for loose masonry. Full stairwell layout is still to be designed.",
             .intro = {
-                .text = "The classroom is upstairs. The stairs appear to have other plans.\nThose bricks look perfectly load-bearing. I am almost certain.",
+                .text = "Stairs are gone. Of course. Hold W against a wall to climb. Watch your stamina.",
                 .speaker = "The Entity",
                 .speedMultiplier = 1.0f,
                 .startDelay = 0.0f,
@@ -98,6 +98,8 @@ namespace rage {
 
                 {.id = "rooftop", .type = ObjectType::Static, .collision = CollisionType::Solid,
                  .position = {350, 70}, .size = {200, 30}, .assetId = "platform"},
+                {.id = "exit-level2", .type = ObjectType::Trigger, .collision = CollisionType::Trigger,
+                 .position = {370, 6}, .size = {90, 64}, .triggerOnce = true},
             },
             // Asset IDs for the objects above: level_2_sprites.cpp.
             .sprites = Level2Sprites(),
@@ -145,6 +147,14 @@ namespace rage {
     void Level2::SubmitSprites(RenderQueue& queue, const Resources& resources) const {
         Level::SubmitSprites(queue, resources);
         for (const auto& bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
+    }
+
+    void Level2::DrawWorldFront(const Resources &resources) const {
+        const Rectangle door{370, 6, 90, 64};
+        DrawRectangleRec(door, {38, 55, 74, 255});
+        DrawRectangleLinesEx(door, 2, {223, 210, 186, 255});
+        DrawRectangleRec({445, 39, 4, 4}, GOLD);
+        resources.DrawCenteredText("TOP FLOOR", {350, -20, 130, 20}, 12, 1, RAYWHITE, FontRole::Heading);
     }
 
     std::unique_ptr<Level> MakeLevel2() {

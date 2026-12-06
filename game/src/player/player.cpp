@@ -36,6 +36,13 @@ namespace rage {
         Reset(spawn);
     }
 
+    void Player::ResetCrouched(Vector2 standingSpawn, float height) {
+        Reset(standingSpawn);
+        bodyHeight = std::clamp(height, 1.0f, standingSize.y);
+        position.y += standingSize.y - bodyHeight;
+        crouching = bodyHeight < standingSize.y;
+    }
+
     void Player::Bounce(Vector2 launchVelocity) {
         velocity = launchVelocity;
         grounded = false;
@@ -56,6 +63,11 @@ namespace rage {
 
     void Player::Kill() {
         health = 0;
+    }
+
+    void Player::SetStaminaPercent(float fraction) {
+        stamina = staminaCapacity * std::clamp(fraction, 0.0f, 1.0f);
+        exhausted = stamina < staminaCapacity;
     }
 
     PlayerState Player::State() const {
