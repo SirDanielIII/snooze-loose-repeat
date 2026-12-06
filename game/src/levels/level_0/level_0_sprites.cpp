@@ -152,8 +152,8 @@ namespace rage {
                 int frame = 0;
                 // Doors: closed; once opened, the real exit shows sky and the fake one shows black.
                 if (object->State() == "open") {
-                    if (object->Id() == "side-door") frame = 1;
-                    else if (object->Id() == "doors-trap") frame = 2;
+                    if (object->Id() == "side-door") frame = 2;
+                    else if (object->Id() == "doors-trap") frame = 3;
                     else if (object->Id() == "garage-door") frame = 1;
                 }
                 // Gas pipe: intact until it bursts, then cycles its three leaking frames.

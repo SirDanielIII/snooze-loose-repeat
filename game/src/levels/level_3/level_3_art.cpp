@@ -1,13 +1,14 @@
 #include "levels/level_3/level_3_art.h"
 
+#include <algorithm>
 #include <cmath>
 
 namespace rage::level3art {
     namespace {
-        constexpr Color wallLight{54, 52, 80, 255};
-        constexpr Color wallDark{30, 25, 44, 255};
-        constexpr Color panel{64, 58, 90, 255};
-        constexpr Color trim{100, 92, 130, 255};
+        constexpr Color wallLight{246, 202, 159, 255}; // #f6ca9f cream
+        constexpr Color wallDark{246, 202, 159, 255};  // #f6ca9f, same as wallLight: a flat, calm wall
+        constexpr Color panel{230, 156, 105, 255};     // #e69c69, one step darker than the wall
+        constexpr Color trim{191, 111, 74, 255};       // #bf6f4a soft wood
         constexpr Color metal{150, 160, 178, 255};
         constexpr Color metalDark{98, 106, 124, 255};
         constexpr Color paper{236, 230, 214, 255};
@@ -37,14 +38,12 @@ namespace rage::level3art {
             Text(r, text, box.x + (box.width - width) / 2, box.y + (box.height - size) / 2, size, colour);
         }
 
-        void Sign(const Resources &res, Rectangle r, Color colour, const char *text) {
-            DrawLineEx({r.x + 10, r.y - 22}, {r.x + 10, r.y}, 2, metalDark);
-            DrawLineEx({r.x + r.width - 10, r.y - 22}, {r.x + r.width - 10, r.y}, 2, metalDark);
-            DrawRectangleRounded(r, 0.2f, 4, colour);
-            TextInBox(res, text, {r.x + 6, r.y, r.width - 12, r.height}, 12, RAYWHITE);
-        }
-
-        void Window(float x, float y, bool redMoon) {
+        void Window(const Resources &r, float x, float y, bool redMoon) {
+            // Window sprite at 2x (frame 2 for the special window), covering the frame and sill.
+            if (const auto *window = r.Assets().Find("school_window", "")) {
+                r.Assets().Draw(*window, redMoon ? 1 : 0, {x - 8, y - 4}, Facing::None, {}, 2.0f);
+                return;
+            }
             const float w = 70, h = 90;
             DrawRectangleRec({x - 4, y - 4, w + 8, h + 8}, trim);
             DrawRectangleRec({x, y, w, h}, {18, 22, 48, 255});
@@ -75,50 +74,44 @@ namespace rage::level3art {
         }
 
         // Clock
-        void Clock(float cx, float cy, float time) {
-            DrawCircle(static_cast<int>(cx), static_cast<int>(cy), 20, trim);
-            DrawCircle(static_cast<int>(cx), static_cast<int>(cy), 17, paper);
-            for (int i = 0; i < 12; ++i) {
-                const float a = i * PI / 6;
-                DrawLineEx({cx + std::cos(a) * 13, cy + std::sin(a) * 13},
-                           {cx + std::cos(a) * 16, cy + std::sin(a) * 16}, 1, DARKGRAY);
+        void Clock(const Resources &r, float cx, float cy, float time) {
+            // Clock face sprite at 2x when it exists; the hands are always drawn here.
+            if (const auto *face = r.Assets().Find("clock_face", "")) {
+                r.Assets().Draw(*face, 0, {cx, cy}, Facing::None, {}, 2.0f);
+            } else {
+                DrawCircle(static_cast<int>(cx), static_cast<int>(cy), 20, trim);
+                DrawCircle(static_cast<int>(cx), static_cast<int>(cy), 17, paper);
+                for (int i = 0; i < 12; ++i) {
+                    const float a = i * PI / 6;
+                    DrawLineEx({cx + std::cos(a) * 13, cy + std::sin(a) * 13},
+                               {cx + std::cos(a) * 16, cy + std::sin(a) * 16}, 1, DARKGRAY);
+                }
             }
             const float minute = time * 2.0f - PI / 2;
             const float hour = time * 0.17f - PI / 2 + 4.4f;
             DrawLineEx({cx, cy}, {cx + std::cos(hour) * 8, cy + std::sin(hour) * 8}, 2, BLACK);
-            DrawLineEx({cx, cy}, {cx + std::cos(minute) * 13, cy + std::sin(minute) * 13}, 1.5f, {190, 50, 60, 255});
-        }
-
-        void NoticeBoard(const Resources &r, float x, float y) {
-            DrawRectangleRec({x - 4, y - 4, 158, 78}, {110, 74, 48, 255});
-            DrawRectangleRec({x, y, 150, 70}, {176, 132, 88, 255});
-            struct Note { float dx, dy, w, h; Color colour; const char *line1; const char *line2; };
-            const Note notes[] = {
-                {3, 5, 46, 30, paper, "LOST:", "SLEEP"},
-                {52, 5, 46, 30, {250, 226, 120, 255}, "QUIZ", "TODAY"},
-                {101, 5, 46, 30, {170, 220, 240, 255}, "HELP", ""},
-                {6, 40, 68, 27, {246, 180, 190, 255}, "OFFICE HRS", "NEVER"},
-                {80, 40, 64, 27, paper, "CISC 320", "BE THERE"},
-            };
-            for (const auto &n : notes) {
-                DrawRectangleRec({x + n.dx, y + n.dy, n.w, n.h}, n.colour);
-                DrawCircle(static_cast<int>(x + n.dx + n.w / 2), static_cast<int>(y + n.dy + 2), 2, RED);
-                TextInBox(r, n.line1, {x + n.dx + 2, y + n.dy + 5, n.w - 4, 10}, 9, DARKGRAY);
-                TextInBox(r, n.line2, {x + n.dx + 2, y + n.dy + 15, n.w - 4, 10}, 9, DARKGRAY);
-            }
+            DrawLineEx({cx, cy}, {cx + std::cos(minute) * 13, cy + std::sin(minute) * 13}, 1.5f, {196, 36, 48, 255}); // #c42430
         }
 
         // Lights
-        void CeilingLight(float x) {
-            DrawLineEx({x + 10, 340}, {x + 10, 362}, 2, metalDark);
-            DrawLineEx({x + 60, 340}, {x + 60, 362}, 2, metalDark);
-            DrawRectangleRec({x, 362, 70, 6}, metalDark);
-            DrawRectangleRec({x + 3, 368, 64, 3}, {240, 244, 255, 255});
-            DrawTriangle({x + 35, 371}, {x - 50, 650}, {x + 120, 650}, {255, 244, 210, 14});
+        void CeilingLight(const Resources &r, float x) {
+            DrawLineEx({x + 10, 260}, {x + 10, 362}, 2, metalDark); // rods hang from the ceiling at y 260
+            DrawLineEx({x + 60, 260}, {x + 60, 362}, 2, metalDark);
+            if (const auto *light = r.Assets().Find("school_light", "")) {
+                r.Assets().Draw(*light, 0, {x - 1, 362}, Facing::None, {}, 2.0f); // 72x18, under the rods
+            } else {
+                DrawRectangleRec({x, 362, 70, 6}, metalDark);
+                DrawRectangleRec({x + 3, 368, 64, 3}, {240, 244, 255, 255});
+            }
         }
 
         void WetFloorSign(const Resources &r, float x) {
             const float bottom = 650;
+            // Sprite at 2x, standing on the floor; the drawing below is the stand-in.
+            if (const auto *sign = r.Assets().Find("wet_floor_sign", "")) {
+                r.Assets().Draw(*sign, 0, {x + 15, bottom}, Facing::None, {}, 2.0f);
+                return;
+            }
             DrawTriangle({x + 15, bottom - 46}, {x, bottom}, {x + 30, bottom}, {244, 204, 58, 255});
             DrawTriangle({x + 15, bottom - 38}, {x + 6, bottom - 6}, {x + 24, bottom - 6}, {40, 36, 30, 255});
             Text(r, "!", x + 13, bottom - 30, 14, {244, 204, 58, 255});
@@ -130,39 +123,68 @@ namespace rage::level3art {
         DrawRectangleGradientH(0, 0, static_cast<int>(hallX), 650, wallLight, wallDark);
         DrawRectangleRec({0, 562, hallX, 88}, panel);
         DrawRectangleRec({0, 558, hallX, 4}, trim);
-        DrawRectangleRec({0, 330, hallX, 10}, trim);
 
-        Clock(120, 430, time);
-        Lockers(resources, 20, 3);
+        Clock(resources, 120, 430, time);
+        // Locker sprite at 2x, standing on the floor where the drawn lockers were.
+        if (const auto *lockers = resources.Assets().Find("lockers", ""))
+            resources.Assets().Draw(*lockers, 0, {62, 650}, Facing::None, {}, 2.0f);
+        else Lockers(resources, 20, 3);
         WetFloorSign(resources, 170);
-        Sign(resources, {270, 392, 130, 26}, {57, 110, 142, 255}, "LECTURE HALL >");
-        Sign(resources, {560, 378, 160, 26}, {176, 66, 70, 255}, "NO RUNNING IN HALLS");
-        NoticeBoard(resources, 880, 410);
-        Window(1100, 395, false);
-        Window(1320, 395, false);
-        Window(1960, 395, false);
-        Sign(resources, {2390, 392, 170, 26}, {57, 110, 142, 255}, "CISC 320 - 8:30 AM >");
-        Window(2600, 395, true);
+        // Placed in gaps between the furniture and the textbook tower.
+        Window(resources, 370, 395, false);
+        Window(resources, 1000, 395, false);
+        Window(resources, 1340, 395, false);
+        Window(resources, 1960, 395, false);
+        Window(resources, 2600, 395, true);
 
-        for (float x = 60; x < hallX; x += 340) CeilingLight(x);
+        for (float x = 60; x < hallX; x += 340) CeilingLight(resources, x);
+    }
+
+    // Painted block wall: the block sprite at 2x in staggered rows, built up from the floor.
+    // Partial blocks at the edges and the top are cut, not squashed.
+    static bool PaintedBlockWall(const Resources &resources, Rectangle wall) {
+        const auto *block = resources.Assets().Find("painted_brick", "");
+        if (!block) return false;
+        const float w = block->frameWidth * 2.0f, h = block->frameHeight * 2.0f;
+        const float right = wall.x + wall.width, floor = wall.y + wall.height;
+        for (int row = 0; floor - row * h > wall.y; ++row) {
+            const float y = floor - (row + 1) * h;
+            const float top = std::max(y, wall.y);
+            for (float x = wall.x - (row % 2) * w / 2; x < right; x += w) {
+                const float left = std::max(x, wall.x), end = std::min(x + w, right);
+                resources.Assets().DrawFrameSlice(*block, 0, {(left - x) / 2, (top - y) / 2, (end - left) / 2, (y + h - top) / 2},
+                                                  {left, top, end - left, y + h - top});
+            }
+        }
+        return true;
     }
 
     void LectureHall(const Resources &resources, float hallX) {
-        // Brick front of the lecture hall
-        DrawRectangleRec({hallX, 300, 400, 350}, {96, 54, 58, 255});
-        for (int row = 0; row < 18; ++row) {
-            const float y = 300 + row * 20.0f;
-            DrawLineEx({hallX, y}, {hallX + 400, y}, 1, {70, 38, 44, 255});
-            for (float bx = hallX + (row % 2) * 20.0f; bx < hallX + 400; bx += 40)
-                DrawLineEx({bx, y}, {bx, y + 20}, 1, {70, 38, 44, 255});
+        if (!PaintedBlockWall(resources, {hallX, 300, 400, 350})) {
+            // Brick front of the lecture hall (stand-in)
+            DrawRectangleRec({hallX, 300, 400, 350}, {96, 54, 58, 255});
+            for (int row = 0; row < 18; ++row) {
+                const float y = 300 + row * 20.0f;
+                DrawLineEx({hallX, y}, {hallX + 400, y}, 1, {70, 38, 44, 255});
+                for (float bx = hallX + (row % 2) * 20.0f; bx < hallX + 400; bx += 40)
+                    DrawLineEx({bx, y}, {bx, y + 20}, 1, {70, 38, 44, 255});
+            }
         }
         DrawRectangleRec({hallX, 296, 400, 8}, trim);
 
 
         const float doorX = hallX + 80, doorW = 110;
-        DrawRectangleRounded({doorX - 25, 462, doorW + 50, 40}, 0.2f, 4, {30, 38, 56, 255});
-        TextCentred(resources, "LECTURE HALL 101", doorX + doorW / 2, 468, 12, RAYWHITE);
-        TextCentred(resources, "IN SESSION", doorX + doorW / 2, 485, 10, {235, 120, 120, 255});
+        // Locked door (house_door frame 2, taped shut) at 2x, under the sign.
+        if (const auto *door = resources.Assets().Find("house_door", ""))
+            resources.Assets().Draw(*door, 1, {doorX + doorW / 2, 650}, Facing::None, {}, 2.0f);
+        // Door sign: sprite at 2x (160x40), text written by the game.
+        Color signText = RAYWHITE;
+        if (const auto *sign = resources.Assets().Find("classroom_sign", "")) {
+            resources.Assets().Draw(*sign, 0, {doorX - 25, 462}, Facing::None, {}, 2.0f);
+            signText = {66, 76, 110, 255}; // the sign's dark blue, on its light face
+        } else DrawRectangleRounded({doorX - 25, 462, doorW + 50, 40}, 0.2f, 4, {30, 38, 56, 255});
+        TextCentred(resources, "CLASSROOM 101", doorX + doorW / 2, 468, 12, signText);
+        TextCentred(resources, "IN SESSION", doorX + doorW / 2, 485, 10, {196, 36, 48, 255});
     }
 
     // The vent through the top of the lecture hall wall.
@@ -176,34 +198,44 @@ namespace rage::level3art {
             DrawCircle(static_cast<int>(x), 302, 1.5f, metalDark);       // rivets
             DrawCircle(static_cast<int>(x), 378, 1.5f, metalDark);
         }
-        // The grate fell off and is hanging from the opening.
-        DrawLineEx({hallX + 2, 304}, {hallX - 14, 372}, 4, metalDark);
-        for (float t = 0.2f; t < 1.0f; t += 0.2f)
-            DrawLineEx({hallX + 2 - 16 * t - 8, 304 + 68 * t}, {hallX + 2 - 16 * t + 8, 304 + 68 * t}, 2, metal);
     }
 
     // Inside the lecture hall, where you drop out of the vent.
     void LectureRoom(const Resources &resources, float roomX, float worldWidth) {
         const float width = worldWidth - roomX;
-        DrawRectangleGradientV(static_cast<int>(roomX), 296, static_cast<int>(width), 354, {58, 50, 44, 255}, {38, 32, 30, 255});
+        // Same style as the hallway wall, one step darker: flat wall, panel along the bottom.
+        DrawRectangleRec({roomX, 296, width, 354}, {230, 156, 105, 255});  // #e69c69
+        DrawRectangleRec({roomX, 562, width, 88}, {191, 111, 74, 255});    // #bf6f4a panel
+        DrawRectangleRec({roomX, 558, width, 4}, {138, 72, 54, 255});      // #8a4836 panel edge
         DrawRectangleRec({roomX, 296, width, 8}, trim);
 
-        // Chalkboard
-        DrawRectangleRec({roomX + 200, 380, 300, 110}, {44, 70, 56, 255});
-        DrawRectangleLinesEx({roomX + 200, 380, 300, 110}, 4, {120, 90, 60, 255});
-        TextCentred(resources, "CISC 320", roomX + 350, 400, 18, paper);
-        TextCentred(resources, "MIDTERM REVIEW", roomX + 350, 428, 12, paper);
-        TextCentred(resources, "8:30 AM", roomX + 350, 452, 12, {235, 120, 120, 255});
-
-        // Rows of seats
-        for (float x = roomX + 60; x < worldWidth - 60; x += 90) {
-            DrawRectangleRec({x, 600, 60, 10}, {96, 70, 52, 255});
-            DrawRectangleRec({x + 6, 610, 6, 40}, {70, 50, 40, 255});
-            DrawRectangleRec({x + 48, 610, 6, 40}, {70, 50, 40, 255});
+        // Chalkboard, high enough that its message is above the view until the ending pans up.
+        // Sprite "chalkboard" (150x55, top-left pivot) replaces the box; the message stays in code.
+        const Rectangle board{roomX + 180, 312, 300, 110};
+        if (const auto *sprite = resources.Assets().Find("chalkboard", ""))
+            resources.Assets().Draw(*sprite, 0, {board.x, board.y}, Facing::None, {}, 2.0f);
+        else {
+            DrawRectangleRec(board, {44, 70, 56, 255});
+            DrawRectangleLinesEx(board, 4, {120, 90, 60, 255});
         }
-        // Your seat (the exit)
-        DrawRectangleRec({roomX + 640, 590, 70, 20}, {211, 133, 136, 255});
-        TextCentred(resources, "YOUR SEAT", roomX + 675, 566, 10, paper);
+        TextCentred(resources, "CLASS CANCELLED", board.x + 150, 326, 18, paper);
+        TextCentred(resources, "TODAY.", board.x + 150, 352, 18, paper);
+        TextCentred(resources, "- prof", board.x + 220, 380, 10, paper);
+
+        // Empty desks (chair on the left, desk on the right), then yours with its chair where you stop.
+        const float seatCentre = roomX + 675; // the player stops here in the ending
+        const auto *desk = resources.Assets().Find("class_desk", "");
+        const auto drawDesk = [&](float left, int frame) {
+            if (desk) resources.Assets().Draw(*desk, frame, {left, 602}, Facing::None, {}, 2.0f);
+            else {
+                DrawRectangleRec({left + 4, 600, 60, 10}, {96, 70, 52, 255});
+                DrawRectangleRec({left + 10, 610, 6, 40}, {70, 50, 40, 255});
+                DrawRectangleRec({left + 52, 610, 6, 40}, {70, 50, 40, 255});
+            }
+        };
+        for (float x = roomX + 30; x + 64 <= seatCentre - 13; x += 90) drawDesk(x, 0);
+        drawDesk(seatCentre - 13, 1); // your chair (blue, 26 px wide at 2x) is centred on the stop point
+        if (!desk) DrawRectangleRec({seatCentre - 35, 582, 70, 14}, {211, 133, 136, 255});
     }
 
     void Floor(Rectangle b) {

@@ -29,8 +29,11 @@ namespace rage {
             .spawn = {100, 606},
             .objects = {
                 {.id = "floor", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 650}, .size = {4600, 50}, .assetId = "platform"},
+                // Hallway ceiling, up to the vent. Its underside (y 260) clears a standing jump from the
+                // highest desk; anvils fall through it. Drawn in DrawHallCeiling.
+                {.id = "hall-ceiling", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 0}, .size = {3400, 260}},
                 // Phase 1
-                 {.id = "spikes-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {330, 640}, .size = {1150, 75}, .assetId = "spikes"},
+                 {.id = "spikes-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {338, 580}, .size = {1134, 70}}, // thumbtacks, drawn in DrawWorldFront
                 {.id = "table-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {250, 610}, .size = {80, 40}, .assetId = "table"},
                 {.id = "book-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {370, 560}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
                 {.id = "chair-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {460, 500}, .size = {40, 30}, .assetId = "chair"},
@@ -46,7 +49,7 @@ namespace rage {
                 // Phase 2
 
                 {.id = "checkpoint-1", .type = ObjectType::Trigger, .collision = CollisionType::Trigger, .position = {1515, 606}, .size = {40, 44}},
-                {.id = "spikes-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {1700, 640}, .size = {1700, 75}, .assetId = "spikes"}, // ends at the lecture hall wall
+                {.id = "spikes-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {1708, 580}, .size = {1684, 70}}, // thumbtacks; ends at the lecture hall wall
                 {.id = "book-5", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {1655, 560}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
                 {.id = "drop-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
                 {.id = "drop-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
@@ -74,7 +77,9 @@ namespace rage {
 
                 // The vent through the lecture hall wall (no assetId = invisible, the art is drawn in level_3_art.cpp)
                 {.id = "hall-wall", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3400, 380}, .size = {400, 270}},
-                {.id = "vent-roof", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3400, 290}, .size = {400, 10}},
+                {.id = "vent-roof", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3400, 0}, .size = {400, 300}}, // solid above the vent, like Level 0's vent block
+                // Classroom ceiling, level with the vent roof so you come out of the vent under it.
+                {.id = "room-ceiling", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3800, 0}, .size = {800, 300}},
                 {.id = "vent-low", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {3560, 300}, .size = {100, 40}}, // crouch to get under
 
                 // Inside the lecture hall
@@ -159,6 +164,13 @@ namespace rage {
         secondsSinceDeath = 999.0f;
         quietSeconds = 0.0f;
         entityVisible = true;
+        entityAlpha = 1.0f;
+        entityFading = false;
+        seatOpen = false;
+        ending = false;
+        endingTime = 0.0f;
+        farewellSaid = false;
+        creditsTime = -1.0f;
         anvilHasSwerved = false;
         ResetDroppingAnvils();
         ResetBirds();
@@ -168,7 +180,7 @@ namespace rage {
     }
 
     // Runs every frame.
-    void Level3::OnUpdate(float dt, const InputFrame &) {
+    void Level3::OnUpdate(float dt, const InputFrame &input) {
         quietSeconds = CanSay() ? quietSeconds + dt : 0.0f;
         secondsSinceBookFell += dt;
         secondsSinceDeath += dt;
@@ -177,6 +189,11 @@ namespace rage {
         UpdateFallingObjects(dt);
         UpdateDroppingAnvils(dt);
         UpdateBirds(dt);
+        UpdateEnding(dt, input);
+        if (entityFading) {
+            entityAlpha -= dt;
+            if (entityAlpha <= 0.0f) entityVisible = false;
+        }
         if (ElapsedSeconds() < entityLeaveTime) return;
         const float dx = entityTarget.x - entityPosition.x;
         const float dy = entityTarget.y - entityPosition.y;
@@ -191,12 +208,99 @@ namespace rage {
     }
 
     // Background and the Entity.
+    // Thumbtack floors: a row of tacks in rainbow order along each spike strip.
+    void Level3::DrawWorldFront(const Resources &resources) const {
+        DrawSleepingZs(resources);
+        const auto *tack = resources.Assets().Find("thumbtack", "");
+        if (!tack) return;
+        for (const auto &[from, to] : {std::pair{330.0f, 1480.0f}, std::pair{1700.0f, 3400.0f}}) {
+            int colour = 0;
+            for (float x = from + 2; x + 32 <= to; x += 36)
+                resources.Assets().Draw(*tack, colour++ % 7, {x + 16, 650}, Facing::None, {}, 2.0f);
+        }
+    }
+
+    // Floor: solid #131313 with the floor tile repeated along its top at 2x, the last copy cut off.
+    void DrawFloorTiles(const Resources &resources) {
+        const auto *tile = resources.Assets().Find("l3_floor_tile", "");
+        if (!tile) return;
+        const Rectangle floor{0, 650, 4600, 50};
+        DrawRectangleRec(floor, {19, 19, 19, 255});
+        const float w = tile->frameWidth * 2.0f, h = tile->frameHeight * 2.0f;
+        for (float x = floor.x; x < floor.x + floor.width; x += w) {
+            const float cut = std::min(w, floor.x + floor.width - x);
+            resources.Assets().DrawFrameSlice(*tile, 0, {0, 0, cut / 2, static_cast<float>(tile->frameHeight)}, {x, floor.y, cut, h});
+        }
+    }
+
+    // Hallway ceiling (the solid hall-ceiling object): #131313 with the popcorn ceiling tile
+    // along its underside at 2x.
+    void DrawHallCeiling(const Resources &resources, float endX) {
+        const auto *tile = resources.Assets().Find("popcorn_ceiling", "");
+        if (!tile) return;
+        const float h = tile->frameHeight * 2.0f, w = tile->frameWidth * 2.0f, bottom = 260;
+        DrawRectangleRec({0, -400, endX, bottom + 400}, {19, 19, 19, 255});
+        for (float x = 0; x < endX; x += w) {
+            const float cut = std::min(w, endX - x);
+            resources.Assets().DrawFrameSlice(*tile, 0, {0, 0, cut / 2, static_cast<float>(tile->frameHeight)}, {x, bottom - h, cut, h});
+        }
+    }
+
+    // Repeats a Level 0 edge tile at 2x across `area`. Horizontal tiles show their top rows
+    // (or bottom rows with fromBottom); vertical tiles can be mirrored for left-hand walls.
+    void TileEdge(const Resources &r, const char *assetId, Rectangle area, bool vertical, bool fromBottom = false, bool mirror = false) {
+        const auto *t = r.Assets().Find(assetId, "");
+        if (!t) return;
+        const float fw = static_cast<float>(t->frameWidth), fh = static_cast<float>(t->frameHeight);
+        if (!vertical) {
+            const float th = std::min(fh, area.height / 2), sy = fromBottom ? fh - th : 0;
+            for (float x = area.x; x < area.x + area.width; x += fw * 2) {
+                const float cut = std::min(fw * 2, area.x + area.width - x);
+                r.Assets().DrawFrameSlice(*t, 0, {0, sy, cut / 2, th}, {x, area.y, cut, th * 2});
+            }
+        } else {
+            const float tw = std::min(fw, area.width / 2);
+            for (float y = area.y; y < area.y + area.height; y += fh * 2) {
+                const float cut = std::min(fh * 2, area.y + area.height - y);
+                r.Assets().DrawFrameSlice(*t, 0, {0, 0, mirror ? -tw : tw, cut / 2}, {area.x, y, tw * 2, cut});
+            }
+        }
+    }
+
+    // The vent, styled like Level 0's: dark #272727 inside, #131313 structure, and the metal
+    // ceiling, floor and wall tiles on every edge that faces the inside of the vent.
+    void DrawMetalVent(const Resources &r, float hallX) {
+        if (!r.Assets().Find("vent_ceiling", "")) return;
+        const Color inside{39, 39, 39, 255}, solid{19, 19, 19, 255};
+        DrawRectangleRec({hallX, 300, 400, 80}, inside);
+        DrawRectangleRec({hallX, 0, 400, 300}, solid);                        // vent-roof, up to the top
+        TileEdge(r, "vent_ceiling", {hallX, 280, 400, 20}, false, true);       // its underside
+        TileEdge(r, "vent_wall", {hallX, 260, 20, 40}, true);                  // the step down from the hall ceiling
+        TileEdge(r, "trim_floor_vent", {hallX, 380, 400, 20}, false);          // top of the hall wall
+        const Rectangle low{hallX + 160, 300, 100, 40};                        // vent-low, crouch under it
+        DrawRectangleRec(low, solid);
+        TileEdge(r, "vent_wall", {low.x, low.y, 20, low.height}, true);        // faces the left part
+        TileEdge(r, "vent_wall", {low.x + low.width - 20, low.y, 20, low.height}, true, false, true);
+        TileEdge(r, "vent_ceiling", {low.x, low.y + low.height - 20, low.width, 20}, false, true);
+    }
+
+    // Classroom ceiling (the solid room-ceiling object): #131313 with the popcorn tile underneath.
+    void DrawRoomCeiling(const Resources &r, float roomX, float worldWidth) {
+        if (!r.Assets().Find("popcorn_ceiling", "")) return;
+        DrawRectangleRec({roomX, 0, worldWidth - roomX, 300}, {19, 19, 19, 255});
+        TileEdge(r, "popcorn_ceiling", {roomX, 280, worldWidth - roomX, 20}, false, true);
+    }
+
     void Level3::DrawWorld(const Resources &resources) const {
 
         level3art::Hallway(resources, hallX, ElapsedSeconds());
+        DrawHallCeiling(resources, hallX); // stops where the vent starts
         level3art::LectureHall(resources, hallX);
         level3art::Vent(hallX);
+        DrawMetalVent(resources, hallX); // covers the old vent drawing; the ladder stays
         level3art::LectureRoom(resources, hallX + 400, Definition().world.width);
+        DrawRoomCeiling(resources, hallX + 400, Definition().world.width);
+        DrawFloorTiles(resources);
         if (!entityVisible) return;
         const float bob = std::sin(ElapsedSeconds() * 2.0f) * 8.0f;
         float panic = 0.0f;
@@ -204,7 +308,12 @@ namespace rage {
         if (playerX > phase1End) panic = (playerX - phase1End) / (entityDoorSpot.x - phase1End);
         if (panic > 1.0f) panic = 1.0f;
         const float shake = std::sin(ElapsedSeconds() * 40.0f) * 6.0f * panic;
-        art::Entity(resources, {entityPosition.x + shake, entityPosition.y + bob, entityWidth, entityHeight});
+        const Rectangle entity{entityPosition.x + shake, entityPosition.y + bob, entityWidth, entityHeight};
+        // Placeholder: the Level 0 Entity sprite at 2x, standing on the bottom of its box.
+        if (const auto *sprite = resources.Assets().Find("the_entity", ""))
+            resources.Assets().Draw(*sprite, 0, {entity.x + entity.width / 2, entity.y + entity.height}, Facing::None, {}, 2.0f,
+                                    Fade(WHITE, std::max(entityAlpha, 0.0f)));
+        else art::Entity(resources, entity);
     }
 
 

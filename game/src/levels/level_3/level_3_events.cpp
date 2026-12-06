@@ -194,11 +194,14 @@ namespace rage {
                 }
             },
             {
-                // The Entity disappears and the door opens.
+                // You walk past it and it fades away behind you; your seat opens.
                 .id = "entity-vanishes",
-                .condition = [this] { return quietSeconds >= 0.5f && CanSay(); },
+                .condition = [this] {
+                    return quietSeconds >= 0.5f && CanSay() && GetPlayer().Position().x > entityPosition.x + 40;
+                },
                 .execute = [this] {
-                    entityVisible = false;
+                    entityFading = true;
+                    seatOpen = true;
                     ActivateObject("exit-lecture-hall");
                     Say({.text = "No-- no-- just five more minu--",
                          .effects = {.holdSeconds = 1.5f, .fadeSeconds = 1.0f}});

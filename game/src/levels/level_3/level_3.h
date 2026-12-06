@@ -14,6 +14,7 @@ namespace rage {
         void OnReset() override;
         void OnUpdate(float dt, const InputFrame &input) override;
         void DrawWorld(const Resources &resources) const override;
+        void DrawWorldFront(const Resources &resources) const override;
         void SetUpStandIns();
         float BookShake(const std::string &id) const;
         void UpdateBooks(float dt);
@@ -37,6 +38,17 @@ namespace rage {
         void SubmitSprites(RenderQueue &queue, const Resources &resources) const override;
         void SendEntityToDoor();
         void SendEntityToRoom();
+
+        // Ending (level_3_ending.cpp): sit down, class is cancelled, fall asleep, credits.
+        void StartEnding();
+        void UpdateEnding(float dt, const InputFrame &input);
+        void OnTrigger(GameObject &object) override;
+        InputFrame PlayerControls(const InputFrame &input) const override;
+        Rectangle CameraRegion() const override;
+        bool ShowPlayer() const override;
+        void DrawSleepingZs(const Resources &resources) const;
+        void DrawOverlay(const Resources &resources) const override;
+
 
         Vector2 entityPosition = {};
         Vector2 entityTarget = {};
@@ -67,5 +79,14 @@ namespace rage {
         float secondsSinceBirdPush = 999.0f;
         float quietSeconds = 0.0f;
         bool entityVisible = true;
+        float entityAlpha = 1.0f;
+        bool entityFading = false;
+        bool seatOpen = false;
+        bool ending = false;
+        float endingTime = 0.0f;
+        Vector2 panFrom = {};
+        bool farewellSaid = false;
+        float creditsTime = -1.0f;
+        mutable bool sleepySpriteFound = false; // set while drawing, read by ShowPlayer
     };
 }

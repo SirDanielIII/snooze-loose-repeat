@@ -1,5 +1,5 @@
 Animation ID,Asset ID,File Name,Frame Width (px),Frame Height (px),Frames,Frames per Row,FPS,Loops,Pivot,Faces,Layer,Notes
-player_idle,player_character,male_character2.png,16,32,1,,,,bottom-centre,,Middle,test sprite
+player_idle,player_character,male_character2.png,16,32,1,,,,bottom-centre,right,Middle,test sprite
 bird_fly,bird,bird.png,19,14,2,,6,Yes,centre,left,Middle,Shared Level 1 and Level 2 bird; add a PNG when ready
 bird_swoop,bird,bird.png,19,14,2,,6,Yes,centre,left,Middle,Optional Level 2 swoop art
 menu_main_idle,menu_main,menus/main.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background
@@ -65,7 +65,7 @@ student_bed_idle,student_bed,bedroom_bed.png,48,32,3,,,,bottom-centre,,Middle,Le
 fireplace_monster_idle,fireplace_monster,fireplace_monster.png,48,48,1,,,,bottom-centre,,Middle,Level 0 fireplace monster (single frame for now)
 fire_pillar_idle,fire_pillar,flame_spire.png,32,80,5,,,,bottom-centre,,Middle,Level 0 fire pillars: safe, charging, two quick rising frames, deadly (picked in code)
 parked_car_back_idle,parked_car_back,car_back.png,48,32,1,,,,bottom-centre,,Middle,Level 0 garage car seen from the back
-house_door_idle,house_door,house_door.png,24,48,3,,,,bottom-centre,,Middle,Level 0 doors: closed, real door open, fake door open (picked in code)
+house_door_idle,house_door,house_door.png,24,48,4,,,,bottom-centre,,Middle,Doors: closed, locked (Level 3), real door open, fake door open (picked in code)
 garage_door_idle,garage_door,garage_door.png,80,96,2,,,,bottom-centre,,Middle,Level 0 garage door: closed, open (picked in code)
 fireball_idle,fireball,fire_ball.png,12,12,1,,,,centre,,Middle,Level 0 fireplace fireballs
 car_hole_idle,car_hole,car_hole.png,16,21,1,,,,bottom-centre,,Foreground,Level 0 hole in the left car's roof; in front of the player
@@ -104,3 +104,17 @@ book_spine_3_idle,book_spine_3,book_spine_3.png,15,7,1,,,,bottom-centre,,Middle,
 book_spine_4_idle,book_spine_4,book_spine_4.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 4)
 book_spine_5_idle,book_spine_5,book_spine_5.png,15,7,1,,,,bottom-centre,,Middle,Level 3 falling book (spine 5)
 desk_idle,desk,school_table.png,40,20,1,,,,bottom-centre,,Middle,Level 3 classroom desks (table-*)
+pillar_idle,pillar,textbook_tower.png,38,75,1,,,,bottom-centre,,Middle,Level 3 textbook tower (pillar-1)
+thumbtack_idle,thumbtack,thumbtack.png,16,39,7,,,,bottom-centre,,Middle,Level 3 thumbtack floor; frames in rainbow order, picked in code
+l3_floor_idle,l3_floor,none,4600,50,1,,,,top-left,,Middle,Level 3 floor object; drawn as tiles in code instead
+l3_floor_tile_idle,l3_floor_tile,wood_floor.png,32,10,1,,,,top-left,,Middle,Level 3 floor tile (wood for now; repeats along the floor at 2x)
+lockers_idle,lockers,school_lockers.png,43,64,1,,,,bottom-centre,,Background,Level 3 hallway lockers (drawn in level_3_art.cpp)
+clock_face_idle,clock_face,school_clock.png,20,20,1,,,,centre,,Background,Level 3 hallway clock face; the hands are drawn by the game
+school_window_idle,school_window,school_window.png,43,52,2,,,,top-left,,Background,Level 3 hallway windows: plain, and the special one (picked in code)
+chalkboard_idle,chalkboard,school_chalkboard.png,150,55,1,,,,top-left,,Background,Level 3 classroom chalkboard; the message is written by the game
+wet_floor_sign_idle,wet_floor_sign,wet_floor_sign.png,15,22,1,,,,bottom-centre,,Background,Level 3 hallway wet floor sign
+school_light_idle,school_light,school_light.png,36,9,1,,,,top-left,,Background,Level 3 hallway ceiling light; the rods and glow are drawn by the game
+painted_brick_idle,painted_brick,painted_brick.png,32,20,1,,,,top-left,,Background,Level 3 lecture hall wall block; tiled in staggered rows by the game
+classroom_sign_idle,classroom_sign,classroom_sign.png,80,20,1,,,,top-left,,Background,Level 3 sign above the classroom door; the text is written by the game
+class_desk_idle,class_desk,class_desk.png,32,24,2,,,,top-left,,Background,Level 3 classroom chair and desk: empty, yours (picked in code)
+player_sleepy_idle,player_sleepy,player_sleepy.png,16,32,1,,,,bottom-centre,right,Middle,Level 3 ending: the player asleep with his eyes shut
