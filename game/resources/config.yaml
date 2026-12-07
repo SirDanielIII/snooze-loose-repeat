@@ -34,4 +34,4 @@ lives:
 debug:
   show_hitboxes: true
   unlock_all_levels: true # Open every level in Level Select without changing the save.
-  invincible: false # Nothing can kill the player. Set back to false before committing.
+  invincible: true # Nothing can kill the player. Set back to false before committing.

@@ -12,16 +12,13 @@ namespace rage {
         static const LevelDefinition definition{
             .id = LevelId::Level3,
             .title = "Level 3",
-            .description = "Face the Entity outside the lecture hall.",
-            .plannedContent = "Final encounter ideas: shifting floors, floating furniture, paper airplanes and wall climbs.",
             .intro = {
-                .text = "Oh. You're... still here. Huh.\nThat's fine. That's totally fine.",
+                .text = "Oh. You actually made it to school.\nWell, there's still time to turn around.",
                 .speaker = "The Entity",
                 .speedMultiplier = 1.0f,
                 .startDelay = 0.0f,
                 .fontSize = 24.0f,
-                .allowSkip = true,
-                .allowReplay = true
+                .allowSkip = true
             },
             .accent = {211, 133, 136, 255},
             .backdrop = ArtId::Level3,
@@ -159,9 +156,8 @@ namespace rage {
         entityTarget = entityPillarSpot;
         bookTimers.fill(0.0f);
         ResetFallingObjects();
-        deaths = 0;
         secondsSinceBookFell = 999.0f;
-        secondsSinceDeath = 999.0f;
+        lastBookDropUnderPlayerAt = -1000.0f;
         quietSeconds = 0.0f;
         entityVisible = true;
         entityAlpha = 1.0f;
@@ -175,14 +171,88 @@ namespace rage {
         ResetDroppingAnvils();
         ResetBirds();
         birdHasPushed = false;
-        birdKilledYou = false;
         secondsSinceBirdPush = 999.0f;
     }
 
     void Level3::OnPlayerDeath() {
-        if (secondsSinceBirdPush < 2.0f) birdKilledYou = true;
-        ++deaths;
-        secondsSinceDeath = 0.0f;
+        const auto& source = GetPlayer().LastDamageSource();
+        std::string line;
+        if (source == "punishment-anvil") {
+            line = RandomDialogue({
+                "Did you think I was going to let you stand there?",
+                "You snooze, you lose. Literally.",
+                "That is NOT a designated resting area.",
+                "Taking a study break before you even get to class? Bold.",
+                "Bonk! Back to class with you."
+            });
+        } else if (source.starts_with("drop-")) {
+            line = RandomDialogue({
+                "HAHAHAHA! Did you see your FACE?!",
+                "AHAHA! Oh, that one's going in my highlight reel.",
+                "Bonk! Hehehe... BONK!",
+                "I told you not to stand still!",
+                "That anvil has better aim than you have attendance.",
+                "You can dodge your assignments, but not that, apparently."
+            });
+        } else if (source.starts_with("fall-")) {
+            line = RandomDialogue({
+                "Is that... an anvil? In a school? Weird.",
+                "That is one way to drop a course.",
+                "You really felt the weight of your education there.",
+                "I guess that lecture was a little too heavy.",
+                "You know, your bed does not have any falling anvils."
+            });
+        } else if (source.starts_with("spikes-") && secondsSinceBirdPush < 2.0f) {
+            line = RandomDialogue({
+                "HAHA! Pecked right off! Good bird. Very good bird.\nHe gets an extra crumb tonight.",
+                "Pigeon: one. University student: zero.",
+                "My pigeons are doing better in school than you.",
+                "I paid that pigeon in breadcrumbs. Worth every crumb.",
+                "A bird just dropped you onto a thousand thumbtacks. Impressive."
+            });
+        } else if (source.starts_with("spikes-") && ElapsedSeconds() - lastBookDropUnderPlayerAt < 2.0f) {
+            line = RandomDialogue({
+                "And that concludes today's lesson on falling books.",
+                "See? Books can't hold you up.",
+                "You really fell for that textbook trap, huh?",
+                "That book was overdue anyway.",
+                "That was a cliffhanger. Without the hanging part."
+            });
+        } else if (source.starts_with("spikes-")) {
+            line = RandomDialogue({
+                "Those are THUMBTACKS, not floor decorations.",
+                "At least you got the point.",
+                "You could have just pinned a note to the board, you know.",
+                "Your performance is not exactly on point, is it?",
+                "Ouch. That looked like it hurt.\nYour bed doesn't hurt. Just saying.",
+                "The floor is lava. Well, worse than lava. Thumbtacks."
+            });
+        } else if (source.starts_with("book-")) {
+            line = RandomDialogue({
+                "Death by textbook. A university classic.",
+                "I told you books cannot hold you up!",
+                "Maybe you should have read the instructions.",
+                "Well, that chapter is closed.",
+                "And you thought buying textbooks was painful."
+            });
+        } else if (GetPlayer().LastCollision().crushed) {
+            line = RandomDialogue({
+                "I know university is stressful, but this is a bit much.",
+                "Look at you, squeezed into the curriculum.",
+                "Crushed by academic pressure. Literally.",
+                "Maybe take a lighter course load next semester."
+            });
+        } else {
+            line = RandomDialogue({
+                "Ouch. That looked like it hurt.\nYour bed doesn't hurt. Just saying.",
+                "You could still go home, you know.",
+                "I am starting to think you like doing this.",
+                "Class dismissed. For you, anyway.",
+                "It is not too late to go back to sleep."
+            });
+        }
+        Say({.text = line, .effects = {.holdSeconds = 1.5f}},
+            DialoguePolicy::Interrupt);
     }
 
     void Level3::OnRespawn() {
@@ -192,9 +262,12 @@ namespace rage {
             return;
         }
         ResetBooks();
+        lastBookDropUnderPlayerAt = -1000.0f;
+        secondsSinceBookFell = 999.0f;
         ResetFallingObjects();
         ResetDroppingAnvils();
         ResetBirds();
+        secondsSinceBirdPush = 999.0f;
         Level::OnRespawn();
     }
 
@@ -202,7 +275,6 @@ namespace rage {
     void Level3::OnUpdate(float dt, const InputFrame &input) {
         quietSeconds = CanSay() ? quietSeconds + dt : 0.0f;
         secondsSinceBookFell += dt;
-        secondsSinceDeath += dt;
         secondsSinceBirdPush += dt;
         UpdateAnvilFades(dt);
         const auto body = GetPlayer().Bounds();
@@ -214,6 +286,10 @@ namespace rage {
         UpdateFallingObjects(dt);
         UpdateDroppingAnvils(dt);
         UpdateBirds(dt);
+        if (entityFading && !seatOpen && CanSay()) {
+            seatOpen = true;
+            ActivateObject("exit-lecture-hall");
+        }
         UpdateEnding(dt, input);
         if (entityFading) {
             entityAlpha -= dt;
@@ -379,11 +455,12 @@ namespace rage {
                                   && body.x < top.x + top.width;
 
             if (standing && bookTimers[i] == 0.0f) bookTimers[i] = 0.0001f;
-            if (bookTimers[i] > 0.0f) {
+            if (bookTimers[i] > 0.0f && bookTimers[i] < bookFallDelay) {
                 bookTimers[i] += dt;
                 if (bookTimers[i] >= bookFallDelay) {
                     StartObjectFall(id);
                     secondsSinceBookFell = 0.0f;
+                    if (standing) lastBookDropUnderPlayerAt = ElapsedSeconds();
                 }
             }
         }

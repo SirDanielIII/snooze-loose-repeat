@@ -44,26 +44,11 @@ namespace rage {
         constexpr float cloudStarWarning = 0.7f;
         constexpr float starHitWidth = 28.0f;
         constexpr char anvilId[] = "doorway-anvil";
-        constexpr float anvilPoofDuration = 0.45f;
         constexpr char exitId[] = "exit-level1";
         constexpr Rectangle lectureDoor{7260, 1375, 84, 105};
         // Native sign sprites are drawn at 2x; their poles are outside these faces.
         constexpr Rectangle schoolSignFace{494, 1345, 82, 44};
         constexpr Rectangle wrongWaySignFace{640, 1350, 100, 44};
-        void DrawAnvilPoof(Rectangle b, float elapsed) {
-            const float t = elapsed / anvilPoofDuration;
-            if (t >= 1) return;
-            if (t < 0.2f) art::Anvil(b);
-            const float center = b.x + b.width * 0.5f;
-            for (int i = -3; i <= 3; ++i) {
-                const float spread = i / 3.0f;
-                const Vector2 puff{center + spread * (b.width * 0.4f + 26 * t),
-                                   b.y + b.height - 12 - (1 - std::abs(spread)) * 19 - 24 * t};
-                const float radius = 13 + (1 - std::abs(spread)) * 7 + 7 * t;
-                DrawCircleV(puff, radius, Fade({197, 204, 216, 255}, 1 - t));
-                DrawCircleV({puff.x - 2, puff.y - 4}, radius * 0.72f, Fade(RAYWHITE, 1 - t));
-            }
-        }
         constexpr float pigScale = 1.35f;
         // World-space flight heights for the upper, middle, and lower cloud routes.
         constexpr std::array<float, 3> pigRouteY{475, 620, 750};
@@ -526,7 +511,8 @@ namespace rage {
             return {left, m.top, right - left, foundationY + 28 - m.top};
         }
 
-        void DrawWireMast(std::size_t i) {
+        void DrawWireMast(std::size_t i, const AssetManager* assets = nullptr,
+                          const AnimationData* sprite = nullptr) {
             const Color shadow{71, 50, 43, 255};
             const Color timber{137, 98, 71, 255};
             const Color highlight{189, 146, 106, 255};
@@ -539,15 +525,33 @@ namespace rage {
 
             // Concrete footing reaches the world boundary. No solid
             // ground is added beneath the sky section.
-            DrawRectangleRec({center - 19, foundationY, 38, 28}, {79, 89, 101, 255});
-            DrawRectangleRec({center - 19, foundationY, 38, 4}, {153, 166, 174, 255});
-            DrawRectangleRec({center - 11, top, 22, foundationY - top}, shadow);
-            DrawRectangleRec({center - 9, top, 16, foundationY - top}, timber);
-            DrawRectangleRec({center - 8, top, 3, foundationY - top}, highlight);
-            for (float y = top + 42; y < foundationY - 24; y += 64) {
-                DrawLineEx({center + 2, y}, {center - 1, y + 23}, 1.5f, grain);
+            if (assets && sprite && assets->HasTexture(*sprite)) {
+                // Same 30x786 layout as utility_pole.png. The wire's own
+                // insulators and brackets provide the top; use the shaft and footing.
+                const float width = sprite->frameWidth * pixelScale;
+                const float left = center - width / 2;
+                constexpr float shaftTop = 16;
+                constexpr float footingHeight = 5;
+                const float footingTop = sprite->frameHeight - footingHeight;
+                const float footingY = foundationY + 28 - footingHeight * pixelScale;
+                const float height = footingY - top;
+                assets->DrawFrameSlice(*sprite, 0,
+                    {0, shaftTop, static_cast<float>(sprite->frameWidth), height / pixelScale},
+                    {left, top, width, height});
+                assets->DrawFrameSlice(*sprite, 0,
+                    {0, footingTop, static_cast<float>(sprite->frameWidth), footingHeight},
+                    {left, footingY, width, footingHeight * pixelScale});
+            } else {
+                DrawRectangleRec({center - 19, foundationY, 38, 28}, {79, 89, 101, 255});
+                DrawRectangleRec({center - 19, foundationY, 38, 4}, {153, 166, 174, 255});
+                DrawRectangleRec({center - 11, top, 22, foundationY - top}, shadow);
+                DrawRectangleRec({center - 9, top, 16, foundationY - top}, timber);
+                DrawRectangleRec({center - 8, top, 3, foundationY - top}, highlight);
+                for (float y = top + 42; y < foundationY - 24; y += 64) {
+                    DrawLineEx({center + 2, y}, {center - 1, y + 23}, 1.5f, grain);
+                }
+                DrawRectangleRec({center - 13, foundationY - 18, 26, 9}, steel);
             }
-            DrawRectangleRec({center - 13, foundationY - 18, 26, 9}, steel);
 
             // Staggered steel brackets follow the height of each span.
             // Their upper faces stay below the wire and insulator base.
@@ -568,25 +572,26 @@ namespace rage {
             if (m.hasRight) attach(m.rightX, m.right.y);
         }
 
-        void DrawElectricWire(Rectangle w, bool warning, bool live, float elapsed) {
+        void DrawElectricWire(Rectangle w, bool warning, bool live,
+                              const AssetManager* assets = nullptr, const AnimationData* sprite = nullptr) {
             const float right = w.x + w.width;
             const Color dark{44, 55, 73, 255};
             const Color steel{118, 163, 186, 255};
             const Color amber{255, 211, 84, 255};
             const Color danger{246, 95, 107, 255};
-            const Color spark{255, 246, 185, 255};
             const Color ceramic{191, 207, 218, 255};
 
             // The cable is flat at the collision surface; fittings hang below it.
-            // The glow and sparks are decoration, not additional hitboxes.
-            if (live || warning) {
-                DrawLineEx({w.x, w.y + 3}, {right, w.y + 3}, live ? 13 : 8,
-                           live ? Color{245, 90, 105, 70} : Color{255, 213, 89, 58});
+            // The cable sprite supplies the electrical effects.
+            if (assets && sprite && assets->HasTexture(*sprite)) {
+                assets->DrawFrameSlice(*sprite, 0,
+                    {0, 0, static_cast<float>(sprite->frameWidth), static_cast<float>(sprite->frameHeight)}, w);
+            } else {
+                DrawRectangleRec({w.x, w.y, w.width, 6}, dark);
+                DrawRectangleRec({w.x, w.y, w.width, 2}, live ? danger : warning ? amber : steel);
+                DrawRectangleRec({w.x, w.y + 3, w.width, 1}, {86, 103, 123, 255});
+                DrawLineEx({w.x, w.y + 8}, {right, w.y + 8}, 2, dark);
             }
-            DrawRectangleRec({w.x, w.y, w.width, 6}, dark);
-            DrawRectangleRec({w.x, w.y, w.width, 2}, live ? danger : warning ? amber : steel);
-            DrawRectangleRec({w.x, w.y + 3, w.width, 1}, {86, 103, 123, 255});
-            DrawLineEx({w.x, w.y + 8}, {right, w.y + 8}, 2, dark);
 
             for (float x : {w.x + 6, right - 6}) {
                 DrawRectangleRec({x - 2, w.y + 5, 4, 22}, dark);
@@ -598,25 +603,7 @@ namespace rage {
                 DrawRectangleRec({x - 8, w.y + 25, 16, 4}, dark);
             }
 
-            if (warning && !live) {
-                const float pulse = 0.65f + 0.35f * std::sin(elapsed * 16.0f);
-                const Color marker{255, 236, 155, static_cast<unsigned char>(155 + 100 * pulse)};
-                for (float x = w.x + 18; x < right - 12; x += 30)
-                    DrawCircle(static_cast<int>(x), static_cast<int>(w.y + 1), 2, marker);
-            }
-            if (live) {
-                const float phase = std::fmod(elapsed * 80.0f, 36.0f);
-                for (float x = w.x + 8 + phase; x + 18 < right - 3; x += 36) {
-                    const float lift = 6.0f + 3.0f * std::sin(elapsed * 19.0f + x * 0.08f);
-                    const Vector2 a{x, w.y + 1};
-                    const Vector2 b{x + 6, w.y - lift};
-                    const Vector2 c{x + 10, w.y - 1};
-                    const Vector2 d{x + 18, w.y - lift * 0.6f};
-                    DrawLineEx(a, b, 2, spark);
-                    DrawLineEx(b, c, 2, spark);
-                    DrawLineEx(c, d, 2, spark);
-                }
-            }
+
         }
 
         void DrawCloud(Rectangle p) {
@@ -648,13 +635,12 @@ namespace rage {
         constexpr std::array<const char*, 3> wreckCarIds{"wreck-car-1", "wreck-car-2", "wreck-car-3"};
         constexpr std::array<const char*, 3> cableIds{"cable-1", "cable-2", "cable-3"}; // Drawn over wire-1 to wire-3.
         constexpr std::size_t gasSlots = 16; // Puffs on screen at once; extra puffs are not drawn.
-        constexpr std::size_t pigSlots = 5;  // UpdatePigs never keeps more than 5.
+        constexpr std::size_t pigSlots = 2;  // Maximum simultaneous flying pigs.
         constexpr std::size_t starCount = 9; // Level1::stars.
         constexpr Color rainbowColors[] = {
             {247, 110, 117, 255}, {249, 164, 99, 255}, {252, 216, 111, 255},
             {136, 216, 146, 255}, {122, 190, 247, 255}, {176, 151, 222, 255}
         };
-        constexpr Color gateTrim{43, 53, 78, 255};
         constexpr Color scrapColors[] = {{112, 115, 132, 255}, {132, 107, 111, 255}, {103, 125, 139, 255}};
 
         std::string NumberedId(const char* prefix, std::size_t index) {
@@ -723,7 +709,6 @@ namespace rage {
             add("tunnel-back", {tunnelEntranceX - 26, floorY - 103, 70, 103});
             add("sign-school", {494, 1342, 82, floorY - 1342});
             add("sign-wrong-way", {640, 1350, 100, floorY - 1350});
-            add("sign-duck", {4745, 646, 112, 22});
             add("trash-can", trashCan);
             add("hydrant", hydrant);
             for (std::size_t i = 0; i < lightXs.size(); ++i)
@@ -768,12 +753,9 @@ namespace rage {
             }
             // The rainbow and the campus.
             add("rainbow-slide", SlideArea());
-            add("rainbow-gate", {rainbowGate.x - 2, rainbowGate.y - 2, 12, rainbowGate.height + 4});
-            add("sign-rainbow", {rainbowGate.x + 6, rainbowEntrance.y - 38, 132, 24});
             add("campus-path", {6880, floorY, 670, 120});
             add("lecture-hall", {7190, 1245, 360, floorY - 1245});
             add("anvil", {7240, 1200, 124, 44}, false);
-            add("anvil-poof", {7210, 1160, 184, 84}, false);
             return objects;
         }
     }
@@ -782,19 +764,14 @@ namespace rage {
         static const LevelDefinition definition{
             .id = LevelId::Level1,
             .title = "Level 1",
-            .description = "Sidewalk -> road -> telephone poles -> clouds -> rainbow -> campus",
-            .plannedContent = "Jump sidewalk obstacles, dodge right-to-left traffic and its chicken pile-up, "
-                              "dodge birds on the poles, cross live wires, duck flying pigs (hold S or Shift), "
-                              "dodge falling stars, then ride the rainbow to campus.",
             .intro = {
-                .text = "School's down the road. Jump the bins. Green means go. Obviously.",
+                .text = "According to Google Maps, school is just down the road!",
                 .speaker = "The Entity",
                 .speedMultiplier = 1.0f,
                 .startDelay = 0.0f,
                 .fontSize = 24.0f,
                 .allowSkip = true,
-                .allowReplay = true,
-                .effects = {.holdSeconds = 3.0f, .fadeSeconds = 1.0f}
+                .effects = {.holdSeconds = 3.0f}
             },
             .accent = {119, 167, 209, 255},
             .backdrop = ArtId::Level1,
@@ -905,12 +882,14 @@ namespace rage {
         pigs.clear();
         gasPuffs.clear();
         pigSpawnSeconds = 1.0f;
+        lastBirdPushAt = -1000.0f;
         checkpoint = Definition().spawn;
         SetRespawnPoint(checkpoint);
         collisionCooldown = 0.0f;
         roadSpringEndsAt = 0.0f;
         slideProgress = 0.0f;
         roadCheckpointReached = false;
+        replayingCrash = false;
         skyCheckpointReached = false;
         sliding = false;
         slideFinished = false;
@@ -927,27 +906,151 @@ namespace rage {
 
     void Level1::OnPlayerDeath() {
         crashView = CrashView::None;
-        const auto kind = DeathEffect::FromSource(GetPlayer().LastDamageSource());
-        std::string line = "gg.";
-        switch (kind) {
-            case DeathKind::Crush: line = "bonk."; break;
-            case DeathKind::Impact: line = "Bro got launched."; break;
-            case DeathKind::Gas: line = "Should've held your breath."; break;
-            case DeathKind::Electric: line = "Yeah those are live."; break;
-            default: break;
+        const auto& source = GetPlayer().LastDamageSource();
+        std::string line;
+
+        // Several hazards share a DeathKind, so check their actual source IDs first.
+        if (source.starts_with("star-")) {
+            line = RandomDialogue({
+                "Did you remember to make a wish?",
+                "You're supposed to dodge the shooting stars, not catch them.",
+                "Congrats! You finally got a star.",
+                "Wow, even the universe has it out for you.",
+                "Bro just got yeeted.",
+                "WATCH WHERE YOU'RE GOING!"
+            });
+        } else if (source.starts_with("pig-gas-")) {
+            line = RandomDialogue({
+                "Should've held your breath.",
+                "Shiiii that was stinky.",
+                "Imagine putting pig fart as your cause of death.",
+                "Who knew bacon could be so deadly?"
+            });
+        } else if (source.starts_with("pig-")) {
+            line = RandomDialogue({
+                "You just got body slammed by a flying pig.",
+                "DUCK! Oh... too late.",
+                "Maybe try holding S or Shift next time?",
+                "That pig has better flight control than you.",
+                "Bro just got yeeted.",
+                "WATCH WHERE YOU'RE GOING!"
+            });
+        } else if (source == "chicken-return") {
+            line = RandomDialogue({
+                "Guess we know why the chicken crossed the road.",
+                "I think the chicken wants us to keep moving forward.",
+                "Bro lost a fight to a chicken.",
+                "You really thought that chicken was done with you?",
+                "Bro just got yeeted.",
+                "WATCH WHERE YOU'RE GOING!"
+            });
+        } else if (source.starts_with("pole-bird-") ||
+                   (source == "sky-fall" && ElapsedSeconds() - lastBirdPushAt < 2.0f)) {
+            line = RandomDialogue({
+                "Apparently the birds don't like you either.",
+                "You just got evicted from a telephone pole.",
+                "Bird: 1. You: 0.",
+                "GG...",
+                "Cookeddddd...",
+                "Aw hell nah.",
+                "Come on buddy, get back up."
+            });
+        } else if (source == "doorway-anvil") {
+            line = RandomDialogue({
+                "bonk.",
+                "So close to school, yet so flat.",
+                "Apparently you do need a hard hat for school.",
+                "You almost made it through the door! Almost."
+            });
+        } else if (source == "punishment-anvil") {
+            line = RandomDialogue({
+                "That's what happens when you stand around.",
+                "Come on, we don't have all day!",
+                "AFK privileges revoked.",
+                "bonk."
+            });
+        } else if (source == "trash-can") {
+            line = RandomDialogue({
+                "Took yourself out with the trash.",
+                "Trash, just like you.",
+                "The garbage can is not a shortcut."
+            });
+        } else if (source == "hydrant") {
+            line = RandomDialogue({
+                "It wasn't even moving...",
+                "A fire hydrant? Really?",
+                "You lost to municipal infrastructure.",
+                "GG...",
+                "Cookeddddd...",
+                "Aw hell nah.",
+                "Come on buddy, get back up."
+            });
+        } else if (source == "sky-fall") {
+            line = RandomDialogue({
+                "Turns out you can't fly.",
+                "That's a long way down...",
+                "Gravity is a thing, you know.",
+                "Maybe aim for the clouds next time?",
+                "GG...",
+                "Cookeddddd...",
+                "Aw hell nah.",
+                "Come on buddy, get back up."
+            });
+        } else if (source == "campus-fall") {
+            line = RandomDialogue({
+                "The school is RIGHT THERE.",
+                "I said go inside, not off the edge.",
+                "How did you manage to fall here?",
+                "GG...",
+                "Cookeddddd...",
+                "Aw hell nah.",
+                "Come on buddy, get back up."
+            });
+        } else {
+            // Keep the existing death-kind dialogue as a fallback for other hazards.
+            switch (DeathEffect::FromSource(source)) {
+                case DeathKind::Crush:
+                    line = RandomDialogue({"bonk.", "Flat as a pancake.", "That looked painful."});
+                    break;
+                case DeathKind::Impact:
+                    line = RandomDialogue({
+                        "I'm sure you had right of way, right?",
+                        "Bro just got yeeted.",
+                        "WATCH WHERE YOU'RE GOING!",
+                        "\"I TURN LEFT NOW, GOOD LUCK EVERYBODY!\"",
+                        "I think that's the wrong direction to school buddy.",
+                        "Look both ways next time. Or don't."
+                    });
+                    break;
+                case DeathKind::Gas:
+                    line = RandomDialogue({"Should've held your breath.", "Shiiii that was stinky."});
+                    break;
+                case DeathKind::Electric:
+                    line = RandomDialogue({
+                        "Yeah those are live...",
+                        "Well, you *can* step on them.",
+                        "Seems like you don't possess the power of a bird.",
+                        "That's one way to charge your batteries.",
+                        "Maybe wait until the sparks stop?"
+                    });
+                    break;
+                default:
+                    line = RandomDialogue({"GG...", "Cookeddddd...", "Aw hell nah.", "Come on buddy, get back up."});
+                    break;
+            }
         }
         Say({.text = line}, DialoguePolicy::Interrupt);
     }
 
     void Level1::OnRespawn() {
         const bool replayCrash = roadCheckpointReached && !crashImpact;
+        replayingCrash = replayCrash;
         if (pileupStarted && !crashImpact) ResetTraffic();
         crashView = CrashView::None;
         catchingRainbow = sliding = false;
         slideFinished = checkpoint.x >= slideEnd.x;
         Objects().Get(anvilId)->Reset();
         Objects().Get(exitId)->Reset();
-        anvilLandedAt = 0;
         MutablePlayer().Reset(checkpoint);
         furthestRoadX = std::min(checkpoint.x, tunnelEntranceX);
         chickenRamming = chickenAttackUsed = false;
@@ -956,6 +1059,7 @@ namespace rage {
         pigs.clear();
         gasPuffs.clear();
         pigSpawnSeconds = 1.0f;
+        lastBirdPushAt = -1000.0f;
         timer.Reset(60.0f, false); // Reset the countdown without repeating the entrance on each death.
         if (replayCrash) {
             pileupStarted = true;
@@ -963,6 +1067,28 @@ namespace rage {
             StartCrashView();
         }
         SyncObjects();
+        if (!replayCrash) SayCheckpointHint();
+    }
+
+    void Level1::SayCheckpointHint() {
+        if (slideFinished) {
+            Say({.text = "Oh look, a door! Quick, go inside!"}, DialoguePolicy::Interrupt);
+        } else if (skyCheckpointReached || checkpoint.x >= firstCloud.x) {
+            Say({.text = RandomDialogue({
+                "We're almost at the building! Look for the rainbow slide.",
+                "I think I can see the school from here. Find that rainbow slide!",
+                "We're so close! Just keep going until you see a rainbow."
+            })}, DialoguePolicy::Interrupt);
+        } else if (roadCheckpointReached) {
+            Say({.text = RandomDialogue({
+                "Maybe we can try climbing the cars?",
+                "Allllright then, let's keep heading forward.",
+                "I think I see something near the edge of the light pole..."
+            })}, DialoguePolicy::Interrupt);
+        } else {
+            Say({.text = "According to Google Maps, school is just down the road!"},
+                DialoguePolicy::Interrupt);
+        }
     }
 
     void Level1::ResetStars() {
@@ -995,7 +1121,7 @@ namespace rage {
             if (pig.fartSeconds <= 0 && InCloudSection(tail.x)) {
                 gasPuffs.push_back({tail, 0, nextHazardId++});
                 RequestSound("pig_fart");
-                pig.fartSeconds = GetRandomValue(100, 165) / 100.0f;
+                pig.fartSeconds = GetRandomValue(140, 210) / 100.0f;
             }
         }
         const float leftEdge = std::min(Camera().target.x, playerCenter) - halfView;
@@ -1005,7 +1131,7 @@ namespace rage {
         if (sliding || slideFinished || !InCloudSection(player.x)) return;
         // This remains a live obstacle while waiting or backtracking through the clouds.
         pigSpawnSeconds -= dt;
-        if (pigSpawnSeconds > 0 || pigs.size() >= 5) return;
+        if (pigSpawnSeconds > 0 || pigs.size() >= pigSlots) return;
 
         // The camera follows the player after this update. Clear both right edges.
         const float spawnX = std::max(Camera().target.x, playerCenter) + halfView + 32;
@@ -1018,7 +1144,7 @@ namespace rage {
         pigs.push_back({.bounds = {spawnX, entryY, 94 * pigScale, 38 * pigScale}, .route = route,
                         .waveAmplitude = amplitude, .waveRate = GetRandomValue(90, 210) / 100.0f,
                         .wavePhase = phase, .fartSeconds = GetRandomValue(70, 130) / 100.0f, .id = nextHazardId++});
-        pigSpawnSeconds = GetRandomValue(100, 150) / 100.0f;
+        pigSpawnSeconds = GetRandomValue(160, 240) / 100.0f;
     }
 
     void Level1::UpdateCampus() {
@@ -1035,8 +1161,7 @@ namespace rage {
                 return;
             }
             if (anvil->IsTriggered()) {
-                anvilLandedAt = ElapsedSeconds();
-                DeactivateObject(anvilId);
+                ShatterObject(anvilId, {197, 204, 216, 255}, floorY);
                 ActivateObject(exitId);
             }
         }
@@ -1129,11 +1254,7 @@ namespace rage {
         }
         if (const auto* anvil = Objects().Get(anvilId)) {
             const Rectangle b = anvil->Bounds();
-            const float since = ElapsedSeconds() - anvilLandedAt;
             show("anvil", anvil->IsActive(), b);
-            show("anvil-poof", !anvil->IsActive() && anvil->IsTriggered() && since < anvilPoofDuration,
-                 {b.x - 30, b.y - 40, b.width + 60, b.height + 40});
-            if (auto* poof = object("anvil-poof")) poof->SetAnimationTime(std::max(0.0f, since));
         }
     }
 
@@ -1162,6 +1283,7 @@ namespace rage {
                 slideFinished = true;
                 checkpoint = slideEnd;
                 SetRespawnPoint(checkpoint);
+                SayCheckpointHint();
             }
             return;
         }
@@ -1339,8 +1461,19 @@ namespace rage {
             crashView = crashView == CrashView::PanToPlayer ? CrashView::None : CrashView::Watching;
             crashViewSeconds = 0;
             if (crashView == CrashView::None) {
+                if (replayingCrash) {
+                    replayingCrash = false;
+                    FacePlayer(Facing::Right);
+                    SayCheckpointHint();
+                    return;
+                }
                 FacePlayer(Facing::Right);
-                Say({.text = "Free stairs. Climb the cars."}, DialoguePolicy::Interrupt);
+                Say({.text = RandomDialogue({
+                    "Maybe we can try climbing the cars?",
+                    "Allllright then, let's keep heading forward.",
+                    "I think I see something near the edge of the light pole..."
+                    })
+                }, DialoguePolicy::Interrupt);
             }
         }
     }
@@ -1373,8 +1506,10 @@ namespace rage {
     }
 
     void Level1::CheckHazards() {
-        for (auto& bird : birds)
-            HitByBird(bird, "pole-bird-" + std::to_string(&bird - birds.data()));
+        for (auto& bird : birds) {
+            if (HitByBird(bird, "pole-bird-" + std::to_string(&bird - birds.data())))
+                lastBirdPushAt = ElapsedSeconds();
+        }
         // Sidewalk: two stationary objects to jump over.
         const bool trashHit = ScriptContact("trash-can", trashCan);
         const bool hydrantHit = ScriptContact("hydrant", hydrant);
@@ -1499,6 +1634,34 @@ namespace rage {
                 });
                 continue;
             }
+            if (object->IsActive() && object->IsVisible()) {
+                bool drawn = false;
+                for (std::size_t i = 0; i <= wires.size(); ++i) {
+                    if (object->Id() != NumberedId("wire-mast-", i)) continue;
+                    const auto* sprite = resources.Assets().Find(object->AssetId(), "");
+                    queue.Submit(sprite ? sprite->layer : Layer::Middle, [&resources, sprite, i] {
+                        DrawWireMast(i, &resources.Assets(), sprite);
+                    });
+                    drawn = true;
+                    break;
+                }
+                if (drawn) continue;
+                for (std::size_t i = 0; i < cableIds.size(); ++i) {
+                    if (object->Id() != cableIds[i]) continue;
+                    const float elapsed = ElapsedSeconds();
+                    const int w = static_cast<int>(i);
+                    const bool live = WireLive(w, elapsed), warning = WireWarning(w, elapsed);
+                    const auto* sprite = resources.Assets().Find(object->AssetId(),
+                        live ? "live" : warning ? "warning" : "idle");
+                    queue.Submit(sprite ? sprite->layer : Layer::Middle,
+                        [&resources, sprite, i, warning, live] {
+                            DrawElectricWire(wires[i], warning, live, &resources.Assets(), sprite);
+                        });
+                    drawn = true;
+                    break;
+                }
+                if (drawn) continue;
+            }
             if (object->Id() == "chicken" && object->IsActive() && object->IsVisible()) {
                 if (const auto* sprite = resources.Assets().Find("chicken", "")) {
                     // Native 16px art must fill the ground-aligned box instead of floating at its centre.
@@ -1565,9 +1728,6 @@ namespace rage {
         stand("sign-wrong-way", [](Rectangle) {
             DrawStreetPost(690, wrongWaySignFace.y + wrongWaySignFace.height, 5);
             DrawRectangleRounded(wrongWaySignFace, 0.15f, 4, {176, 66, 70, 255});
-        });
-        stand("sign-duck", [](Rectangle) {
-            DrawRectangleRounded({4745, 646, 112, 22}, 0.2f, 4, {43, 59, 79, 235});
         });
         // Sidewalk hazards: clear silhouettes and consistent collision bounds.
         stand("trash-can", [](Rectangle) {
@@ -1680,7 +1840,7 @@ namespace rage {
             stand(cableIds[i], [this, i](Rectangle) {
                 const float elapsed = ElapsedSeconds();
                 const int w = static_cast<int>(i);
-                DrawElectricWire(wires[i], WireWarning(w, elapsed), WireLive(w, elapsed), elapsed);
+                DrawElectricWire(wires[i], WireWarning(w, elapsed), WireLive(w, elapsed));
             });
         }
         stand("checkpoint-flag", [this](Rectangle) {
@@ -1725,17 +1885,6 @@ namespace rage {
                 }
             }
         });
-        stand("rainbow-gate", [](Rectangle) {
-            DrawRectangleRec({rainbowGate.x - 2, rainbowGate.y - 2, 12, 66}, gateTrim);
-            for (int stripe = 0; stripe < 5; ++stripe) {
-                const float offset = stripe * 12.0f;
-                DrawRectangleRec({rainbowGate.x, rainbowGate.y + offset, 8, 12},
-                                 rainbowColors[stripe % 6]);
-            }
-        });
-        stand("sign-rainbow", [](Rectangle) {
-            DrawRectangleRounded({rainbowGate.x + 6, rainbowEntrance.y - 38, 132, 24}, 0.2f, 4, gateTrim);
-        });
         stand("campus-path", [](Rectangle b) {
             DrawRectangleRec(b, {116, 130, 140, 255});
             DrawRectangleRec({b.x, b.y, b.width, 8}, {202, 212, 216, 255});
@@ -1756,21 +1905,16 @@ namespace rage {
             DrawCircle(static_cast<int>(lectureDoor.x + lectureDoor.width - 12), 1430, 3, GOLD);
         });
         stand("anvil", [this](Rectangle) { art::Anvil(Objects().Get(anvilId)->Bounds()); });
-        stand("anvil-poof", [this](Rectangle) {
-            DrawAnvilPoof(Objects().Get(anvilId)->Bounds(), ElapsedSeconds() - anvilLandedAt);
-        });
     }
 
     void Level1::DrawWorldFront(const Resources& resources) const {
         // Words are drawn after every object, so they stay readable on top of sprites.
-        DrawSignText(resources, "SCHOOL >", {schoolSignFace.x + 4, schoolSignFace.y + 4, schoolSignFace.width - 8, schoolSignFace.height - 8}, 12, RAYWHITE);
-        DrawSignText(resources, "< WRONG WAY", {wrongWaySignFace.x + 4, wrongWaySignFace.y + 4, wrongWaySignFace.width - 8, wrongWaySignFace.height - 8}, 12, RAYWHITE);
-        DrawSignText(resources, "HOLD S: DUCK", {4750, 650, 102, 14}, 13, RAYWHITE);
+        DrawSignText(resources, "QueensU >", {schoolSignFace.x + 4, schoolSignFace.y + 4, schoolSignFace.width - 8, schoolSignFace.height - 8}, 12, RAYWHITE);
+        DrawSignText(resources, "< Princess St.", {wrongWaySignFace.x + 4, wrongWaySignFace.y + 4, wrongWaySignFace.width - 8, wrongWaySignFace.height - 8}, 12, RAYWHITE);
         if (!pileupSettled && pileupStarted && !crashImpact) {
             const Color amber{255, 199, 69, 255};
-            DrawSignText(resources, "CHICKEN CROSSING", {chickenX - 57, 1409, 138, 25}, 13, amber);
+            DrawSignText(resources, "*bak* *bak* *bakkk*", {chickenX - 57, 1409, 138, 25}, 13, amber);
         }
-        DrawSignText(resources, "RAINBOW SLIDE >", {rainbowGate.x + 13, rainbowEntrance.y - 34, 118, 16}, 14, RAYWHITE);
     }
 
     void Level1::DrawHud(const Resources& resources) const {

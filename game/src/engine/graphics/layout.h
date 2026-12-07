@@ -9,7 +9,10 @@
 namespace rage {
     inline constexpr int canvasWidth = 1600;
     inline constexpr int canvasHeight = 900;
-    inline constexpr Rectangle worldViewport = {0, 0, 1600, 660};
+    inline constexpr Rectangle dialogueBounds = {40, 714, 1520, 162};
+    // Equal padding above and below the dialogue panel.
+    inline constexpr Rectangle worldViewport = {0, 0, canvasWidth, 2 * dialogueBounds.y + dialogueBounds.height - canvasHeight};
+    inline constexpr float cameraLookAheadY = 32.0f; // logical screen pixels above the player
 
     inline Vector2 WindowPixelScale() {
         // GetScreenWidth/Height are truncated at fractional DPI scales. Their ratio

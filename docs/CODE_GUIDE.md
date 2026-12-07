@@ -137,7 +137,7 @@ Up/Down navigation is spatial: it moves to the nearest item in that direction, p
 | Climb (Level 2) | Hold W/Up near a wall |
 | Fullscreen (desktop) | F11 or Alt+Enter |
 | Pause | Esc/P |
-| Dialogue | Enter to reveal; T to replay, when enabled |
+| Dialogue | Enter to reveal, when enabled |
 | Interact | E |
 | Restart checkpoint | Restart Checkpoint in the pause menu |
 | Restart level | Restart Level in the pause menu, then confirm |
@@ -149,7 +149,7 @@ In Level 1, crossing above the rainbow pole stops horizontal motion while normal
 
 All levels use `objects/bird.*` for flight, animation, rendering and a one-second hit cooldown per bird. Perch loops, horizontal patrols/swoops and waypoint routes are flight data; levels provide their routes and spawn triggers. `Level::HitByBird` handles non-solid contact, invincibility, sound and a common launch of 320 horizontally and -180 vertically. Hits preserve their launch velocity for 0.35 seconds regardless of stamina, crouching or opposing input; climbing cannot cancel that launch. Bird sensors cannot be climbed, and hits never interrupt flight or teleport a bird back to its patrol height.
 
-Thirty seconds without gameplay input drops an anvil over the player. Paused menus, forced sequences and the ending do not advance this timer. The inaccessible pockets outside Level 2's lampposts and the top of Level 3's textbook pillar also trigger an anvil with the Entity line "I don't think you're supposed to be there." Level 3 anvils remain grounded for one second and then fade over 0.65 seconds. Respawning clears these temporary hazards.
+Thirty seconds without gameplay input drops an anvil over the player. Paused menus, forced sequences and the ending do not advance this timer. The inaccessible pockets outside Level 2's lampposts silently trigger an anvil. The top of Level 3's textbook pillar triggers an anvil with the Entity line "I don't think you're supposed to be there." Level 3 anvils remain grounded for one second and then fade over 0.65 seconds. Respawning clears these temporary hazards.
 
 The player uses seconds and substeps of at most 1/120 second. Objects and the player share those steps. `engine/collision/collision_system.*` resolves swept AABBs, including relative object movement, platform carrying, overlap recovery and crush reporting. Ground support is checked before jump input, including immediately after spawn/reset. Level boundaries are explicit colliders; the bottom is a kill zone rather than a clamp. See the collision authoring notes in [LEVEL_AUTHORING.md](LEVEL_AUTHORING.md).
 
@@ -163,7 +163,7 @@ With packaged `config.yaml`, stamina costs 18 per ordinary jump or 50 per crouch
 
 `ui/dialogue/dialogue.h` declares both the reveal state and dialogue panel. `Typewriter` stores the full message and fractional reveal progress. `DialogueBox` wraps the full text, reserves word positions while revealing, clips overflowing lines and follows the latest revealed line. UTF-8 codepoints reveal together; the loaded font supplies glyph coverage.
 
-Each `DialogueCue` specifies text, speaker, speed multiplier, delay, size and skip/replay controls. `Say` replaces the current cue. The Instant setting skips both reveal time and delay.
+Each `DialogueCue` specifies text, speaker, speed multiplier, delay, size and skip controls. `Say` replaces the current cue. The Instant setting skips both reveal time and delay.
 
 ## Preferences
 

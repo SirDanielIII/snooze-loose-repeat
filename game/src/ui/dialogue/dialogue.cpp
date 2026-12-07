@@ -117,12 +117,11 @@ namespace rage {
         return lines;
     }
 
-    void DialogueBox::Draw(const Resources &resources, Rectangle bounds, const char *speaker, float fontSize, bool allowSkip, bool allowReplay) const {
+    void DialogueBox::Draw(const Resources &resources, Rectangle bounds, const char *speaker, float fontSize, bool allowSkip) const {
         const float opacity = writer.Opacity();
         const Vector2 hintPosition{bounds.x + 18, bounds.y + bounds.height - 26};
         const Color hintColor{167, 181, 198, 255};
-        const char *hint = writer.IsComplete() ? (allowReplay ? "T: replay last message" : "")
-                                               : (allowSkip ? "Enter: reveal entire message" : "");
+        const char *hint = !writer.IsComplete() && allowSkip ? "Enter: reveal entire message" : "";
         if (opacity == 0) {
             resources.DrawText(hint, hintPosition, 16, 1, hintColor);
             return;

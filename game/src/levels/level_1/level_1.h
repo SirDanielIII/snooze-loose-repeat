@@ -54,6 +54,7 @@ namespace rage {
 
         void OnReset() override;
         void OnRespawn() override;
+        void SayCheckpointHint();
         void OnPlayerDeath() override;
         void OnDeathUpdate(float dt) override { UpdateScript(dt, {}); SyncObjects(); }
         void OnUpdate(float dt, const InputFrame& input) override;
@@ -98,6 +99,7 @@ namespace rage {
         std::array<Bird, 3> birds;
         std::uint64_t nextHazardId = 1;
         float pigSpawnSeconds = 0;
+        float lastBirdPushAt = -1000.0f;
         bool crashImpact = false;
         std::array<FallingStar, 9> stars = {};
         FakeTimer timer;
@@ -112,8 +114,8 @@ namespace rage {
         Rectangle chickenRam = {};
         bool chickenRamming = false;
         bool chickenAttackUsed = false;
-        float anvilLandedAt = 0.0f;
         bool roadCheckpointReached = false;
+        bool replayingCrash = false;
         bool skyCheckpointReached = false;
         bool pileupStarted = false;
         bool pileupSettled = false;

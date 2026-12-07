@@ -51,7 +51,6 @@ namespace rage {
         float startDelay = 0.0f;
         float fontSize = 24.0f;
         bool allowSkip = true;
-        bool allowReplay = true;
         DialogueEffects effects = {};
         DialogueMessageId id = 0; // Assigned by Say for this request in this level run.
     };
@@ -73,8 +72,6 @@ namespace rage {
     struct LevelDefinition {
         LevelId id;
         const char *title;
-        const char *description;
-        const char *plannedContent;
         DialogueCue intro;
         std::vector<std::string> introOptions = {}; // Optional alternatives, selected on Restart().
         Color accent;

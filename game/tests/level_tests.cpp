@@ -47,15 +47,11 @@ void TestLevelScripts()
     scene.Say({.text = "A new message from level code.", .speedMultiplier = 2});
     scene.Update(0.25f, {}, config);
     Check(scene.Dialogue().VisibleBytes() == 4, "Replacement dialogue lost its style");
-    const InputFrame replay{.replayDialogue = true};
-    scene.Update(0, replay, config);
-    Check(scene.Dialogue().VisibleBytes() == 0, "Replay failed to restart text");
-    scene.Say({.text = "Locked message", .allowSkip = false, .allowReplay = false}, DialoguePolicy::Interrupt);
+    scene.Say({.text = "Locked message", .allowSkip = false}, DialoguePolicy::Interrupt);
     scene.Update(0, skip, config);
     Check(scene.Dialogue().VisibleBytes() == 0, "Disabled skip was ignored");
     scene.Update(0.25f, {}, config);
-    scene.Update(0, replay, config);
-    Check(scene.Dialogue().VisibleBytes() == 2, "Disabled replay was ignored");
+    Check(scene.Dialogue().VisibleBytes() == 2, "Locked message did not reveal naturally");
     scene.Reset(config);
     Check(scene.resets == 2 && scene.updates == 0 && scene.ElapsedSeconds() == 0, "Level reset did not reset the whole level");
     config.charactersPerSecond = 0;
@@ -100,9 +96,9 @@ void TestDialogueEvents()
     Check(starts == 1 && completions == 0 && scene.Dialogue().VisibleText() == "a", "Dialogue start milestone failed");
     scene.Update(0.375f, {}, config);
     Check(completions == 1, "Natural reveal did not publish completion");
-    scene.Update(0.5f, {.replayDialogue = true}, config);
+    scene.Update(0.5f, {}, config);
     scene.Update(0, {.completeDialogue = true}, config);
-    Check(starts == 1 && completions == 1 && scene.CurrentDialogueId() == watched, "Replay published new milestones");
+    Check(starts == 1 && completions == 1 && scene.CurrentDialogueId() == watched, "Completed dialogue published duplicate milestones");
 
     watched = scene.Say({.text = "abcd", .startDelay = 1.0f});
     const auto replacement = scene.Say({.text = "abcd", .startDelay = 1.0f}, DialoguePolicy::Interrupt);
@@ -144,12 +140,15 @@ void TestDialogueEffects()
           "The fade was interrupted or did not use the authored duration");
     scene.Update(1, {}, config);
     Check(scene.Dialogue().Opacity() == 0, "Text remained visible after fading");
-    scene.Update(0, {.replayDialogue = true}, config);
-    Check(scene.CurrentDialogueId() == id && scene.Dialogue().Opacity() == 1 && scene.Dialogue().VisibleBytes() == 0,
-          "T did not restore the faded cue");
-    scene.Update(4, {}, config);
-    Check(scene.Dialogue().Opacity() == 0 && scene.Say({.text = "Next"}) != 0,
-          "Replayed fade depends on frame partition or never released the dialogue slot");
+    Check(scene.CurrentDialogueId() == id && scene.Say({.text = "Next"}) != 0,
+          "Completed fade never released the dialogue slot");
+    scene.Say({.text = "abcd", .effects = {.holdSeconds = 2}}, DialoguePolicy::Interrupt);
+    scene.Update(1.5f, {}, config);
+    Check(scene.Dialogue().IsComplete() && scene.Dialogue().Opacity() == 1 && scene.Say({.text = "Busy"}) == 0,
+          "Non-fading dialogue did not hold after revealing");
+    scene.Update(2.0f, {}, config);
+    Check(scene.Dialogue().Opacity() == 1 && scene.Say({.text = "Next"}) != 0,
+          "Non-fading dialogue disappeared or failed to release the slot");
 }
 
 void TestAirborneCrush()

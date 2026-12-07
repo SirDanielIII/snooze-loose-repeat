@@ -12,8 +12,8 @@ namespace rage {
         constexpr float roomX = 3800.0f;
         constexpr float seatCentre = 4475.0f; // middle of "YOUR SEAT"
         constexpr Rectangle seatArea{4440, 530, 70, 120};
-        constexpr float viewWidth = 800.0f;   // 1600 / zoom 2
-        constexpr float viewHeight = 330.0f;  // 660 / zoom 2
+        constexpr float viewWidth = worldViewport.width / 2;   // zoom 2
+        constexpr float viewHeight = worldViewport.height / 2;
         constexpr float boardViewY = 306.0f;  // view top once panned: the board's message is on screen
 
         // Timeline, in seconds after sitting down.
@@ -25,7 +25,6 @@ namespace rage {
         constexpr float farewellAt = fadeAt + fadeSeconds + 0.6f;
 
         constexpr float creditsSpeed = 70.0f; // canvas px per second
-        constexpr Rectangle dialogueBox{40, 714, 1520, 162};
 
         struct CreditLine {
             const char *text;
@@ -98,11 +97,12 @@ namespace rage {
         if (passed(heavyAt))
             // Typed out a letter at a time like the Entity's lines, a bit slower since he's sleepy.
             Say({.text = "My eyes feel heavy.", .speaker = "You", .speedMultiplier = 0.6f,
-                 .effects = {.holdSeconds = 1.5f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
+                 .effects = {.holdSeconds = 1.5f}}, DialoguePolicy::Interrupt);
         if (endingTime >= farewellAt && !farewellSaid && CanSay()) {
             farewellSaid = true;
-            Say({.text = "See you tomorrow.", .speedMultiplier = 0.6f,
-                 .effects = {.holdSeconds = 2.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
+            Say({.text = "Heh... see you tomorrow.", .speedMultiplier = 0.6f,
+                 .effects = {.shakePixels = 1.5f, .shakeHz = 9.0f,
+                             .holdSeconds = 2.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
             return;
         }
         if (farewellSaid && creditsTime < 0 && CanSay()) creditsTime = 0.0f;
@@ -164,10 +164,10 @@ namespace rage {
         }
         // Black everywhere; while the Entity talks, only its text box shows through.
         if (farewellSaid && creditsTime < 0 && !CanSay()) {
-            DrawRectangle(0, 0, canvasWidth, static_cast<int>(dialogueBox.y), BLACK);
-            DrawRectangle(0, static_cast<int>(dialogueBox.y + dialogueBox.height), canvasWidth, canvasHeight, BLACK);
-            DrawRectangle(0, 0, static_cast<int>(dialogueBox.x), canvasHeight, BLACK);
-            DrawRectangle(static_cast<int>(dialogueBox.x + dialogueBox.width), 0, canvasWidth, canvasHeight, BLACK);
+            DrawRectangle(0, 0, canvasWidth, static_cast<int>(dialogueBounds.y), BLACK);
+            DrawRectangle(0, static_cast<int>(dialogueBounds.y + dialogueBounds.height), canvasWidth, canvasHeight, BLACK);
+            DrawRectangle(0, 0, static_cast<int>(dialogueBounds.x), canvasHeight, BLACK);
+            DrawRectangle(static_cast<int>(dialogueBounds.x + dialogueBounds.width), 0, canvasWidth, canvasHeight, BLACK);
             return;
         }
         DrawRectangle(0, 0, canvasWidth, canvasHeight, BLACK);

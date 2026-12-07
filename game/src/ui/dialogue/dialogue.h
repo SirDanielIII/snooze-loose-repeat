@@ -29,6 +29,7 @@ namespace rage {
 
         void SetSpeed(float charactersPerSecond);
         void SetEffects(DialogueEffects settings);
+        bool HoldComplete() const { return IsComplete() && timeFullyVisible >= effects.holdSeconds; }
         bool FadesOut() const { return effects.fadeSeconds > 0; }
         float Opacity() const;
         Vector2 TextOffset() const;
@@ -66,6 +67,6 @@ namespace rage {
         Typewriter writer;
 
         void Draw(const Resources &resources, Rectangle bounds, const char *speaker = "The Entity", float fontSize = 20.0f,
-                  bool allowSkip = true, bool allowReplay = true) const;
+                  bool allowSkip = true) const;
     };
 }

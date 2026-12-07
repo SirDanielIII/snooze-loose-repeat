@@ -15,11 +15,11 @@ Paths in this guide are relative to `game/src/` unless shown with a `game/` pref
 | Level 2 | `levels/level_2/level_2.cpp` | Climb to the top-floor classroom |
 | Level 3 | `levels/level_3/level_3.cpp` | Face the Entity outside the lecture hall |
 
-The `LevelDefinition` at the top of each file contains the title, description, intro, backdrop, world bounds, spawn and objects. The level instance owns the stage's runtime state. `main.cpp` registers definitions and factories for stage selection.
+The `LevelDefinition` at the top of each file contains the title, intro, backdrop, world bounds, spawn and objects. The level instance owns the stage's runtime state. `main.cpp` registers definitions and factories for stage selection.
 
 ## Loading and switching levels
 
-Open **Level Select** from the main menu to load a stage directly for testing. Its preview uses the player-facing `LevelPreviewDescription()` in `ui/menus/menus.cpp`, in Jersey10, above the fixed 16:9 Game Data image slot. `.description` remains the in-game objective and `.plannedContent` is development metadata. The pause menu instead offers Restart Checkpoint and a confirmed Restart Level; both preserve spent lives. `Level::RestartCheckpoint()` runs the same respawn hook and transient-state cleanup as a completed death animation without recording another death.
+Open **Level Select** from the main menu to load a stage directly for testing. Its preview uses the player-facing `LevelPreviewDescription()` in `ui/menus/menus.cpp`, in Jersey10, above the fixed 16:9 Game Data image slot. The pause menu instead offers Restart Checkpoint and a confirmed Restart Level; both preserve spent lives. `Level::RestartCheckpoint()` runs the same respawn hook and transient-state cleanup as a completed death animation without recording another death.
 
 `ui/menus/menus.cpp` creates buttons that send a `StartLevel` action with the chosen `LevelId`. `Game::Apply` in `main.cpp` handles that action: it calls `CreateLevel`, replaces the active scene, and enters the Playing screen. `CreateLevel` in `main.cpp` constructs the registered stage class and calls `Reset`.
 
@@ -211,16 +211,15 @@ Edit `.intro` to set the opening message and typewriter options:
     .startDelay = 0.4f,
     .fontSize = 24.0f,
     .allowSkip = true,
-    .allowReplay = true,
-    .effects = {.shakePixels = 2, .shakeHz = 9, .holdSeconds = 3, .fadeSeconds = 1}
+    .effects = {.holdSeconds = 3}
 },
 ```
 
 `speedMultiplier` multiplies the text-speed setting: 1 is normal speed, 0.5 is half speed and 2 is double speed. Zero reveals the message immediately and skips the initial delay, as does the player's Instant setting. `Say` clamps multipliers to 0-10, text sizes to 12-48 logical pixels, and negative delays to zero.
 
-Enter reveals the whole message. T replays the last accepted message, even after it fades, and restarts its delay and effects. The cue's flags enable or disable those controls. Changing the text-speed setting takes effect on the current message.
+Enter reveals the whole message when the cue allows skipping. Changing the text-speed setting takes effect on the current message.
 
-`shakePixels` sets the maximum text displacement in logical pixels (0–8) and `shakeHz` sets the shake rate (0–30). Zero displacement or frequency disables shake. A positive `fadeSeconds` holds the completed text for `holdSeconds`, then fades the panel and text over the specified duration. The default keeps the message visible. These timers use unpaused gameplay time.
+`shakePixels` sets the maximum text displacement in logical pixels (0–8) and `shakeHz` sets the shake rate (0–30). Zero displacement or frequency disables shake. A positive `fadeSeconds` holds the completed text for `holdSeconds`, then fades the panel and text over the specified duration. A zero fade duration keeps the message visible until replaced; the hold still prevents ordinary replacement. Gameplay uses non-fading cues, with shaking and fading reserved for the final Entity disappearance and farewell. These timers use unpaused gameplay time.
 
 Use `CanSay()` in an event condition so it stays eligible until the current cue finishes revealing and any hold/fade has played. Only one ordinary request can start per update. To interrupt a cue intentionally, pass `DialoguePolicy::Interrupt`.
 
@@ -228,7 +227,7 @@ Use `CanSay()` in an event condition so it stays eligible until the current cue 
 Say({.text = "The stairs do that sometimes.", .speedMultiplier = 1.5f}, DialoguePolicy::Interrupt);
 ```
 
-Each accepted request gets a new `DialogueCue::id`, even for identical text. IDs restart with the introduction on level reset. Query `CurrentDialogueId()` and `Dialogue().IsComplete()` to inspect the current presentation. The level posts `dialogueEvents::revealStarted` when the start delay expires and `dialogueEvents::revealCompleted` when the entire message becomes visible. Match both the topic and `sourceId`. A completion notification carries a `revealMethod` of `Natural`, `Enter`, or `Instant`. Replay keeps the ID and publishes each milestone at most once across all presentations of that request.
+Each accepted request gets a new `DialogueCue::id`, even for identical text. IDs restart with the introduction on level reset. Query `CurrentDialogueId()` and `Dialogue().IsComplete()` to inspect the current presentation. The level posts `dialogueEvents::revealStarted` when the start delay expires and `dialogueEvents::revealCompleted` when the entire message becomes visible. Match both the topic and `sourceId`. A completion notification carries a `revealMethod` of `Natural`, `Enter`, or `Instant`. Each milestone is published at most once per request.
 
 ## Design notes (planned narrative)
 

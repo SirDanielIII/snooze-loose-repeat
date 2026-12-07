@@ -61,9 +61,8 @@ namespace rage {
         float fallTimer = 0.0f;
         int fallIndex = 0;
         std::unordered_map<std::string, float> anvilRestSeconds;
-        int deaths = 0;
         float secondsSinceBookFell = 999.0f;
-        float secondsSinceDeath = 999.0f;
+        float lastBookDropUnderPlayerAt = -1000.0f;
 
         float idleTimer = 0.0f;
         Vector2 idleSpot = {0, 0};
@@ -71,11 +70,9 @@ namespace rage {
         std::array<bool, 4> dropTurned = {};
         std::array<float, 4> dropTargetX = {};
         bool anvilHasSwerved = false;
-        int anvilDeaths = 0;
 
         std::array<Bird, 3> birds;
         bool birdHasPushed = false;
-        bool birdKilledYou = false;
         float secondsSinceBirdPush = 999.0f;
         float quietSeconds = 0.0f;
         bool entityVisible = true;

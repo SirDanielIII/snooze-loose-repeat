@@ -281,7 +281,6 @@ namespace rage {
             row("CLIMB", {"W", "UP"});
             row("PAUSE", {"ESC", "P"});
             row("SKIP DIALOGUE", {"ENTER"});
-            row("REPLAY DIALOGUE", {"T"});
             row("INTERACT", {"E"});
             row("MENU NAV", {"W", "S", "UP", "DOWN", "TAB"});
             row("MENU CONFIRM", {"ENTER"});

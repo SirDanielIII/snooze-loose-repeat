@@ -15,7 +15,7 @@ void TestOpeningCamera(float dt) {
     Level0 level;
     level.Reset(config);
     const auto opening = level.Camera().target;
-    Check(test::Near(opening.y, 168), "Level 0 camera did not move slightly above the standing centre");
+    Check(test::Near(opening.y, 160), "Level 0 camera did not move slightly above the standing centre");
     const auto checkCamera = [&] {
         Check(test::Near(level.Camera().target.x, opening.x) && test::Near(level.Camera().target.y, opening.y),
               "Waking up shifted the opening camera");
@@ -26,7 +26,7 @@ void TestOpeningCamera(float dt) {
     for (int i = 0; i < static_cast<int>(10.1f / dt); ++i) { level.Update(dt, {}, config); checkCamera(); }
     Check(level.Checkpoint() == CP::Refreshed, "Camera fixture did not finish waking");
     level.ResumeAt(CP::Garage);
-    Check(test::Near(level.Camera().target.y, 357.5f), "Downstairs camera clamping cancelled the upward adjustment");
+    Check(test::Near(level.Camera().target.y, 353.75f), "Downstairs camera clamping cancelled the upward adjustment");
 }
 
 void TestTrafficCorners() {
@@ -113,6 +113,21 @@ void TestHouseBacktracking(float dt) {
     player.Reset({80, 160});
     level.Update(dt, {}, config);
     Check(level.IsDying() && player.LastDamageSource() == "entity-backtrack", "Returning to the bedroom missed the Entity");
+}
+
+void TestStairwellRespawnDialogue() {
+    GameConfig config;
+    config.invincible = true;
+    auto level = CreateLevel(LevelId::Level2, config);
+    const auto intro = level->Definition().intro.text;
+    Check(intro.find("stairs are under construction") != std::string::npos &&
+          level->Dialogue().Text() == intro, "Level 2 did not show the climbing intro");
+    constexpr float dt = 1.0f / 60.0f;
+    for (int i = 0; i < 1200 && level->Dialogue().Text() == intro; ++i)
+        level->Update(dt, {.completeDialogue = true}, config);
+    Check(level->Dialogue().Text() != intro, "Level 2 banter did not start");
+    level->RestartCheckpoint();
+    Check(level->Dialogue().Text() == intro, "Level 2 respawn retained old dialogue");
 }
 
 void TestSchoolRespawn(float dt) {
@@ -390,6 +405,7 @@ void TestHouseTrapTiming(float dt) {
 
 void TestGameplayRegressions() {
     TestTrafficCorners();
+    TestStairwellRespawnDialogue();
     TestPauseRestarts();
     TestCheckpointDuringScripts();
     for (const int fps : {30, 60, 144}) {

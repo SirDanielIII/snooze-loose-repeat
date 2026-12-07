@@ -59,10 +59,7 @@ namespace rage {
             // --- Telephone poles and wires ---
             {"utility-pole-*", "utility_pole"},       // 30 x 786 PNG; Level 1 aligns its crossarm to the 52 x 18 ledge (last: 100 x 18) and crops the shaft down to the foundation
             {"wire-mast-*", "wire_mast"},             // about 38-60 wide, from the wires down to the ground
-            {"cable-idle", "cable_idle"},
-            {"cable-warning", "cable_warning"},
-            {"cable-live", "cable_live"},             // 220-240 x 12 cable; insulators hang below (Pivot top-left); states: idle, warning, live
-            {"sign-duck", "sign_duck"},               // 112 x 22; "HOLD S: DUCK" stays text
+            {"cable-*", "cable"},                    // idle, warning, live; fitted to each span, with procedural insulators
 
             // --- Clouds and sky ---
             {"sky-cloud-*", "cloud"},                 // 92-200 x 16-22, the top you stand on (every cloud, including those above the wires)
@@ -74,12 +71,9 @@ namespace rage {
 
             // --- Rainbow and campus ---
             {"rainbow-slide", "rainbow_slide"},       // 403 x 703
-            {"rainbow-gate", "rainbow_gate"},         // 12 x 88
-            {"sign-rainbow", "sign_rainbow"},         // 132 x 24; "RAINBOW SLIDE >" stays text
             {"campus-path", "campus_sidewalk"},       // 670 x 120
             {"lecture-hall", "lecture_hall"},         // 360 x 235
             {"anvil", "anvil"},                       // 124 x 44
-            {"anvil-poof", "anvil_poof"},             // 184 x 84, plays once when the anvil lands
         };
     }
 }

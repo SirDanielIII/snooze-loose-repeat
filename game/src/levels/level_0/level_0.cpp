@@ -71,9 +71,7 @@ namespace rage {
     {
         static const LevelDefinition definition{
             .id = LevelId::Level0, .title = "Level 0",
-            .description = "Get out of the house and make it to class.",
-            .plannedContent = "The Entity's morning routine",
-            .intro = {.text = "", .allowReplay = false},
+            .intro = {.text = ""},
             .accent = {108, 181, 170, 255}, .backdrop = ArtId::Level0,
             .world = {-240, -96, 1136, 544}, .spawn = SafeSpawn(CP::Bed),
             .objects = {

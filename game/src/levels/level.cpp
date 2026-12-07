@@ -128,10 +128,6 @@ namespace rage {
         preferredTextSpeed = config.charactersPerSecond;
         const bool instant = ApplyDialogueSpeed();
         auto revealMethod = instant ? DialogueRevealMethod::Instant : DialogueRevealMethod::Natural;
-        if (input.replayDialogue && currentCue.allowReplay) {
-            dialogue.writer.Reset();
-            dialogueDelay = instant ? 0 : currentCue.startDelay;
-        }
         if (input.completeDialogue && currentCue.allowSkip) {
             if (!dialogue.writer.IsComplete()) revealMethod = DialogueRevealMethod::Enter;
             dialogue.writer.Complete();
@@ -242,7 +238,7 @@ namespace rage {
             inactivitySeconds = 0;
         }
         if (!punishmentMessage.empty()) {
-            Say({.text = punishmentMessage, .effects = {.holdSeconds = 3, .fadeSeconds = 0.5f}}, DialoguePolicy::Interrupt);
+            Say({.text = punishmentMessage, .effects = {.holdSeconds = 3}}, DialoguePolicy::Interrupt);
             punishmentMessage.clear();
         }
         if (auto* anvil = objects.Get("punishment-anvil")) {
@@ -481,7 +477,7 @@ namespace rage {
     }
 
     bool Level::CanSay() const {
-        return currentCue.id == 0 || (!requestedThisFrame && revealCompleted && dialogue.writer.IsComplete()
+        return currentCue.id == 0 || (!requestedThisFrame && revealCompleted && dialogue.writer.HoldComplete()
             && (!dialogue.writer.FadesOut() || dialogue.writer.Opacity() == 0));
     }
 
@@ -505,7 +501,7 @@ namespace rage {
 
     void Level::PublishDialogueMilestones(DialogueRevealMethod method) {
         if (currentCue.id == 0 || dialogueDelay > 0 || revealCompleted) return;
-        // Replay resets presentation only. Each Say emits milestones once per message ID.
+        // Each Say emits milestones once per message ID.
         if (!revealStarted) {
             events.Notify({dialogueEvents::revealStarted, currentCue.id});
             revealStarted = true;
@@ -646,7 +642,7 @@ namespace rage {
 
     Vector2 Level::CameraFocus() const {
         const auto body = player.VisualStandingBounds();
-        return {body.x + body.width / 2, body.y + body.height / 2};
+        return {body.x + body.width / 2, body.y + body.height / 2 - cameraLookAheadY / camera.zoom};
     }
 
     void Level::UpdateCamera() {
@@ -698,8 +694,7 @@ namespace rage {
                        HasInfiniteLives(config, static_cast<int>(definition.id)));
         DrawHud(resources);
         if (!currentCue.text.empty())
-            dialogue.Draw(resources, {40, 714, 1520, 162}, currentCue.speaker.c_str(), currentCue.fontSize,
-                          currentCue.allowSkip, currentCue.allowReplay);
+            dialogue.Draw(resources, dialogueBounds, currentCue.speaker.c_str(), currentCue.fontSize, currentCue.allowSkip);
         DrawOverlay(resources);
     }
 
