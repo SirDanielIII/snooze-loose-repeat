@@ -40,7 +40,28 @@ void TestCollisionDebugRendering()
                          glyphs.width == baseline.width && glyphs.height == baseline.height,
                          "Hitbox label still scales with the world camera");
     }
-    std::cout << "PASS: hitbox labels retain their canvas size at 2x and 4x camera zoom\n";
+    Collider car{.id = "car", .bounds = {100, 100, 120, 52}, .type = CollisionType::Hazard,
+                 .sensorShape = SensorShape{.vertices = {{50, 6}, {78, 6}, {110, 26}, {112, 46}, {4, 46}, {14, 34}}}};
+    scene.SetColliders({car});
+    resources.BeginFrame();
+    BeginTextureMode(target.target);
+    ClearBackground(BLACK);
+    scene.DrawDebug(resources, {.zoom = 2}, worldViewport);
+    EndTextureMode();
+    Image polygon = LoadImageFromTexture(target.target.texture);
+    ImageFlipVertical(&polygon);
+    const auto hasEdge = [&](int x, int y) {
+        for (int py = y - 2; py <= y + 2; ++py) for (int px = x - 2; px <= x + 2; ++px) {
+            const auto pixel = GetImageColor(polygon, px, py);
+            if (pixel.r > 200 && pixel.g < 100) return true;
+        }
+        return false;
+    };
+    const bool frontEdge = hasEdge(264, 240), rearEdge = hasEdge(422, 272);
+    const auto corner = GetImageColor(polygon, 208, 224);
+    UnloadImage(polygon);
+    test::Check(frontEdge && rearEdge && corner.r == 0, "Car hitbox overlay does not follow the polygon shoulders");
+    std::cout << "PASS: hitbox labels retain their canvas size at 2x and 4x camera zoom, and sensors show their polygons\n";
 }
 void TestDeathParticleRendering()
 {
@@ -68,10 +89,10 @@ void TestDeathParticleRendering()
     effect.Update(0.04f);
     test::Check(renderPixels() > 0, "Small blood particles were not rendered");
     effect.Update(0.46f);
-    test::Check(renderPixels() == 0 && effect.Active(), "Blood remains visible during the death pause");
+    test::Check(renderPixels() > 0 && effect.Active(), "Crush blood vanished before respawn");
     effect.Start({400, 400, 16, 32}, DeathKind::Vanish, {});
     test::Check(renderPixels() == 0, "Entity kill did not erase the player immediately");
-    std::cout << "PASS: blood fades before the death pause ends and Entity kills render no corpse\n";
+    std::cout << "PASS: crushed players leave blood through the death pause and Entity kills render no corpse\n";
 }
 
 void TestLevel0ScareRendering()
@@ -117,7 +138,7 @@ void TestLevel0ScareRendering()
     test::Check(highlights > 100, "Screen scare is missing the enlarged Entity sprite");
     level.Update(0.25f, {}, config);
     test::Check(level.IsDying() && level.Dialogue().VisibleText().empty(), "Scare did not silently kill after showing the sprite");
-    level.Update(0.2f, {}, config);
+    level.Update(0.45f, {}, config);
     Image gone = render();
     const auto pixel = GetImageColor(gone, 0, 0);
     UnloadImage(gone);

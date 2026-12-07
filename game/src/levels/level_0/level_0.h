@@ -28,32 +28,54 @@ namespace rage {
         void OnTrigger(GameObject &object) override;
         void OnPlayerDeath() override;
         void OnRespawn() override { ResumeAt(checkpoint); }
-        bool SimulatePlayer() const override { return phase == Phase::Exploring; }
+        bool SimulatePlayer() const override { return phase == Phase::Exploring && !VentTrapActive(); }
+        bool TrackIdle() const override { return phase != Phase::Jumpscare; }
         bool ShowPlayer() const override { return phase != Phase::Sleeping && phase != Phase::Alarm; }
         bool RecoveringStamina() const override { return phase == Phase::Recovering; }
         GameConfig PlayerTuning(const GameConfig &config) const override;
         InputFrame PlayerControls(const InputFrame &input) const override;
         Rectangle CameraRegion() const override;
+        Vector2 CameraFocus() const override;
         void DrawWorld(const Resources &resources) const override;
         void DrawHud(const Resources &resources) const override;
         void DrawOverlay(const Resources &resources) const override;
         void SubmitSprites(RenderQueue &queue, const Resources &resources) const override;
         void SetCheckpoint(TutorialCheckpoint point);
+        void UpdateRoomCheckpoints();
         void Fail(const char *source, const char *quip);
         void Tell(const char *text);
         void UpdateEnvironment(float dt);
+        void UpdateFragileFurniture(float dt);
+        bool MicrowaveInReach() const;
+        void ExplodeMicrowave();
         void UpdateGarage(const InputFrame &input);
         enum class Door { None, SideExit, GarageTrap, TrapDoor };
         Door FocusedDoor() const;
         void Notify(const char *text);
         void UpdateFireplace(float dt);
+        bool VentTrapActive() const;
         void StartEntityScare();
 
         static constexpr int wakePresses = 8;
+        static constexpr float cameraLift = 8;
         static constexpr float garageOpeningSeconds = 0.55f;
-        static constexpr float entityKillDelay = 0.22f;
-        static constexpr float entityScareSeconds = 0.38f;
-        static constexpr float backtrackGrace = 2.0f;
+        static constexpr float entityScareSeconds = 0.65f;
+        static constexpr float furnitureWarningSeconds = 0.65f;
+        static constexpr float furnitureBreakSeconds = 1.4f;
+        struct FragileFurniture {
+            const char *id;
+            float loadSeconds = 0;
+            float drop = 0;
+            float speed = 0;
+            bool falling = false;
+        };
+        std::array<FragileFurniture, 8> fragileFurniture{{
+            {"bath-shelf"}, {"vent-step"}, {"chair-front"}, {"kitchen-table"},
+            {"kitchen-island"}, {"kitchen-cabinet"}, {"kitchen-counter"}, {"kitchen-sink"}
+        }};
+        PixelDebris furnitureDebris;
+        float microwaveBlastAge = -1;
+        bool showerHintUnlocked = false;
         static constexpr std::array fireballIds{"fireball-0", "fireball-1", "fireball-2", "fireball-3"};
         Phase phase = Phase::Sleeping;
         TutorialCheckpoint checkpoint = TutorialCheckpoint::Bed;
@@ -68,7 +90,8 @@ namespace rage {
         bool ventTrapDropped = false;
         bool enteredVent = false;
         bool roofBroken = false;
-        bool monsterAwake = false;
+        bool exitRoomRevealed = false;
+        float exitRevealProgress = 0;
         HudEntrance wakePrompt;
         std::string notification;
         float notificationUntil = 0;
@@ -79,7 +102,7 @@ namespace rage {
         float fireballCooldown = 0;
         float lastFireballAt = -1;
         int fireballInBurst = 0;
-        float backtrackSeconds = 0;
+        int fireballVolley = 0;
         float hallLightDropsAt = 0;
         float kitchenLightDropsAt = 0;
         const char *deathQuip = nullptr;

@@ -57,10 +57,8 @@ namespace rage {
             {"crash-blast", "crash_blast"},           // up to 280 x 280, plays once
 
             // --- Telephone poles and wires ---
-            {"utility-pole-*", "utility_pole"},       // box is the 52 x 18 crossarm (the last is 100 wide); the pole hangs below (Pivot top-left)
-            {"wire-mast-1", "wire_mast_1"},
-            {"wire-mast-2", "wire_mast_2"},
-            {"wire-mast-3", "wire_mast_3"},// about 38-60 wide, from the wires down to the ground
+            {"utility-pole-*", "utility_pole"},       // 30 x 786 PNG; Level 1 aligns its crossarm to the 52 x 18 ledge (last: 100 x 18) and crops the shaft down to the foundation
+            {"wire-mast-*", "wire_mast"},             // about 38-60 wide, from the wires down to the ground
             {"cable-idle", "cable_idle"},
             {"cable-warning", "cable_warning"},
             {"cable-live", "cable_live"},             // 220-240 x 12 cable; insulators hang below (Pivot top-left); states: idle, warning, live

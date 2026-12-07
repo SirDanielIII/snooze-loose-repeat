@@ -1,6 +1,7 @@
 #pragma once
 #include <array>
 #include "levels/level.h"
+#include "objects/bird.h"
 
 namespace rage {
     std::vector<SpriteAssignment> Level3Sprites();
@@ -13,6 +14,10 @@ namespace rage {
         std::vector<Event> CreateEvents();
         void OnReset() override;
         void OnUpdate(float dt, const InputFrame &input) override;
+        void OnPlayerDeath() override;
+        void OnRespawn() override;
+        void OnDeathUpdate(float dt) override { UpdateAnvilFades(dt); }
+        bool TrackIdle() const override { return !ending; }
         void DrawWorld(const Resources &resources) const override;
         void DrawWorldFront(const Resources &resources) const override;
         void SetUpStandIns();
@@ -21,6 +26,7 @@ namespace rage {
         void ResetBooks();
         void UpdateFallingObjects(float dt);
         void ResetFallingObjects();
+        void UpdateAnvilFades(float dt);
 
         bool AnvilWarningShowing() const;
         bool StandingOnChair() const;
@@ -33,7 +39,6 @@ namespace rage {
         void ResetDroppingAnvils();
         void UpdateBirds(float dt);
         void ResetBirds();
-        void AimBird(int i, int point);
         bool BirdOnScreen(int i) const;
         void SubmitSprites(RenderQueue &queue, const Resources &resources) const override;
         void SendEntityToDoor();
@@ -55,7 +60,7 @@ namespace rage {
         std::array<float, 14> bookTimers = {};
         float fallTimer = 0.0f;
         int fallIndex = 0;
-        std::array<float, 3> fallAge = {-1.0f, -1.0f, -1.0f};
+        std::unordered_map<std::string, float> anvilRestSeconds;
         int deaths = 0;
         float secondsSinceBookFell = 999.0f;
         float secondsSinceDeath = 999.0f;
@@ -68,12 +73,7 @@ namespace rage {
         bool anvilHasSwerved = false;
         int anvilDeaths = 0;
 
-        std::array<bool, 3> birdFlying = {};
-        std::array<Vector2, 3> birdPosition = {};
-        std::array<int, 3> birdNextPoint = {};
-        std::array<Vector2, 3> birdTarget = {};
-        std::array<float, 3> birdSpeedNow = {};
-        std::array<bool, 3> birdFacingRight = {true, true, true};
+        std::array<Bird, 3> birds;
         bool birdHasPushed = false;
         bool birdKilledYou = false;
         float secondsSinceBirdPush = 999.0f;

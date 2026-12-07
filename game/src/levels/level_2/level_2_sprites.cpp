@@ -13,10 +13,10 @@ namespace rage {
         return {
             {"floor", "floor"}, // 1000 x 50
             {"lamppost-1", "lamppost_1"},
-            {"lamppost-2", "lamppost_2"},// 45 x 500, 40 x 1100
-            {"awning-1", "awning_1"}, // 100/110/120 x 20
-            {"awning-2", "awning_2"}, // 100/110/120 x 20
-            {"awning-3", "awning_3"}, // 100/110/120 x 20
+            {"lamppost-2", "lamppost_2"},// 46 x 500, 40 x 1100
+            {"awning-1", "awning_3"}, // 120 x 20
+            {"awning-2", "awning_2"}, // 110 x 20
+            {"awning-3", "awning_1"}, // 100 x 20
             {"window-ledge-1", "window_ledge_1"}, // 90/100 x 20
             {"window-ledge-2", "window_ledge_2"}, // 90/100 x 20
             {"window-ledge-3", "window_ledge_3"}, // 90/100 x 20

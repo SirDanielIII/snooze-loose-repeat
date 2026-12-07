@@ -194,6 +194,12 @@ void TestPlayerAnimationState()
     Check(level->PlayerAnimator().State() == "idle" && level->PlayerFacing() == Facing::Right, "Player animation did not reset");
     level->Update(0.1f, {.move = -1}, config);
     Check(level->PlayerAnimator().State() == "walk" && level->PlayerFacing() == Facing::Left, "Walking left did not select walk/left");
+    const float speedBeforeTurn = level->GetPlayer().Velocity().x;
+    level->Update(1.0f / 1000, {.move = 1}, config);
+    Check(speedBeforeTurn < 0 && level->GetPlayer().Velocity().x < 0 && level->PlayerFacing() == Facing::Right,
+          "A brief opposite press waited for momentum to reverse before turning");
+    level->Update(1.0f / 1000, {.face = -1}, config);
+    Check(level->PlayerFacing() == Facing::Left, "A directional press with neutral movement did not turn");
     // Releasing movement should preserve facing while slowing down.
     level->Update(0.1f, {}, config);
     Check(level->PlayerFacing() == Facing::Left,
@@ -215,6 +221,29 @@ void TestPlayerAnimationState()
     Check(level->PlayerAnimator().State() == "crouch_walk", "Crouch movement did not select its sprite state");
 }
 
+void TestLevel2PlatformAlignment()
+{
+    GameData data;
+    data.LoadFile(FindResourceDirectory() / gameDataPath);
+    const auto level = CreateLevel(LevelId::Level2, GameConfig{});
+    int checked = 0;
+    for (const auto& object : level->Objects().Objects()) {
+        if (object->Collision() != CollisionType::Solid) continue;
+        const auto* animation = data.Find(object->AssetId(), "");
+        if (!animation) continue; // Platforms still awaiting artwork use their collision box as a placeholder.
+        const auto box = object->Bounds();
+        float x, y;
+        PivotOffset(animation->pivot, box.width, box.height, x, y);
+        const auto art = AssetManager::Bounds(*animation, {box.x + x, box.y + y});
+        const auto hitbox = object->CollisionBounds();
+        Check(test::Near(art.x, hitbox.x) && test::Near(art.y, hitbox.y) &&
+              test::Near(art.width, hitbox.width) && test::Near(art.height, hitbox.height),
+              ("Level 2 platform art does not match its hitbox: " + object->Id()).c_str());
+        ++checked;
+    }
+    Check(checked >= 15, "Level 2 alignment check did not load its platform artwork");
+}
+
 bool Same(Color a, Color b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 }
 
@@ -224,6 +253,7 @@ void TestGameData()
     TestValidation();
     TestFramesAndPlayback();
     TestPlayerAnimationState();
+    TestLevel2PlatformAlignment();
     std::cout << "PASS: Game Data import/validation, lookups, frame math, playback, pivots, flipping and layers\n";
 }
 

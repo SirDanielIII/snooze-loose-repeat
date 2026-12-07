@@ -59,6 +59,12 @@ namespace rage {
         void OnUpdate(float dt, const InputFrame& input) override;
         void OnTrigger(GameObject& object) override;
         void UpdateScript(float dt, const InputFrame& input);
+        bool SimulatePlayer() const override { return crashView == CrashView::None && !sliding; }
+        InputFrame PlayerControls(const InputFrame& input) const override;
+        Rectangle CameraRegion() const override;
+        void StartCrashView();
+        void UpdateCrashView(float dt);
+        void StartRainbowSlide();
         // Every visible thing is an object (see WithArtObjects in level_1.cpp). SyncObjects
         // keeps the moving ones on the hitboxes this script moves and shows each only while
         // it is on screen; it runs after every update and reset. SetUpStandIns gives each
@@ -78,7 +84,8 @@ namespace rage {
         void Hit(Vector2 impulse = {});
         void ResetTraffic();
         void UpdateSpeederSound();
-        void CheckHazards(float dt);
+        void UpdateChicken(float dt);
+        void CheckHazards();
         void ResetStars();
         void UpdatePigs(float dt);
         void UpdateCampus();
@@ -91,7 +98,6 @@ namespace rage {
         std::array<Bird, 3> birds;
         std::uint64_t nextHazardId = 1;
         float pigSpawnSeconds = 0;
-        float birdCooldown = 0;
         bool crashImpact = false;
         std::array<FallingStar, 9> stars = {};
         FakeTimer timer;
@@ -102,6 +108,10 @@ namespace rage {
         float pileupSeconds = 0.0f;
         float slideProgress = 0.0f;
         float chickenX = 0.0f;
+        float furthestRoadX = 0.0f;
+        Rectangle chickenRam = {};
+        bool chickenRamming = false;
+        bool chickenAttackUsed = false;
         float anvilLandedAt = 0.0f;
         bool roadCheckpointReached = false;
         bool skyCheckpointReached = false;
@@ -109,5 +119,13 @@ namespace rage {
         bool pileupSettled = false;
         bool sliding = false;
         bool slideFinished = false;
+        bool catchingRainbow = false;
+        enum class CrashView { None, PanToChicken, Watching, PanToPlayer };
+        CrashView crashView = CrashView::None;
+        float crashViewSeconds = 0;
+        Vector2 crashCameraFrom{};
+        Vector2 crashCameraPosition{};
+        Vector2 crashCameraHome{};
+        Vector2 crashPlayerPosition{};
     };
 }

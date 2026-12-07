@@ -108,10 +108,8 @@ namespace rage {
             Check(config.livesLost == 1 && game.TakeSaveDirty(), "A death was not charged/saved immediately");
             Wait(game, 0.3f);
             Check(config.livesLost == 1 && !game.TakeSaveDirty(), "Death animation charged more than once");
-            game.Update(0, {.resetPlayer = true});
-            Check(config.livesLost == 1, "R refunded a death");
             game.Update(0, {.pause = true});
-            Click(game, ActionKind::Restart);
+            Click(game, ActionKind::RestartCheckpoint);
             Check(config.livesLost == 1, "Pause/restart refunded a death");
             Kill(game);
             Leave(game); // Leaving during the animation cannot avoid its already-saved cost.
@@ -173,13 +171,13 @@ namespace rage {
             Kill(game);
             Check(OutOfLives(config) && game.TakeSaveDirty() && game.Screen() == ScreenId::Playing,
                   "Last death did not spend the life before finishing its animation");
-            game.Update(0.5f, {.pause = true, .back = true, .resetPlayer = true});
+            game.Update(0.5f, {.pause = true, .back = true});
             Check(game.Screen() == ScreenId::Playing && game.ActiveLevel()->IsDying(), "Final death was bypassed by a shortcut");
             Wait(game, 1.4f);
             Check(game.Screen() == ScreenId::Playing, "Game over interrupted the death animation");
             Wait(game, 0.2f);
             Check(game.Screen() == ScreenId::GameOver && game.ActiveLevel()->GetPlayer().IsDead(), "Last death respawned instead of fading out");
-            game.Update(0, {.pause = true, .confirm = true, .back = true, .resetPlayer = true});
+            game.Update(0, {.pause = true, .confirm = true, .back = true});
             Check(game.Screen() == ScreenId::GameOver, "Loss screen accepted Enter before the prompt");
             Wait(game, 1.1f);
             Check(game.MusicTrack() == "you_lose", "Loss music did not start after fading to black");
@@ -330,7 +328,6 @@ namespace rage {
         ConfigStore saved;
         Check(saved.LoadFile(directory.path / "game.yaml", ConfigFile::SaveData) && saved.values.livesLost == 1,
               "Holding the mouse delayed saving the death to disk");
-        Frame(0, {.resetPlayer = true, .mouseDown = true});
         Frame(0, {.pause = true});
         click(ActionKind::MainMenu);
         click(ActionKind::ConfirmMainMenu);

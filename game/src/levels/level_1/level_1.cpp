@@ -123,7 +123,7 @@ namespace rage {
             DrawLineEx({x, y - 8}, {x, y + 2}, 4, DARKBROWN);
             DrawCircleV({x, y + 7}, 2, DARKBROWN);
         }
-        constexpr Vector2 slideStart{rainbowGate.x, rainbowEntrance.y - 44};
+        constexpr Vector2 slideStart{rainbowGate.x + 8, rainbowEntrance.y - 44};
         constexpr Vector2 slideEnd{6990.0f, 1436.0f};
         constexpr float slideDuration = 1.8f;
         constexpr std::array<Rectangle, 3> wires{{
@@ -151,6 +151,16 @@ namespace rage {
             const float left = std::max(body.x, roadStart);
             const float right = std::min(body.x + body.width, tunnelEntranceX);
             return {left, body.y, std::max(0.0f, right - left), body.height};
+        }
+        // All five car assets share a 60x26 frame drawn at native 2x scale,
+        // centred on the scripted vehicle box. Separate hood/rear shoulders
+        // cover the body more closely while leaving transparent roof corners clear.
+        const SensorShape carSensor{
+            .vertices = {{50, 6}, {78, 6}, {110, 26}, {112, 46}, {4, 46}, {14, 34}},
+            .clipX = Vector2{roadStart, tunnelEntranceX}
+        };
+        Rectangle CarSpriteBounds(Rectangle body) {
+            return {body.x + body.width / 2 - 60, body.y + body.height / 2 - 26, 120, 52};
         }
         Vector2 SlidePoint(float t) {
             // The rider and the painted rainbow follow the same curve.
@@ -457,6 +467,32 @@ namespace rage {
             }
         }
 
+        void DrawUtilityPoleSprite(const AssetManager& assets, const AnimationData& sprite, Rectangle ledge) {
+            // The 30x786 PNG has a 26x9 crossarm at (2, 7), a long shaft, and a 5px footing.
+            // Anchor the crossarm to the solid ledge; crop the shaft to the shared foundation.
+            constexpr Rectangle crossarm{2, 7, 26, 9};
+            constexpr float footingHeight = 5;
+            const float width = sprite.frameWidth * pixelScale;
+            const float left = ledge.x + (ledge.width - width) / 2;
+            const float bottom = ledge.y + ledge.height;
+            // Keep the native 10px footing flush with the world bottom, like the wire masts.
+            const float footingY = foundationY + 28 - footingHeight * pixelScale;
+            const float shaftHeight = footingY - bottom;
+            const float shaftTop = crossarm.y + crossarm.height;
+            const float footingTop = sprite.frameHeight - footingHeight;
+            assets.DrawFrameSlice(sprite, 0,
+                                  {0, shaftTop, static_cast<float>(sprite.frameWidth), shaftHeight / pixelScale},
+                                  {left, bottom, width, shaftHeight});
+            assets.DrawFrameSlice(sprite, 0,
+                                  {0, footingTop, static_cast<float>(sprite.frameWidth), footingHeight},
+                                  {left, footingY, width, footingHeight * pixelScale});
+            assets.DrawFrameSlice(sprite, 0,
+                                  {0, 0, static_cast<float>(sprite.frameWidth), crossarm.y},
+                                  {left, ledge.y - crossarm.y * pixelScale, width, crossarm.y * pixelScale});
+            // Only the crossarm widens for the final 100px landing; the shaft stays 20px wide.
+            assets.DrawFrameSlice(sprite, 0, crossarm, ledge);
+        }
+
         // Each span terminates on ceramic insulators. A shared timber mast
         // supports the two adjacent ends at every gap, so the cables do not
         // float. The supports sit BELOW the playable wire surface: they are
@@ -654,7 +690,7 @@ namespace rage {
         Rectangle SlideArea() {
             return {slideStart.x - 3, slideStart.y + 40, slideEnd.x - slideStart.x + 43, slideEnd.y - slideStart.y + 8};
         }
-        Rectangle ChickenBounds(float chickenX) { return {chickenX - 13, 1439, 50, 41}; }
+        Rectangle ChickenBounds(float chickenX) { return {chickenX - 13, floorY - 40, 50, 40}; }
         Rectangle ChickenSignBounds(float chickenX) { return {chickenX - 61, 1405, 146, 33}; }
 
         void DrawFlyingPig(Rectangle pig, float time) {
@@ -852,6 +888,8 @@ namespace rage {
         speederDelay = GetRandomValue(15, 110) / 100.0f;
         speederSoundPlayed = false;
         chickenX = tunnelEntranceX - 280;
+        furthestRoadX = roadStart;
+        chickenRamming = chickenAttackUsed = false;
         pileupSeconds = 0.0f;
         pileupStarted = false;
         pileupSettled = false;
@@ -863,12 +901,12 @@ namespace rage {
         nextHazardId = 1;
         ResetTraffic();
         for (auto& bird : birds) bird.Reset();
-        birdCooldown = 0;
         ResetStars();
         pigs.clear();
         gasPuffs.clear();
         pigSpawnSeconds = 1.0f;
         checkpoint = Definition().spawn;
+        SetRespawnPoint(checkpoint);
         collisionCooldown = 0.0f;
         roadSpringEndsAt = 0.0f;
         slideProgress = 0.0f;
@@ -876,6 +914,9 @@ namespace rage {
         skyCheckpointReached = false;
         sliding = false;
         slideFinished = false;
+        catchingRainbow = false;
+        crashView = CrashView::None;
+        crashViewSeconds = 0;
         SyncObjects();
     }
 
@@ -885,6 +926,7 @@ namespace rage {
     }
 
     void Level1::OnPlayerDeath() {
+        crashView = CrashView::None;
         const auto kind = DeathEffect::FromSource(GetPlayer().LastDamageSource());
         const char *line = "gg.";
         switch (kind) {
@@ -898,18 +940,28 @@ namespace rage {
     }
 
     void Level1::OnRespawn() {
-        if (GetPlayer().LastDamageSource() == anvilId) {
-            Restart();
-            return;
-        }
+        const bool replayCrash = roadCheckpointReached && !crashImpact;
         if (pileupStarted && !crashImpact) ResetTraffic();
+        crashView = CrashView::None;
+        catchingRainbow = sliding = false;
+        slideFinished = checkpoint.x >= slideEnd.x;
+        Objects().Get(anvilId)->Reset();
+        Objects().Get(exitId)->Reset();
+        anvilLandedAt = 0;
         MutablePlayer().Reset(checkpoint);
+        furthestRoadX = std::min(checkpoint.x, tunnelEntranceX);
+        chickenRamming = chickenAttackUsed = false;
         collisionCooldown = collisionGraceSeconds;
         ResetStars();
         pigs.clear();
         gasPuffs.clear();
         pigSpawnSeconds = 1.0f;
         timer.Reset(60.0f, false); // Reset the countdown without repeating the entrance on each death.
+        if (replayCrash) {
+            pileupStarted = true;
+            pileupSeconds = -1;
+            StartCrashView();
+        }
         SyncObjects();
     }
 
@@ -951,11 +1003,7 @@ namespace rage {
             return pig.bounds.x + pig.bounds.width < leftEdge - 32;
         });
         if (sliding || slideFinished || !InCloudSection(player.x)) return;
-        // Let existing pigs fly past and their gas expire while the player waits or retreats.
-        if (GetPlayer().Velocity().x <= 0) {
-            pigSpawnSeconds = std::max(pigSpawnSeconds, 1.0f);
-            return;
-        }
+        // This remains a live obstacle while waiting or backtracking through the clouds.
         pigSpawnSeconds -= dt;
         if (pigSpawnSeconds > 0 || pigs.size() >= 5) return;
 
@@ -974,6 +1022,7 @@ namespace rage {
     }
 
     void Level1::UpdateCampus() {
+        if (IsDying()) return;
         const Rectangle body = GetPlayer().Bounds();
         auto* anvil = Objects().Get(anvilId);
         if (!anvil->IsActive() && !anvil->IsTriggered() && body.x + body.width >= anvil->Position().x - 45) {
@@ -1031,9 +1080,15 @@ namespace rage {
         for (std::size_t i = 0; i < traffic.size(); ++i) {
             const bool crashCar = crashApproach && (i == 1 || i == 2);
             show(carIds[i], !crashImpact && (!crashApproach || crashCar), traffic[i].bounds);
-            if (auto* car = object(carIds[i])) car->SetState(crashCar ? "crash" : "idle");
+            if (auto* car = object(carIds[i])) {
+                car->SetState(crashCar ? "crash" : "idle");
+                car->SetOpacity(std::clamp((traffic[i].bounds.x + traffic[i].bounds.width - roadStart)
+                                          / (traffic[i].bounds.width + 80), 0.0f, 1.0f));
+            }
         }
-        show("chicken", !pileupSettled, ChickenBounds(chickenX));
+        show("chicken", chickenRamming || (!pileupSettled && !chickenAttackUsed),
+             chickenRamming ? chickenRam : ChickenBounds(chickenX));
+        Objects().Get("chicken")->SetFacing(chickenRamming ? Facing::Right : Facing::Left);
         show("sign-chicken", !pileupSettled && pileupStarted && !crashImpact, ChickenSignBounds(chickenX));
         for (std::size_t k = 0; k < ScrapPieces().size(); ++k) {
             float progress = 0;
@@ -1083,19 +1138,30 @@ namespace rage {
     }
 
     void Level1::UpdateScript(float dt, const InputFrame&) {
-        timer.Update(dt);
+        if (crashView == CrashView::None) timer.Update(dt);
         for (auto& bird : birds) bird.Update(dt, ElapsedSeconds(), GetPlayer().Bounds());
         dt = std::min(dt, 0.1f); // Match the physics engine maximum step.
         UpdatePigs(dt);
+        if (crashView == CrashView::None) UpdateChicken(dt);
+        if (catchingRainbow) {
+            if (IsDying()) return;
+            auto& player = MutablePlayer();
+            player.StopHorizontal();
+            player.SetPosition({slideStart.x, player.Position().y});
+            if (player.Position().y >= slideStart.y) StartRainbowSlide();
+            return;
+        }
         // Slide motion stays inside the level rather than changing shared movement code.
         if (sliding) {
             if (IsDying()) return;
             slideProgress = std::min(1.0f, slideProgress + dt / slideDuration);
-            MutablePlayer().Reset(SlidePoint(slideProgress));
+            MutablePlayer().Stop();
+            MutablePlayer().SetPosition(SlidePoint(slideProgress));
             if (slideProgress >= 1.0f) {
                 sliding = false;
                 slideFinished = true;
                 checkpoint = slideEnd;
+                SetRespawnPoint(checkpoint);
             }
             return;
         }
@@ -1105,15 +1171,13 @@ namespace rage {
         }
         collisionCooldown = std::max(0.0f, collisionCooldown - dt);
         const Vector2 position = GetPlayer().Position();
-        // Once the chicken event is requested, let ordinary traffic finish
-        // its current trip. Park each vehicle only after it is fully concealed.
-        // A negative pileup timer is the staging phase; zero begins the crash.
-        if (!pileupStarted && position.x >= tunnelEntranceX - 450) {
-            pileupStarted = true;
-            pileupSeconds = -1.0f;
-        }
+        // The road checkpoint starts the sequence after the player passes the chicken.
         const auto parkAfterExit = [&](Vehicle& car, float parkingX) {
             if (car.speed == 0.0f) return;
+            const float leftEdge = Camera().target.x - worldViewport.width / (2 * Camera().zoom);
+            if (crashView != CrashView::None && car.bounds.x + car.bounds.width < leftEdge) {
+                car.bounds.x = parkingX;
+            }
             if (car.bounds.x < tunnelEntranceX) {
                 MoveRoadCar(car.bounds, car.speed, dt, parkingX);
             }
@@ -1150,12 +1214,14 @@ namespace rage {
             auto& lead = traffic[1].bounds;
             auto& follower = traffic[2].bounds;
             if (!crashImpact) {
-                const float brakingSpeed = std::clamp((lead.x - brakeX) * 2.8f, 42.0f, 230.0f);
-                lead.x = std::max(brakeX, lead.x - brakingSpeed * dt);
-                // Release the follower from the tunnel as the lead car finishes braking.
-                if (lead.x - brakeX < 32)
-                    follower.x = std::max(lead.x + lead.width, follower.x - 345.0f * dt);
-                carsMet = lead.x <= brakeX + 1.0f && follower.x <= lead.x + lead.width + 1.0f;
+                if (crashView != CrashView::PanToChicken) {
+                    const float brakingSpeed = std::clamp((lead.x - brakeX) * 2.8f, 42.0f, 230.0f);
+                    lead.x = std::max(brakeX, lead.x - brakingSpeed * dt);
+                    // Release the follower from the tunnel as the lead car finishes braking.
+                    if (lead.x - brakeX < 32)
+                        follower.x = std::max(lead.x + lead.width, follower.x - 345.0f * dt);
+                    carsMet = lead.x <= brakeX + 1.0f && follower.x <= lead.x + lead.width + 1.0f;
+                }
             } else {
                 pileupSeconds += dt;
                 if (pileupSeconds >= pileupDuration) {
@@ -1165,6 +1231,16 @@ namespace rage {
             }
         }
         UpdateSpeederSound();
+        if (carsMet) {
+            crashImpact = true;
+            RequestSound("car_crash");
+            pileupSeconds = 0;
+        }
+        // Scripted traffic cannot hurt the held player while the camera watches the crash.
+        if (crashView != CrashView::None) {
+            UpdateCrashView(dt);
+            return;
+        }
         for (auto& star : stars) {
             if (star.finished) continue;
             if (!star.warned && position.x >= star.triggerX && position.x < star.x + 170.0f
@@ -1189,35 +1265,116 @@ namespace rage {
                 }
             }
         }
-        if (ScriptContact("rainbow-slide", rainbowGate, CollisionType::Trigger)) {
-            sliding = true;
-            slideProgress = 0.0f;
-            MutablePlayer().Reset(slideStart);
-            Events().Notify({"level1.slide_started"});
+        const Rectangle abovePole{rainbowGate.x, Definition().world.y, rainbowGate.width,
+                                  rainbowGate.y - Definition().world.y};
+        if (ScriptContact("rainbow-catch", abovePole, CollisionType::Trigger)) {
+            catchingRainbow = true;
+            MutablePlayer().StopHorizontal();
+            MutablePlayer().SetPosition({slideStart.x, GetPlayer().Position().y});
             return;
         }
-        if (collisionCooldown == 0.0f) CheckHazards(dt);
-        // A fatal hit on the impact frame cancels the chicken trigger on respawn.
-        if (carsMet && pileupStarted) {
-            crashImpact = true;
-            RequestSound("car_crash");
-            pileupSeconds = 0;
+        if (ScriptContact("rainbow-slide", rainbowGate, CollisionType::Trigger)) {
+            StartRainbowSlide();
+            return;
+        }
+        if (collisionCooldown == 0.0f) CheckHazards();
+    }
+
+    void Level1::StartRainbowSlide() {
+        catchingRainbow = false;
+        sliding = true;
+        slideProgress = 0;
+        MutablePlayer().Stop();
+        MutablePlayer().SetPosition(slideStart);
+        Events().Notify({"level1.slide_started"});
+    }
+
+    InputFrame Level1::PlayerControls(const InputFrame& input) const {
+        if (!SimulatePlayer()) return {};
+        if (!catchingRainbow) return input;
+        InputFrame falling{};
+        falling.face = input.face;
+        return falling;
+    }
+
+    void Level1::StartCrashView() {
+        crashView = CrashView::PanToChicken;
+        crashViewSeconds = 0;
+        crashCameraFrom = crashCameraPosition = Camera().target;
+        auto& player = MutablePlayer();
+        player.Stop();
+        crashPlayerPosition = checkpoint;
+        player.SetPosition(crashPlayerPosition);
+        FacePlayer(chickenX < crashPlayerPosition.x ? Facing::Left : Facing::Right);
+        furthestRoadX = std::min(crashPlayerPosition.x, tunnelEntranceX);
+        const auto focus = CameraFocus();
+        const auto world = Definition().world;
+        const float halfWidth = worldViewport.width / (2 * Camera().zoom);
+        const float halfHeight = worldViewport.height / (2 * Camera().zoom);
+        crashCameraHome = {std::clamp(focus.x, world.x + halfWidth, world.x + world.width - halfWidth),
+                           std::clamp(focus.y, world.y + halfHeight, world.y + world.height - halfHeight)};
+    }
+
+    void Level1::UpdateCrashView(float dt) {
+        constexpr float panSeconds = 0.85f;
+        MutablePlayer().Stop();
+        MutablePlayer().SetPosition(crashPlayerPosition);
+        FacePlayer(chickenX < crashPlayerPosition.x ? Facing::Left : Facing::Right);
+        crashViewSeconds += dt;
+        if (crashView == CrashView::Watching) {
+            if (pileupSettled) {
+                crashView = CrashView::PanToPlayer;
+                crashCameraFrom = crashCameraPosition;
+                crashViewSeconds = 0;
+            }
+            return;
+        }
+        const float t = std::clamp(crashViewSeconds / panSeconds, 0.0f, 1.0f);
+        const float eased = t * t * (3 - 2 * t);
+        const Vector2 target = crashView == CrashView::PanToPlayer ? crashCameraHome
+            : Vector2{tunnelEntranceX - 200, crashCameraHome.y};
+        crashCameraPosition = {std::lerp(crashCameraFrom.x, target.x, eased),
+                               std::lerp(crashCameraFrom.y, target.y, eased)};
+        if (t >= 1) {
+            crashView = crashView == CrashView::PanToPlayer ? CrashView::None : CrashView::Watching;
+            crashViewSeconds = 0;
+            if (crashView == CrashView::None) {
+                FacePlayer(Facing::Right);
+                Say({.text = "Free stairs. Climb the cars."}, DialoguePolicy::Interrupt);
+            }
         }
     }
 
-    void Level1::CheckHazards(float dt) {
-        Rectangle player = GetPlayer().Bounds();
-        birdCooldown = std::max(0.0f, birdCooldown - dt);
-        for (const auto& bird : birds) {
-            const Rectangle b = bird.Bounds();
-            if (ScriptContact("pole-bird-" + std::to_string(&bird - birds.data()), b, CollisionType::Trigger, birdCooldown == 0, true)) {
+    Rectangle Level1::CameraRegion() const {
+        if (crashView == CrashView::None) return Definition().world;
+        const float width = worldViewport.width / Camera().zoom, height = worldViewport.height / Camera().zoom;
+        return {crashCameraPosition.x - width / 2, crashCameraPosition.y - height / 2, width, height};
+    }
+
+    void Level1::UpdateChicken(float dt) {
+        const auto player = GetPlayer().Bounds();
+        if (!IsDying()) {
+            furthestRoadX = std::max(furthestRoadX, std::min(player.x, tunnelEntranceX));
+            const bool onRoad = player.x >= roadStart && player.x < tunnelEntranceX - 160
+                && player.y + player.height > floorY - 180 && player.y < floorY + 60;
+            if (roadCheckpointReached && !chickenAttackUsed && onRoad && furthestRoadX - player.x >= 320) {
+                chickenAttackUsed = chickenRamming = true;
+                const float halfView = worldViewport.width / (2 * Camera().zoom);
+                chickenRam = {std::min(Camera().target.x, player.x) - halfView - 80,
+                              player.y + player.height / 2 - 26, 64, 52};
                 RequestSound("goose_honk");
-                const bool left = player.x + player.width / 2 < b.x + b.width / 2;
-                MutablePlayer().Bounce({left ? -390.0f : 390.0f, -315.0f});
-                birdCooldown = 0.6f;
-                break;
             }
         }
+        if (!chickenRamming) return;
+        chickenRam.x += 1450 * dt;
+        if (!IsDying()) chickenRam.y = player.y + player.height / 2 - chickenRam.height / 2;
+        if (ScriptContact("chicken-return", chickenRam)) Die("chicken-return", {1450, -360});
+        if (chickenRam.x > tunnelEndX + 500) chickenRamming = false;
+    }
+
+    void Level1::CheckHazards() {
+        for (auto& bird : birds)
+            HitByBird(bird, "pole-bird-" + std::to_string(&bird - birds.data()));
         // Sidewalk: two stationary objects to jump over.
         const bool trashHit = ScriptContact("trash-can", trashCan);
         const bool hydrantHit = ScriptContact("hydrant", hydrant);
@@ -1228,8 +1385,9 @@ namespace rage {
         // Cars approach from the RIGHT and move LEFT across the roadway.
         if (!crashImpact) {
             for (const auto& car : traffic) {
-                const Rectangle visibleCar = VisibleRoadCar(car.bounds);
-                if (ScriptContact("traffic-" + std::to_string(&car - traffic.data()), visibleCar, CollisionType::Hazard, visibleCar.width > 0)) {
+                const auto sprite = CarSpriteBounds(car.bounds);
+                if (ScriptContact("traffic-" + std::to_string(&car - traffic.data()), sprite,
+                                  CollisionType::Hazard, VisibleRoadCar(sprite).width > 0, false, carSensor)) {
                     Hit({car.speed * 1.6f, -360});
                     return;
                 }
@@ -1283,9 +1441,9 @@ namespace rage {
         const float closingSpeed = GetPlayer().Velocity().x - car.speed;
         const float verticalGap = std::max({car.bounds.y - player.y - player.height,
             player.y - car.bounds.y - car.bounds.height, 0.0f});
-        // Start one second before the projected pass, when the clip reaches its peak.
-        if (closingSpeed > 0 && dx >= 0 && dx <= closingSpeed && verticalGap < 360) {
-            RequestSound("spawn_speedy_car", dx / closingSpeed, -1.0f);
+        // Give a clear warning before the car is close, with a short audible fade-in.
+        if (closingSpeed > 0 && dx >= 0 && dx <= closingSpeed * 1.75f && verticalGap < 360) {
+            RequestSound("spawn_speedy_car", 0.15f, -1.0f);
             speederSoundPlayed = true;
         }
     }
@@ -1330,7 +1488,29 @@ namespace rage {
     }
 
     void Level1::SubmitSprites(RenderQueue& queue, const Resources& resources) const {
-        Level::SubmitSprites(queue, resources);
+        for (const auto& object : Objects().Objects()) {
+            if (object->Id().rfind("utility-pole-", 0) == 0 && object->IsActive() && object->IsVisible()) {
+                const auto* sprite = resources.Assets().Find(object->AssetId(), "");
+                const Rectangle ledge = object->Bounds();
+                queue.Submit(sprite ? sprite->layer : Layer::Middle, [&resources, sprite, ledge] {
+                    if (sprite && resources.Assets().HasTexture(*sprite))
+                        DrawUtilityPoleSprite(resources.Assets(), *sprite, ledge);
+                    else DrawUtilityPole(ledge);
+                });
+                continue;
+            }
+            if (object->Id() == "chicken" && object->IsActive() && object->IsVisible()) {
+                if (const auto* sprite = resources.Assets().Find("chicken", "")) {
+                    // Native 16px art must fill the ground-aligned box instead of floating at its centre.
+                    queue.SubmitFitted(resources.Assets(), *sprite, FrameAt(*sprite, ElapsedSeconds()),
+                                       object->Bounds(), chickenRamming ? Facing::Right : Facing::Left, Camera().zoom);
+                    continue;
+                }
+            }
+            object->SubmitSprites(queue, resources.Assets(), [&resources, this](Rectangle bounds, bool) {
+                art::Platform(resources, bounds, Definition().accent);
+            });
+        }
         for (const auto& bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
     }
 
@@ -1443,7 +1623,12 @@ namespace rage {
             DrawRectangleRec({b.x, top, b.width, 4}, {105, 113, 126, 255});
         });
         // The chicken is scenery, but its presence causes the traffic event.
-        stand("chicken", [this](Rectangle) {
+        stand("chicken", [this](Rectangle bounds) {
+            rlPushMatrix();
+            rlTranslatef(bounds.x, bounds.y, 0);
+            rlScalef(bounds.width / 50, bounds.height / 41, 1);
+            if (chickenRamming) { rlTranslatef(50, 0, 0); rlScalef(-1, 1, 1); }
+            rlTranslatef(-(chickenX - 13), -1439, 0);
             const int cx = static_cast<int>(chickenX);
             DrawLineEx({static_cast<float>(cx + 12), 1473}, {static_cast<float>(cx + 9), 1479}, 1.0f, ORANGE);
             DrawLineEx({static_cast<float>(cx + 20), 1473}, {static_cast<float>(cx + 23), 1479}, 1.0f, ORANGE);
@@ -1452,6 +1637,7 @@ namespace rage {
             DrawCircle(cx + 3, 1447, 4, RED);
             DrawCircle(cx + 1, 1452, 1, BLACK);
             DrawTriangle({chickenX - 3, 1452}, {chickenX - 13, 1455}, {chickenX - 3, 1458}, ORANGE);
+            rlPopMatrix();
         });
         Objects().Get("chicken")->SetFacing(Facing::Left);
         stand("sign-chicken", [this](Rectangle) {
@@ -1579,8 +1765,6 @@ namespace rage {
         // Words are drawn after every object, so they stay readable on top of sprites.
         DrawSignText(resources, "SCHOOL >", {schoolSignFace.x + 4, schoolSignFace.y + 4, schoolSignFace.width - 8, schoolSignFace.height - 8}, 12, RAYWHITE);
         DrawSignText(resources, "< WRONG WAY", {wrongWaySignFace.x + 4, wrongWaySignFace.y + 4, wrongWaySignFace.width - 8, wrongWaySignFace.height - 8}, 12, RAYWHITE);
-        DrawSignText(resources, "< UNDERPASS", {roadStart - 110, floorY + 26, 79, 14}, 11, RAYWHITE);
-        DrawSignText(resources, "TRAFFIC TUNNEL", {tunnelEntranceX + 53, floorY - 135 + 27, 124, 20}, 12, RAYWHITE);
         DrawSignText(resources, "HOLD S: DUCK", {4750, 650, 102, 14}, 13, RAYWHITE);
         if (!pileupSettled && pileupStarted && !crashImpact) {
             const Color amber{255, 199, 69, 255};

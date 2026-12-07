@@ -272,12 +272,7 @@ namespace rage {
                 return;
             case ActionKind::OpenLevels:
                 if (!config.gameStarted) return;
-                if (screen == ScreenId::Paused && activeLevel) OpenConfirm(ConfirmKind::LeaveRun);
-                else Enter(ScreenId::LevelSelect);
-                return;
-            case ActionKind::ConfirmLeaveRun:
-                if (confirmOpen && confirmKind == ConfirmKind::LeaveRun && screen == ScreenId::Paused)
-                    Enter(ScreenId::LevelSelect);
+                Enter(ScreenId::LevelSelect);
                 return;
             case ActionKind::OpenSettings: settingsReturn = screen;
                 Enter(ScreenId::Settings);
@@ -296,9 +291,22 @@ namespace rage {
                 return;
             case ActionKind::Resume: Enter(ScreenId::Playing);
                 return;
-            case ActionKind::Restart: if (activeLevel) activeLevel->Reset(config);
-                SaveTutorialCheckpoint();
-                Enter(ScreenId::Playing);
+            case ActionKind::RestartCheckpoint:
+                if (screen == ScreenId::Paused && activeLevel) {
+                    activeLevel->RestartCheckpoint();
+                    SaveTutorialCheckpoint();
+                    Enter(ScreenId::Playing);
+                }
+                return;
+            case ActionKind::RestartLevel:
+                if (screen == ScreenId::Paused && activeLevel) OpenConfirm(ConfirmKind::RestartLevel);
+                return;
+            case ActionKind::ConfirmRestartLevel:
+                if (confirmOpen && confirmKind == ConfirmKind::RestartLevel && screen == ScreenId::Paused && activeLevel) {
+                    activeLevel->Reset(config);
+                    SaveTutorialCheckpoint();
+                    Enter(ScreenId::Playing);
+                }
                 return;
             case ActionKind::ToggleFullscreen:
                 SetFullscreenPreference(!config.fullscreen);

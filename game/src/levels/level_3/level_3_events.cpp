@@ -208,22 +208,6 @@ namespace rage {
                 },
                 .dependencies = {"entity-confront"}
             },
-            {
-
-                .id = "books-reset",
-                .execute = [this] {
-                    ResetBooks();
-                    ResetFallingObjects();
-                    ResetDroppingAnvils();
-                    if (secondsSinceBirdPush < 2.0f) birdKilledYou = true;
-                    ResetBirds();
-                    ++deaths;
-                    secondsSinceDeath = 0.0f;
-                },
-                .matchesNotification = [](const EventNotification &n) { return n.topic == objectEvents::hazardHit; },
-                .repeatable = true,
-                .runDuringDeath = true // the death animation is playing when you get hit
-            },
         };
     }
 }

@@ -23,7 +23,7 @@ namespace rage {
 
     void GameObject::SubmitSprites(RenderQueue &queue, const AssetManager &assets,
                                    const PlaceholderDrawer &placeholder) const {
-        if (!active || !visible) {
+        if (!active || !visible || tint.a == 0) {
             return; // Inactive or hidden.
         }
         // Animation by state, falling back to the asset's first row
@@ -69,7 +69,11 @@ namespace rage {
         } else if (animation->pivot == Pivot::Centre) {
             pivot = {bounds.x + bounds.width / 2, bounds.y + bounds.height / 2};
         }
-        queue.Submit(assets, *animation, animator.Frame(*animation), pivot, facing, placeholder);
+        queue.Submit(animation->layer, [&assets, animation, frame = animator.Frame(*animation), pivot,
+                                        direction = facing, placeholder, color = tint] {
+            // Fading changes opacity, while every shared world sprite keeps its native 2x scale.
+            assets.Draw(*animation, frame, pivot, direction, placeholder, pixelScale, color);
+        });
     }
 
     void GameObject::Reset() {
@@ -77,6 +81,7 @@ namespace rage {
         velocity = initialVelocity;
         active = definition.active;
         visible = definition.visible;
+        tint = WHITE;
         triggered = false;
         actionCompleted = false;
         animator = {};
