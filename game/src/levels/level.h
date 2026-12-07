@@ -120,6 +120,8 @@ namespace rage {
         const ObjectManager &Objects() const { return objects; }
         bool IsComplete() const { return levelComplete; }
         bool IsDying() const { return deathEffect.Active(); }
+        bool DeathAnimationFinished() const { return deathEffect.Finished(); }
+        std::uint64_t DeathCount() const { return deathCount; }
         Vector2 RespawnPoint() const { return respawnPoint; }
 
         // Sound IDs requested since the last call, oldest first. The level never plays audio
@@ -241,6 +243,7 @@ namespace rage {
         Player player;
         JumpParticles jumpParticles;
         DeathEffect deathEffect;
+        std::uint64_t deathCount = 0; // Never cleared by respawns or restarts.
         PixelDebris debris;
         std::string crushingObject;
         Vector2 deathPosition{};

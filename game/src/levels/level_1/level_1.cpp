@@ -2,6 +2,7 @@
 
 #include "engine/graphics/layout.h"
 #include "engine/graphics/placeholder_art.h"
+#include "ui/text/text.h"
 #include "rlgl.h"
 
 #include <algorithm>
@@ -46,20 +47,9 @@ namespace rage {
         constexpr float anvilPoofDuration = 0.45f;
         constexpr char exitId[] = "exit-level1";
         constexpr Rectangle lectureDoor{7260, 1375, 84, 105};
-        // Signs are much smaller than menu text. Fit to their actual world-space
-        // bounds without the UI helper's 10-logical-pixel minimum.
-        void DrawSignText(const Resources &resources, std::string_view text, Rectangle bounds,
-                          float size, Color color, FontRole role = FontRole::Regular) {
-            constexpr float spacing = 0.5f;
-            size = std::min(size, bounds.height);
-            float width = resources.MeasureText(text, size, spacing, role).x;
-            while (width > bounds.width && size > 1.0f) {
-                size = std::max(1.0f, std::min(size - 0.25f, size * bounds.width / width));
-                width = resources.MeasureText(text, size, spacing, role).x;
-            }
-            resources.DrawText(text, {bounds.x + (bounds.width - width) / 2,
-                                     bounds.y + (bounds.height - size) / 2}, size, spacing, color, role);
-        }
+        // Native sign sprites are drawn at 2x; their poles are outside these faces.
+        constexpr Rectangle schoolSignFace{494, 1345, 82, 44};
+        constexpr Rectangle wrongWaySignFace{640, 1350, 100, 44};
         void DrawAnvilPoof(Rectangle b, float elapsed) {
             const float t = elapsed / anvilPoofDuration;
             if (t >= 1) return;
@@ -1389,12 +1379,12 @@ namespace rage {
         stand("underpass-road", [](Rectangle) { DrawUnderpassRoad(); });
         stand("tunnel-back", [](Rectangle) { DrawTunnelBackdrop(); });
         stand("sign-school", [](Rectangle) {
-            DrawStreetPost(534.5f, 1378, 5);
-            DrawRectangleRounded({494, 1342, 82, 36}, 0.15f, 4, {57, 110, 142, 255});
+            DrawStreetPost(535, schoolSignFace.y + schoolSignFace.height, 5);
+            DrawRectangleRounded(schoolSignFace, 0.15f, 4, {57, 110, 142, 255});
         });
         stand("sign-wrong-way", [](Rectangle) {
-            DrawStreetPost(690, 1380, 5);
-            DrawRectangleRounded({640, 1350, 100, 30}, 0.15f, 4, {176, 66, 70, 255});
+            DrawStreetPost(690, wrongWaySignFace.y + wrongWaySignFace.height, 5);
+            DrawRectangleRounded(wrongWaySignFace, 0.15f, 4, {176, 66, 70, 255});
         });
         stand("sign-duck", [](Rectangle) {
             DrawRectangleRounded({4745, 646, 112, 22}, 0.2f, 4, {43, 59, 79, 235});
@@ -1465,9 +1455,7 @@ namespace rage {
         });
         Objects().Get("chicken")->SetFacing(Facing::Left);
         stand("sign-chicken", [this](Rectangle) {
-            const Color amber{255, 199, 69, 255};
-            DrawRectangleRounded({chickenX - 61, 1405, 146, 23}, 0.25f, 4, {51, 45, 49, 255});
-            DrawTriangle({chickenX + 4, 1428}, {chickenX + 12, 1438}, {chickenX + 20, 1428}, amber);
+            DrawRectangleRounded(ChickenSignBounds(chickenX), 0.25f, 4, {51, 45, 49, 255});
         });
         for (std::size_t k = 0; k < ScrapPieces().size(); ++k) {
             stand(NumberedId("scrap-car-", k), [this, k](Rectangle) {
@@ -1589,39 +1577,16 @@ namespace rage {
 
     void Level1::DrawWorldFront(const Resources& resources) const {
         // Words are drawn after every object, so they stay readable on top of sprites.
-        DrawSignText(resources, "SCHOOL >", {500, 1353, 70, 18}, 12, RAYWHITE);
-        DrawSignText(resources, "< WRONG WAY", {646, 1359, 88, 18}, 12, RAYWHITE);
-        DrawSignText(resources, "< UNDERPASS", {roadStart - 110, floorY + 28, 79, 15}, 11, RAYWHITE);
-        DrawSignText(resources, "TRAFFIC TUNNEL", {tunnelEntranceX + 53, floorY - 135 + 29, 124, 20}, 12, RAYWHITE);
-        resources.DrawText("CHECKPOINT", {3703, 810}, 14, 1, RAYWHITE);
-        DrawSignText(resources, "HOLD S: DUCK", {4750, 652, 102, 16}, 13, RAYWHITE);
+        DrawSignText(resources, "SCHOOL >", {schoolSignFace.x + 4, schoolSignFace.y + 4, schoolSignFace.width - 8, schoolSignFace.height - 8}, 12, RAYWHITE);
+        DrawSignText(resources, "< WRONG WAY", {wrongWaySignFace.x + 4, wrongWaySignFace.y + 4, wrongWaySignFace.width - 8, wrongWaySignFace.height - 8}, 12, RAYWHITE);
+        DrawSignText(resources, "< UNDERPASS", {roadStart - 110, floorY + 26, 79, 14}, 11, RAYWHITE);
+        DrawSignText(resources, "TRAFFIC TUNNEL", {tunnelEntranceX + 53, floorY - 135 + 27, 124, 20}, 12, RAYWHITE);
+        DrawSignText(resources, "HOLD S: DUCK", {4750, 650, 102, 14}, 13, RAYWHITE);
         if (!pileupSettled && pileupStarted && !crashImpact) {
             const Color amber{255, 199, 69, 255};
-            DrawSignText(resources, "CHICKEN CROSSING", {chickenX - 53, 1411, 130, 17}, 13, amber);
-            const auto& lead = traffic[1].bounds;
-            if (pileupSeconds >= 0 && lead.x - chickenX < 190)
-                resources.DrawText("BRAKE!", {lead.x + 34, lead.y - 20}, 16, 1, GOLD);
+            DrawSignText(resources, "CHICKEN CROSSING", {chickenX - 57, 1409, 138, 25}, 13, amber);
         }
-        if (crashImpact && pileupSeconds < blastDuration) {
-            const Blast blast = BlastAt(CrashImpact(), pileupSeconds);
-            DrawSignText(resources, "CRASH!", {blast.center.x - 49, blast.center.y - 14, 98, 28}, 28, Fade({100, 53, 55, 255}, blast.opacity), FontRole::Heading);
-        }
-        if (pileupStarted && !crashImpact && GetPlayer().Position().x > 2620.0f)
-            resources.DrawText("CHICKEN CROSSING - WAIT FOR THE CRASH", {2648, 1320}, 12, 1, GOLD);
-        if (pileupSettled) resources.DrawText("CLIMB UP!", {2710, 1338}, 17, 1, RAYWHITE);
-        const Rectangle player = GetPlayer().Bounds();
-        bool pigApproaching = false;
-        for (const auto& flyer : pigs) {
-            const float distance = flyer.bounds.x - (player.x + player.width);
-            if (distance > 0 && distance < 220 && std::abs(flyer.bounds.y - player.y) < 55) pigApproaching = true;
-        }
-        if (!GetPlayer().Crouching() && pigApproaching) {
-            const auto p = GetPlayer().Position();
-            resources.DrawText("HOLD S!", {p.x - 12, p.y - 50}, 14, 1, GOLD);
-        }
-        DrawSignText(resources, "RAINBOW SLIDE >", {rainbowGate.x + 13, rainbowEntrance.y - 32, 118, 18}, 14, RAYWHITE);
-        DrawSignText(resources, "LECTURE HALL", {7210, 1308, 212, 18}, 18, {44, 48, 66, 255});
-        DrawSignText(resources, "ENTRANCE", {lectureDoor.x - 8, 1351, lectureDoor.width + 16, 18}, 14, RAYWHITE);
+        DrawSignText(resources, "RAINBOW SLIDE >", {rainbowGate.x + 13, rainbowEntrance.y - 34, 118, 16}, 14, RAYWHITE);
     }
 
     void Level1::DrawHud(const Resources& resources) const {

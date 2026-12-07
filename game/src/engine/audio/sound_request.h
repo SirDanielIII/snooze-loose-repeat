@@ -10,8 +10,13 @@ namespace rage {
         float fadeInSeconds = 0;
         float fadeOutSeconds = 0; // -1: fade from the fade-in peak through the end of the clip.
         float maxSeconds = 0; // 0: use the full clip; otherwise fade and stop within this limit.
+        bool fullVolume = false; // Game-over scare only: bypass row volume, sliders and mute.
         bool operator==(const SoundRequest &) const = default;
     };
+
+    inline float SoundVolumeGain(float row, float category, float master, bool fullVolume) {
+        return fullVolume ? 1.0f : std::clamp(row * category * master, 0.0f, 1.0f);
+    }
 
     struct SceneSound {
         std::string id;

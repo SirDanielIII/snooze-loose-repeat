@@ -119,7 +119,7 @@ namespace rage {
             const std::string value = Trim(line.substr(colon + 1));
             if (indent == 0) {
                 section = key;
-                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "dialogue" && key != "session" && key != "progress" && key != "debug")) {
+                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "lives" && key != "dialogue" && key != "session" && key != "progress" && key != "debug")) {
                     section.clear();
                     reject();
                 }
@@ -128,8 +128,8 @@ namespace rage {
             const std::string fullKey = section + "." + key;
             // Old settings files included gameplay values. They must not mask tuning edits.
             const auto kind = preferencesOnly ? ConfigFile::Settings : fileKind;
-            if (kind == ConfigFile::Settings && (section == "player" || section == "debug" || section == "session" || section == "progress")) continue;
-            if (kind == ConfigFile::Tuning && section != "player" && section != "debug") continue;
+            if (kind == ConfigFile::Settings && (section == "player" || section == "lives" || section == "debug" || section == "session" || section == "progress")) continue;
+            if (kind == ConfigFile::Tuning && section != "player" && section != "lives" && section != "debug") continue;
             if (kind == ConfigFile::SaveData && section != "session" && section != "progress") continue;
             if (section.empty() || !seen.insert(fullKey).second) {
                 reject();
@@ -163,6 +163,19 @@ namespace rage {
                 if (accepted) values.highestUnlockedLevel = std::max(0, level);
             }
             else if (fullKey == "progress.game_completed") accepted = Boolean(value, values.gameCompleted);
+            else if (fullKey == "progress.game_mode") {
+                accepted = value == "regular" || value == "hardcore";
+                if (accepted) values.gameMode = value == "hardcore" ? GameMode::Hardcore : GameMode::Regular;
+            }
+            else if (fullKey == "progress.lives_lost" || fullKey == "lives.regular" || fullKey == "lives.hardcore") {
+                int lives = 0;
+                accepted = Number(value, lives) && lives >= (section == "lives" ? 1 : 0);
+                if (accepted) {
+                    if (section == "progress") values.livesLost = lives;
+                    else if (key == "regular") values.regularLives = lives;
+                    else values.hardcoreLives = lives;
+                }
+            }
             else if (fullKey == "player.max_health") accepted = Number(value, values.maxHealth);
             else if (section == "player") {
                 for (const auto &setting: playerSettings) {
@@ -208,6 +221,7 @@ namespace rage {
         if (kind == ConfigFile::All || kind == ConfigFile::Tuning) {
             file << "player:\n  max_health: " << values.maxHealth;
             for (const auto &setting : playerSettings) file << "\n  " << setting.key << ": " << values.*(setting.field);
+            file << "\nlives:\n  regular: " << values.regularLives << "\n  hardcore: " << values.hardcoreLives << '\n';
             file << "\ndebug:\n  show_hitboxes: " << (values.showHitboxes ? "true" : "false")
                  << "\n  unlock_all_levels: " << (values.unlockAllLevels ? "true" : "false")
                  << "\n  invincible: " << (values.invincible ? "true" : "false") << '\n';
@@ -217,7 +231,9 @@ namespace rage {
                  << "\nprogress:\n  game_started: " << (values.gameStarted ? "true" : "false")
                  << "\n  tutorial_checkpoint: " << static_cast<int>(values.tutorialCheckpoint)
                  << "\n  highest_unlocked_level: " << std::max(0, values.highestUnlockedLevel)
-                 << "\n  game_completed: " << (values.gameCompleted ? "true" : "false") << '\n';
+                 << "\n  game_completed: " << (values.gameCompleted ? "true" : "false")
+                 << "\n  game_mode: " << (values.gameMode == GameMode::Hardcore ? "hardcore" : "regular")
+                 << "\n  lives_lost: " << std::max(0, values.livesLost) << '\n';
         file.flush();
         if (!file) {
             diagnostics.push_back("Cannot save settings: " + path.string());

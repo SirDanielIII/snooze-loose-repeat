@@ -5,6 +5,28 @@
 #include <algorithm>
 
 namespace rage {
+    inline int StartingLives(const GameConfig &config) {
+        return std::max(1, config.gameMode == GameMode::Hardcore ? config.hardcoreLives : config.regularLives);
+    }
+
+    inline int LivesRemaining(const GameConfig &config) {
+        return std::max(0, StartingLives(config) - std::max(0, config.livesLost));
+    }
+
+    inline bool HasInfiniteLives(const GameConfig &config, int levelId) {
+        return config.gameCompleted || (levelId >= 0 && levelId < config.highestUnlockedLevel);
+    }
+
+    inline bool OutOfLives(const GameConfig &config) {
+        return !config.gameCompleted && LivesRemaining(config) == 0;
+    }
+
+    inline bool LoseLife(GameConfig &config, int levelId) {
+        if (HasInfiniteLives(config, levelId) || OutOfLives(config)) return false;
+        ++config.livesLost;
+        return true;
+    }
+
     // Persistent level progression, shared by the game, the menus and
     // the tests. The rules live here so no screen can invent its own:
     // - Level 0 is always unlocked; a level unlocks when the previous
@@ -55,5 +77,7 @@ namespace rage {
         config.gameStarted = false;
         config.highestUnlockedLevel = 0;
         config.gameCompleted = false;
+        config.livesLost = 0;
+        config.gameMode = GameMode::Regular;
     }
 }

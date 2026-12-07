@@ -1,5 +1,6 @@
 Animation ID,Asset ID,File Name,Frame Width (px),Frame Height (px),Frames,Frames per Row,FPS,Loops,Pivot,Faces,Layer,Notes,,,
 player_idle,player_character,male_character2.png,16,32,1,,,,bottom-centre,right,Middle,test sprite,,,
+student_portrait_idle,student_portrait,male_character.png,16,32,1,,,,bottom-centre,right,UI,Student card photo,,,
 bird_fly,bird,bird.png,19,14,2,,6,Yes,centre,left,Middle,Shared Level 1 and Level 2 bird; add a PNG when ready,,,
 bird_swoop,bird,bird.png,19,14,2,,6,Yes,centre,left,Middle,Optional Level 2 swoop art,,,
 menu_main_idle,menu_main,menus/main.png,3840,2160,1,,,,centre,,UI,Optional 4K menu background,,,

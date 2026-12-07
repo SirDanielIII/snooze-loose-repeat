@@ -16,7 +16,8 @@ namespace rage {
         ToggleFullscreen, ToggleFps, ToggleMute, ToggleUnlimitedFps, SetTargetFps, SetVolume, SetMusicVolume, SetSfxVolume,
         // Progression: Continue loads the last played level; New Game
         // and Reset Progress open the shared reset confirmation first.
-        ContinueGame, NewGame, ResetProgress, ConfirmNewGame, ConfirmReset, CancelDialog, ConfirmLeaveRun, ConfirmMainMenu
+        ContinueGame, NewGame, ResetProgress, ConfirmNewGame, ConfirmReset, CancelDialog, ConfirmLeaveRun, ConfirmMainMenu,
+        ChooseMode
     };
 
     enum class ConfirmKind { NewGame, ResetProgress, LeaveRun, MainMenu };

@@ -31,7 +31,7 @@ fireball,sfx/level/fireball.wav,SFX,1,No,,Fireplace monster launches a fireball
 goose_honk,sfx/level/goose_honk.mp3,SFX,1,No,,Player hits a bird
 light_break,sfx/level/light_break.mp3,SFX,1,No,,A falling light shatters
 pig_fart,sfx/level/pig_fart.mp3,SFX,1,No,,A flying pig releases a gas puff
-you_lose,sfx/you lose.mp3,UI,1,No,,Reserved for the future game-over menu
+you_lose,sfx/you lose.mp3,Music,1,No,,Game-over screen after the final death
 you_win,sfx/you_win.mp3,UI,1,No,,Reserved for the future game-complete menu
 menu_theme,music/main_menu.mp3,Music,0.8,Yes,,Main menu and its settings
 level_select_theme,music/level_select.wav,Music,0.8,Yes,,Level selection

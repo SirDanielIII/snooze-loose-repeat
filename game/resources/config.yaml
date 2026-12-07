@@ -28,7 +28,11 @@ player:
   collision_offset_x: 0
   collision_offset_y: 0
   max_health: 1
+lives:
+  regular: 67 # Shared across levels that have not been beaten yet.
+  hardcore: 1 # Beaten levels always have infinite lives in either mode.
 debug:
   show_hitboxes: true
   unlock_all_levels: true # Open every level in Level Select without changing the save.
+  invincible: false # TEMPORARY: nothing can kill the player. Set back to false before committing.
   invincible: true # TEMPORARY: nothing can kill the player. Set back to false before committing.

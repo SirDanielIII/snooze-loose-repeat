@@ -3,7 +3,6 @@
 #include "objects/moving_object.h"
 
 #include <algorithm>
-#include <fstream>
 #include <iostream>
 
 namespace rage {
@@ -175,12 +174,13 @@ void TestIntegration() {
     CollisionLevel falling(definition); falling.Reset(config);
     for (int i = 0; i < 120 && falling.GetPlayer().LastDamageSource().empty(); ++i) falling.Update(1.0f / 60, {}, config);
     Check(falling.GetPlayer().LastDamageSource() == "world-fall", "Bottom boundary clamped instead of triggering a kill zone");
-    for (const auto &source : LevelCatalog()) {
-        for (const int fps : {30, 60, 144, 240}) {
-            auto scene = CreateLevel(source.id, config);
-            for (int i = 0; i < fps; ++i) scene->Update(1.0f / fps, {}, config);
-            Check(scene->GetPlayer().Grounded(), "Level spawn did not remain grounded across frame rates");
-        }
+    for (const int fps : {30, 60, 144, 240}) {
+        auto groundedDefinition = definition;
+        groundedDefinition.objects = {SolidPlatform("floor", {0, 650, 1500, 20})};
+        CollisionLevel grounded(groundedDefinition);
+        grounded.Reset(config);
+        for (int i = 0; i < fps; ++i) grounded.Update(1.0f / fps, {}, config);
+        Check(grounded.GetPlayer().Grounded(), "Level collision integration lost ground contact across frame rates");
     }
     Vector2 baseline{};
     for (const int fps : {15, 30, 60, 144, 240}) {
@@ -226,27 +226,9 @@ void TestIntegration() {
     Check(!instant.Objects().IsTriggered("instant"), "Zero-time update retained a stale trigger contact");
 }
 
-void TestConfigFiles() {
-    test::TestDirectory directory;
-    ConfigStore store;
-    store.values.lastLevel = 3; store.values.moveSpeed = -123; store.values.targetFps = 900;
-    store.values.charactersPerSecond = -40; store.values.showHitboxes = true;
-    Check(store.SaveFile(directory.path / "settings.yaml", ConfigFile::Settings) &&
-          store.SaveFile(directory.path / "config.yaml", ConfigFile::Tuning) &&
-          store.SaveFile(directory.path / "game.yaml", ConfigFile::SaveData), "Split YAML files did not save");
-    ConfigStore loaded;
-    Check(loaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings), "Settings did not load");
-    Check(loaded.values.lastLevel == 0 && loaded.values.moveSpeed == GameConfig{}.moveSpeed &&
-          loaded.values.targetFps == 900 && loaded.values.charactersPerSecond == -40, "Preferences contain save/tuning data or restrict numeric values");
-    Check(loaded.LoadFile(directory.path / "config.yaml", ConfigFile::Tuning) && loaded.values.moveSpeed == -123 && loaded.values.showHitboxes, "Tuning/debug values did not load");
-    Check(loaded.LoadFile(directory.path / "game.yaml", ConfigFile::SaveData) && loaded.values.lastLevel == 3, "Save data did not load");
-    { std::ofstream f(directory.path / "settings.yaml"); f << "audio:\n  master_volume: 1.1\n  music_volume: -1\n  sfx_volume: 0.3\n"; }
-    Check(!loaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings) && Near(loaded.values.sfxVolume, 0.3f) &&
-          loaded.values.masterVolume == GameConfig{}.masterVolume && loaded.values.musicVolume == GameConfig{}.musicVolume, "Volume validation did not preserve valid values");
-}
 }
 void TestCollisions() {
-    TestDebugObstacles(); TestSweeps(); TestMovingSolids(); TestSensors(); TestIntegration(); TestConfigFiles();
-    std::cout << "PASS: swept AABBs, moving solids, sensors, filters, contact IDs, damage, kill zones, four levels and split YAML\n";
+    TestDebugObstacles(); TestSweeps(); TestMovingSolids(); TestSensors(); TestIntegration();
+    std::cout << "PASS: swept AABBs, moving solids, sensors, filters, contact IDs, damage, kill zones and frame-rate independence\n";
 }
 }

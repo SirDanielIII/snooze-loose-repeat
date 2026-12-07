@@ -10,6 +10,7 @@ namespace rage {
 
     // Stable game.yaml values. Append new checkpoints to preserve existing saves.
     enum class TutorialCheckpoint { Bed, Refreshed, Bathroom, Kitchen, LivingRoom, Garage };
+    enum class GameMode { Regular, Hardcore };
 
     struct GameConfig {
         int windowWidth = 1600;
@@ -58,6 +59,10 @@ namespace rage {
         TutorialCheckpoint tutorialCheckpoint = TutorialCheckpoint::Bed;
         int highestUnlockedLevel = 0;
         bool gameCompleted = false;
+        GameMode gameMode = GameMode::Regular;
+        int livesLost = 0; // Shared across unbeaten levels; saved at the start of every death.
+        int regularLives = 67; // Developer tuning only (config.yaml).
+        int hardcoreLives = 1;
         // Debug override (config.yaml, `debug.unlock_all_levels`).
         // Unlocks every level in Level Select without touching the save.
         bool unlockAllLevels = false;
@@ -66,7 +71,7 @@ namespace rage {
         int EffectiveTargetFps() const { return unlimitedFps ? 0 : targetFps; }
     };
 
-    // A deliberately small YAML subset: section maps containing plain number/bool scalars.
+    // A deliberately small YAML subset: section maps with numbers, bools and named game modes.
     // Load overlays valid keys onto the current values; bad/missing keys keep their defaults.
     // Runtime user preferences exclude player tuning so packaged edits always apply.
     enum class ConfigFile { All, Tuning, Settings, SaveData };

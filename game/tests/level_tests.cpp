@@ -1,4 +1,5 @@
 #include "test_support.h"
+#include "test_suites.h"
 #include <algorithm>
 #include <iostream>
 
@@ -216,9 +217,12 @@ void TestDeathWorldMotion()
           "World objects froze during a death");
 
     config.highestUnlockedLevel = 1;
+    config.gameStarted = true;
     Game game(config);
     game.Update(0, ClickAction(game, ActionKind::OpenLevels));
     game.Update(0, ClickAction(game, ActionKind::StartLevel, 1));
+    if (game.Screen() == ScreenId::ModeSelect)
+        game.Update(0, ClickAction(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Regular)));
     auto &player = const_cast<Player &>(game.ActiveLevel()->GetPlayer());
     player.RecordDamageSource("traffic-1");
     player.Kill();
@@ -254,15 +258,19 @@ void Reach(Game &game, float x, bool jump = false, bool crouch = false, float dt
 
 void TestCampusAndRooftopProgression()
 {
-    ConfigStore store;
-    Check(store.LoadFile(FindResourceDirectory() / "config.yaml", ConfigFile::Tuning), "Packaged tuning unavailable");
-    auto &config = store.values;
+    GameConfig config;
+    // This route requires the authored super-jump, independent of local debug/tuning edits.
+    config.jumpSpeed = 620;
+    config.crouchJumpMultiplier = 1.5f;
     config.unlockAllLevels = false;
     config.highestUnlockedLevel = 1;
+    config.gameStarted = true;
     SetRandomSeed(7);
     Game game(config);
     game.Update(0, ClickAction(game, ActionKind::OpenLevels));
     game.Update(0, ClickAction(game, ActionKind::StartLevel, 1));
+    if (game.Screen() == ScreenId::ModeSelect)
+        game.Update(0, ClickAction(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Regular)));
     // This fixture starts at the last cloud to exercise the rainbow, live campus
     // scripts and surprise anvil without replaying the traffic section.
     auto &player = const_cast<Player &>(game.ActiveLevel()->GetPlayer());
@@ -304,7 +312,6 @@ void TestCampusAndRooftopProgression()
           "The rooftop exit did not advance and save Level 3");
 }
 }
-void TestLevel0();
 void TestLevelAuthoring()
 {
     TestLevelScripts();
@@ -314,6 +321,6 @@ void TestLevelAuthoring()
     TestDeathWorldMotion();
     TestLevel0();
     TestCampusAndRooftopProgression();
-    std::cout << "PASS: dialogue milestones, house traps, checkpoints, house route and Level 1 handoff\n";
+    std::cout << "PASS: level dialogue/events, death simulation, house checkpoints and campus/rooftop progression\n";
 }
 }

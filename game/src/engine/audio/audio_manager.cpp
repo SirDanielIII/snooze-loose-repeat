@@ -99,7 +99,7 @@ namespace rage {
         paused = false;
     }
 
-    void AudioManager::Play(std::string_view soundId, float fadeInSeconds, float fadeOutSeconds, float maxSeconds) {
+    void AudioManager::Play(std::string_view soundId, float fadeInSeconds, float fadeOutSeconds, float maxSeconds, bool fullVolume) {
         const SoundData *sound = data.Find(soundId);
         if (!sound) {
             WarnOnce("unknown:" + std::string(soundId), LOG_WARNING,
@@ -123,8 +123,8 @@ namespace rage {
         fadeInSeconds = std::isfinite(fadeInSeconds) ? std::clamp(fadeInSeconds, 0.0f, duration) : 0;
         fadeOutSeconds = fadeOutSeconds < 0 ? std::max(0.0f, duration - fadeInSeconds)
             : std::isfinite(fadeOutSeconds) ? std::clamp(fadeOutSeconds, 0.0f, duration) : 0;
-        playingSounds.push_back({voice, sound->volume, 0, duration, fadeInSeconds, fadeOutSeconds});
-        SetSoundVolume(voice, fadeInSeconds > 0 ? 0 : EffectiveVolume(*sound, CategoryVolume(sound->category)));
+        playingSounds.push_back({voice, sound->volume, 0, duration, fadeInSeconds, fadeOutSeconds, fullVolume});
+        SetSoundVolume(voice, fadeInSeconds > 0 ? 0 : SoundVolumeGain(sound->volume, CategoryVolume(sound->category), masterGain, fullVolume));
         PlaySound(voice);
     }
 
@@ -240,7 +240,7 @@ namespace rage {
 
     void AudioManager::ApplyMusicVolume(Track &track) {
         if (!track.valid) return;
-        const float level = std::clamp(track.rowVolume * musicVolume * track.fade *
+        const float level = std::clamp(track.rowVolume * musicVolume * masterGain * track.fade *
                                        (paused ? pausedMusicLevel : 1.0f), 0.0f, 1.0f);
         if (level == track.appliedVolume) return;
         SetMusicVolume(track.music, level);
@@ -256,7 +256,8 @@ namespace rage {
                 StopSound(p.sound);
                 continue;
             }
-            SetSoundVolume(p.sound, std::clamp(p.rowVolume * sfxVolume * SoundEnvelopeGain(p.age, p.duration, p.fadeIn, p.fadeOut), 0.0f, 1.0f));
+            SetSoundVolume(p.sound, SoundVolumeGain(p.rowVolume, sfxVolume, masterGain, p.fullVolume) *
+                           SoundEnvelopeGain(p.age, p.duration, p.fadeIn, p.fadeOut));
         }
         for (auto it = sceneSounds.begin(); it != sceneSounds.end();) {
             auto &loop = it->second;
@@ -267,7 +268,7 @@ namespace rage {
                 it = sceneSounds.erase(it);
                 continue;
             }
-            SetSoundVolume(loop.sound, std::clamp(loop.rowVolume * sfxVolume * loop.volume, 0.0f, 1.0f));
+            SetSoundVolume(loop.sound, std::clamp(loop.rowVolume * sfxVolume * masterGain * loop.volume, 0.0f, 1.0f));
             if (!paused && !IsSoundPlaying(loop.sound)) PlaySound(loop.sound);
             ++it;
         }
@@ -287,6 +288,12 @@ namespace rage {
     void AudioManager::SetVolumes(float music, float sfx) {
         musicVolume = std::clamp(std::isfinite(music) ? music : 1.0f, 0.0f, 1.0f);
         sfxVolume = std::clamp(std::isfinite(sfx) ? sfx : 1.0f, 0.0f, 1.0f);
+        ApplyMusicVolume(current);
+        ApplyMusicVolume(previous);
+    }
+
+    void AudioManager::SetMasterGain(float gain) {
+        masterGain = std::clamp(std::isfinite(gain) ? gain : 1.0f, 0.0f, 1.0f);
         ApplyMusicVolume(current);
         ApplyMusicVolume(previous);
     }

@@ -5,8 +5,10 @@
 #include "levels/progression.h"
 #include "levels/level_0/level_0.h"
 #include "ui/menus/menus.h"
+#include "rlgl.h"
 
 #include <algorithm>
+#include <cmath>
 #include <exception>
 #include <iostream>
 #include <stdexcept>
@@ -20,6 +22,10 @@
 namespace rage {
     // Add new levels to this list. The selector and factory use the same entries.
     namespace {
+        constexpr float gameOverFadeSeconds = 1.0f;
+        constexpr float gameOverTextFadeSeconds = 1.0f;
+        constexpr float gameOverPromptAt = gameOverFadeSeconds + gameOverTextFadeSeconds + 2.0f;
+        constexpr float jumpscareSeconds = 0.75f;
         struct Registration {
             const LevelDefinition & (*definition)();
 
@@ -102,7 +108,9 @@ namespace rage {
                 break;
             case ScreenId::Paused: items = PauseMenuItems();
                 break;
-            case ScreenId::Playing: break;
+            case ScreenId::ModeSelect: items = ModeMenuItems(config);
+                break;
+            case ScreenId::Playing: case ScreenId::GameOver: case ScreenId::Jumpscare: break;
         }
         menu.SetItems(std::move(items), preserveFocus);
         if (confirmOpen) confirmationMenu.SetItems(ConfirmItems(confirmKind), preserveFocus);
@@ -115,14 +123,37 @@ namespace rage {
             SetFullscreenPreference(!config.fullscreen);
             return false;
         }
+        if (screen == ScreenId::GameOver) {
+            if (gameOverTime >= gameOverPromptAt && input.confirm) {
+                gameOverTime = 0;
+                soundRequests.push_back({"death_entity_jumpscare", 0, 0, jumpscareSeconds, true});
+                Enter(ScreenId::Jumpscare);
+            } else if (std::isfinite(dt) && dt > 0) gameOverTime += dt;
+            return false;
+        }
+        if (screen == ScreenId::Jumpscare) {
+            if (std::isfinite(dt) && dt > 0) gameOverTime += dt;
+            if (gameOverTime >= jumpscareSeconds) Enter(ScreenId::MainMenu);
+            return false;
+        }
         if (screen == ScreenId::Playing) {
-            if (input.pause) {
+            if (input.pause && !OutOfLives(config)) {
                 Enter(ScreenId::Paused);
                 return true;
             }
             if (activeLevel) {
-                activeLevel->Update(dt, input, config);
+                const auto deaths = activeLevel->DeathCount();
+                // Exhaustion locks all shortcuts until the death animation and loss sequence finish.
+                activeLevel->Update(dt, OutOfLives(config) ? InputFrame{} : input, config);
+                const int levelId = static_cast<int>(activeLevel->Definition().id);
+                if (activeLevel->DeathCount() != deaths && LoseLife(config, levelId)) saveDirty = true;
                 SaveTutorialCheckpoint();
+                if (OutOfLives(config) && activeLevel->DeathAnimationFinished()) {
+                    CollectLevelSounds();
+                    gameOverTime = 0;
+                    Enter(ScreenId::GameOver);
+                    return false;
+                }
                 if (activeLevel->IsComplete()) {
                     // Completing a level unlocks the next one and saves.
                     // Replaying an earlier level cannot reduce progress,
@@ -147,6 +178,7 @@ namespace rage {
         if (input.back) {
             if (screen == ScreenId::Settings) Enter(settingsReturn);
             else if (screen == ScreenId::LevelSelect) Enter(ScreenId::MainMenu);
+            else if (screen == ScreenId::ModeSelect) Enter(modeReturn);
             return true;
         }
         auto &navigation = confirmOpen ? confirmationMenu : menu;
@@ -192,32 +224,54 @@ namespace rage {
                 // the save.
                 const int count = static_cast<int>(LevelCatalog().size());
                 if (!IsLevelUnlocked(config, action.value, count)) return;
+                if (OutOfLives(config)) return;
+                if (!config.gameStarted) {
+                    pendingLevel = action.value;
+                    modeReturn = screen;
+                    Enter(ScreenId::ModeSelect);
+                    return;
+                }
                 startLevel(action.value);
                 return;
             }
             case ActionKind::ContinueGame:
+                if (OutOfLives(config)) return;
                 startLevel(LastPlayedLevel(config, static_cast<int>(LevelCatalog().size())), config.tutorialCheckpoint);
                 return;
-            case ActionKind::NewGame: OpenConfirm(ConfirmKind::NewGame);
+            case ActionKind::NewGame:
+                if (config.gameStarted) OpenConfirm(ConfirmKind::NewGame);
+                else {
+                    pendingLevel = 0;
+                    modeReturn = screen;
+                    Enter(ScreenId::ModeSelect);
+                }
                 return;
             case ActionKind::ResetProgress: OpenConfirm(ConfirmKind::ResetProgress);
                 return;
             case ActionKind::CancelDialog: CloseConfirm();
                 return;
             case ActionKind::ConfirmNewGame:
-                // Shared reset, then immediately start Level 0. Only
-                // progression is reset; settings are untouched.
+                pendingLevel = 0;
+                modeReturn = ScreenId::MainMenu;
+                Enter(ScreenId::ModeSelect);
+                return;
+            case ActionKind::ChooseMode:
+                if (screen != ScreenId::ModeSelect ||
+                    (action.value != static_cast<int>(GameMode::Regular) && action.value != static_cast<int>(GameMode::Hardcore))) return;
+                // Commit the new game only after choosing a mode; Back preserves the old save.
                 ResetProgression(config);
-                confirmOpen = false;
-                startLevel(0);
+                config.gameMode = static_cast<GameMode>(action.value);
+                saveDirty = true;
+                startLevel(pendingLevel);
                 return;
             case ActionKind::ConfirmReset:
                 ResetProgression(config);
+                saveDirty = true;
                 settingsDirty = true;
-                confirmOpen = false;
-                BuildMenu();
+                Enter(ScreenId::MainMenu);
                 return;
             case ActionKind::OpenLevels:
+                if (!config.gameStarted) return;
                 if (screen == ScreenId::Paused && activeLevel) OpenConfirm(ConfirmKind::LeaveRun);
                 else Enter(ScreenId::LevelSelect);
                 return;
@@ -228,7 +282,7 @@ namespace rage {
             case ActionKind::OpenSettings: settingsReturn = screen;
                 Enter(ScreenId::Settings);
                 return;
-            case ActionKind::Back: Enter(settingsReturn);
+            case ActionKind::Back: Enter(screen == ScreenId::ModeSelect ? modeReturn : settingsReturn);
                 return;
             case ActionKind::MainMenu:
                 if (screen == ScreenId::Paused && activeLevel) OpenConfirm(ConfirmKind::MainMenu);
@@ -294,6 +348,8 @@ namespace rage {
     }
 
     std::string Game::MusicTrack() const {
+        if (screen == ScreenId::GameOver) return gameOverTime >= gameOverFadeSeconds ? "you_lose" : "";
+        if (screen == ScreenId::Jumpscare) return {};
         if (activeLevel && activeLevel->IsDying()) return {};
         if (IsLevelPaused()) return "pause_theme";
         if (screen == ScreenId::LevelSelect || (screen == ScreenId::Settings && settingsReturn == ScreenId::LevelSelect))
@@ -314,6 +370,12 @@ namespace rage {
         return dirty;
     }
 
+    bool Game::TakeSaveDirty() {
+        const bool dirty = saveDirty;
+        saveDirty = false;
+        return dirty;
+    }
+
     void Game::DrawFrame(Resources &resources, Rectangle physical) const {
         if (physical.width <= 0 || physical.height <= 0) return;
         resources.BeginFrame();
@@ -326,11 +388,12 @@ namespace rage {
             DrawRectangle(0, 0, canvasWidth, canvasHeight, Color{19, 25, 39, 255});
         DrawScene(resources);
         DrawUi(resources);
-        if (config.showFps) resources.DrawText(TextFormat("%d FPS", GetFPS()), {1410, 18}, 20, 1, RAYWHITE);
+        if (config.showFps && screen != ScreenId::GameOver && screen != ScreenId::Jumpscare)
+            resources.DrawText(TextFormat("%d FPS", GetFPS()), {1410, 18}, 20, 1, RAYWHITE);
     }
 
     bool Game::HasVisibleWorld() const {
-        return activeLevel && screen == ScreenId::Playing; // Menus have opaque backgrounds.
+        return activeLevel && (screen == ScreenId::Playing || (screen == ScreenId::GameOver && gameOverTime < gameOverFadeSeconds));
     }
 
     void Game::DrawScene(const Resources &resources) const {
@@ -342,11 +405,37 @@ namespace rage {
             case ScreenId::Playing:
                 if (activeLevel) activeLevel->DrawUi(resources, config);
                 return;
-            case ScreenId::MainMenu: DrawMainMenu(resources);
+            case ScreenId::GameOver:
+                if (activeLevel && gameOverTime < gameOverFadeSeconds) activeLevel->DrawUi(resources, config);
+                DrawRectangle(0, 0, canvasWidth, canvasHeight, Fade(BLACK, std::min(1.0f, gameOverTime / gameOverFadeSeconds)));
+                if (gameOverTime >= gameOverFadeSeconds)
+                    resources.DrawCenteredText("You didn't make it into class.", {0, 360, canvasWidth, 64}, 48, 1,
+                                               Fade(RAYWHITE, std::min(1.0f, (gameOverTime - gameOverFadeSeconds) / gameOverTextFadeSeconds)));
+                if (gameOverTime >= gameOverPromptAt)
+                    resources.DrawCenteredText("Press enter to return to main menu", {0, 470, canvasWidth, 30}, 24, 1,
+                                               Fade(GRAY, std::min(1.0f, (gameOverTime - gameOverPromptAt) / gameOverTextFadeSeconds)));
+                return;
+            case ScreenId::Jumpscare: {
+                DrawRectangle(0, 0, canvasWidth, canvasHeight, BLACK);
+                const auto &assets = resources.Assets();
+                if (const auto *entity = assets.Find("the_entity", "")) {
+                    // Match the close, tilted Entity crop used in the tutorial jumpscare.
+                    const float scale = canvasHeight / 9.0f;
+                    rlPushMatrix();
+                    rlTranslatef(canvasWidth * 0.6f, canvasHeight * 0.52f, 0);
+                    rlRotatef(-16, 0, 0, 1);
+                    assets.Draw(*entity, 0, {0, 38 * scale}, Facing::None, {}, scale);
+                    rlPopMatrix();
+                }
+                return;
+            }
+            case ScreenId::ModeSelect: DrawModeMenu(resources, config);
+                break;
+            case ScreenId::MainMenu: DrawMainMenu(resources, config);
                 break;
             case ScreenId::Settings: DrawSettingsMenu(resources, config);
                 break;
-            case ScreenId::LevelSelect: DrawLevelSelect(resources, menu.Selected(), config.gameStarted);
+            case ScreenId::LevelSelect: DrawLevelSelect(resources, menu.Selected(), config);
                 break;
             case ScreenId::Paused:
                 if (activeLevel) DrawPauseMenu(resources, activeLevel->Definition());

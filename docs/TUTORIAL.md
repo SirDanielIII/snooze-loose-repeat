@@ -18,11 +18,11 @@ Side exit <- bait doors <- cars / hidden key <- fireplace <- kitchen
 | Crouch | Hold S, Down or either Shift while grounded. |
 | Crouch jump | Hold crouch and press jump while grounded; required for the fireplace shelf. |
 | Use a door | E while grounded in front of it. Every door requires the key. |
-| Leave the house | Unlock the far-left side door with E, then press W or Up. |
+| Leave the house | Unlock the far-left side door with E, then press E again. |
 | Dialogue | Enter reveals the current line; T replays it when allowed. |
 | Pause / restart | Esc or P pauses. R or Restart begins Level 0 in bed. |
 
-W/Up keeps its jump binding away from the real exit. At that door it operates the exit without making the player jump away from the interaction area.
+W/Up always jumps. E handles door interactions, including leaving through the real exit.
 
 ## Scale and movement
 
@@ -51,7 +51,7 @@ The upper floor and extended vent floor form the downstairs roof. A continuous o
 5. **Kitchen.** Drop onto the right-hand counter and travel left over the table, chairs, island/microwave, sink, single cabinet, stove and dishwasher. Furniture is supported by the floor or another prop. The toaster explains the electrified flood. Bait and avoid the second falling light before continuing into the living room.
 6. **Living room.** Cross three fire grates, then crouch jump onto the shelf above the fireplace monster. The hot, solid hearth blocks the floor route; an ordinary jump cannot clear it. The shelf is 64 pixels above the floor, between the two jump apexes. The monster charges and spits travelling fireballs along the floor. Stay above them and move left across the shelf into the garage. The shelf cracks after 1.2 seconds of accumulated load and falls after 2.4 seconds. Hopping does not repair it; falling onto the burning hearth kills the player.
 7. **Garage.** A pipe bursts and low gas makes the workbench and cars the safe route. There is no garage countdown. Cross the cars before investigating the doors. All three doors are locked without the key: E displays `Locked` without opening anything, releasing gas, moving the player or enabling the exit.
-8. **Key and real exit.** After standing on the left car and moving off its left side, the light behind the student falls onto that car. It breaks the middle roof section and exposes a key inside. Backtrack using the low return step, jump onto the car, drop through the hole and jump back out. Pickup only displays `Key get` in the top-right notification, with no Entity dialogue. With the key, E opens either bait door into a lethal gas room. The real exit is the small side door at x = -360, beyond the extended corridor to the left. It stays outside the camera view while inspecting either bait door; walking farther left reveals it. E unlocks it; W/Up requests departure after its 0.55-second opening. A W press during opening is remembered while the student stays in front of the door. Walking away cancels pending departure.
+8. **Key and real exit.** After standing on the left car and moving off its left side, the light behind the student falls onto that car. It breaks the middle roof section and exposes a key inside. Backtrack using the low return step, jump onto the car, drop through the hole and jump back out. Pickup only displays `Key get` in the top-right notification, with no Entity dialogue. With the key, E opens either bait door into a lethal gas room. The real exit is the small side door at x = -360, beyond the extended corridor to the left. It stays outside the camera view while inspecting either bait door; walking farther left reveals it. E unlocks it; a second E press requests departure after its 0.55-second opening. An E press during opening is remembered while the student stays in front of the door. Walking away cancels pending departure.
 
 ### Fireplace timings
 
@@ -117,8 +117,6 @@ The `morning_alarm` Audio Data entry loops during the alarm phase, uses the SFX 
 
 ## Verification
 
-`game/tests/level0_tests.cpp` drives the real controller through the complete bed-to-Level-1 route at 30, 60 and 144 FPS. It checks recovery/tripping, reduced jump height, crouch vent, retreat-only anvil, vent checkpoint, fireball hits, standing-jump rejection, successful crouch-jump escape, shelf collapse, backtracking grace/reset, the car-hole key and level handoff. Every door is tested without the key and after collecting it. Bait-door checks verify that the real exit is off-screen; bait-door deaths also verify that retries relock doors and clear the old key.
+`game/tests/level0_tests.cpp` checks wake-up/recovery, reduced house movement/jump tuning, checkpoint respawns and key-gated door behavior. At 30/60/144 FPS it checks locked doors without the key, the actual key trigger, E unlock/entry/queueing, W jumping, bait-door gas deaths, retry relocking and the Level 1 handoff. Fixtures use the current objects rather than the old full-house walkthrough's furniture coordinates.
 
-Asset checks require a placement for every supplied furniture/Entity sprite and a player mapping. Rendering checks verify PNG loading, fixed-size hitbox labels, anvil drawing bounds, recovery without a warning panel, the fullscreen Entity crop and its disappearance, and fading death particles. Smoke captures cover the kitchen, fireballs, shelf crossing/collapse, car hole, key notification and side exit.
-
-These are automated routes and rendering checks, with captured frames visually reviewed; they do not establish manual play feel. The last local smoke runs completed the level captures but failed the separate fullscreen/windowed-size restoration assertion (`Windowed size was not restored`). See [BUILDING.md](../BUILDING.md) for commands.
+Rendering checks cover fading death particles, the full-screen Entity overlay, sign alignment and all level renderers. The save-persistence smoke check uses a temporary directory. Full house playthroughs remain a manual reachability/pacing check after geometry edits. See [the test guide](../game/tests/README.md) for commands and suite ownership.

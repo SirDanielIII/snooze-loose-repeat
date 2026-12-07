@@ -66,7 +66,8 @@ namespace rage {
         // Plays a sound effect (SFX, UI or Voice). A Music row is passed to PlayMusic.
         // A negative fade-out lasts from the fade-in peak to the end of the file.
         // maxSeconds > 0 limits both the playback and the end used by the fade-out.
-        void Play(std::string_view soundId, float fadeInSeconds = 0, float fadeOutSeconds = 0, float maxSeconds = 0);
+        void Play(std::string_view soundId, float fadeInSeconds = 0, float fadeOutSeconds = 0, float maxSeconds = 0,
+                  bool fullVolume = false);
         // Keep one scene-owned sound effect repeating until its owner releases it.
         void SetAmbientSound(std::string_view soundId);
         // Scene-owned loops, with smoothed volume changes (e.g. nearby traffic).
@@ -85,8 +86,9 @@ namespace rage {
         void Update(float dt);
 
         // Slider values, 0-1. Music rows use `music`; everything else uses `sfx`.
-        // (Master volume and mute are applied globally by GameWindow.)
+        // Master/mute are applied here so a single jumpscare can bypass them.
         void SetVolumes(float music, float sfx);
+        void SetMasterGain(float gain);
 
         // Entering pause stops sound effects that are playing and turns the music down;
         // leaving pause brings the music back. Sounds played while paused (menu clicks) still play.
@@ -112,6 +114,7 @@ namespace rage {
             float duration = 0;
             float fadeIn = 0;
             float fadeOut = 0;
+            bool fullVolume = false;
         };
 
         struct Loop {
@@ -153,6 +156,7 @@ namespace rage {
         std::string requestedMusic;   // Last ID given to PlayMusic, so repeated calls do nothing.
         float musicVolume = 1;
         float sfxVolume = 1;
+        float masterGain = 1;
         bool paused = false;
         std::unordered_set<std::string> warned; // Messages already logged once.
         std::mt19937 random{std::random_device{}()};

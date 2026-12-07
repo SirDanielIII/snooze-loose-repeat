@@ -150,12 +150,11 @@ namespace rage {
         for (const auto& bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
     }
 
-    void Level2::DrawWorldFront(const Resources &resources) const {
+    void Level2::DrawWorldFront(const Resources &) const {
         const Rectangle door{370, 6, 90, 64};
         DrawRectangleRec(door, {38, 55, 74, 255});
         DrawRectangleLinesEx(door, 2, {223, 210, 186, 255});
         DrawRectangleRec({445, 39, 4, 4}, GOLD);
-        resources.DrawCenteredText("TOP FLOOR", {350, -20, 130, 20}, 12, 1, RAYWHITE, FontRole::Heading);
     }
 
     std::unique_ptr<Level> MakeLevel2() {

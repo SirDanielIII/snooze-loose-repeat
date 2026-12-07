@@ -7,8 +7,33 @@
 #include <filesystem>
 #include <stdexcept>
 #include <string>
+#include <iostream>
+#include <string_view>
 
 namespace rage::test {
+    class SuiteRunner {
+    public:
+        template <class Test>
+        void Run(std::string_view name, Test &&test) {
+            ++total;
+            try {
+                test();
+            } catch (const std::exception &error) {
+                ++failures;
+                std::cerr << "FAIL: " << name << ": " << error.what() << '\n';
+            }
+        }
+
+        int Finish(std::string_view suite) const {
+            std::cout << suite << ": " << total - failures << '/' << total << " groups passed.\n";
+            return failures == 0 ? 0 : 1;
+        }
+
+    private:
+        int total = 0;
+        int failures = 0;
+    };
+
     inline void Check(bool condition, const char *message) {
         if (!condition) throw std::runtime_error(message);
     }
@@ -53,5 +78,28 @@ namespace rage::test {
             }
         }
         throw std::runtime_error("Requested menu action is missing");
+    }
+
+    inline InputFrame ClickSlider(const Game &game, ActionKind kind, float fraction) {
+        for (const auto &item : game.Navigation().Items()) {
+            const auto *slider = std::get_if<SliderItem>(&item);
+            if (!slider || slider->action != kind) continue;
+            const auto bounds = slider->slider.Bounds();
+            return {.mouse = {bounds.x + 20 + fraction * (bounds.width - 40), bounds.y + bounds.height / 2},
+                    .click = true, .mouseDown = true};
+        }
+        throw std::runtime_error("Requested slider is missing");
+    }
+
+    inline void FinishCredits(Game &game) {
+        for (int i = 0; i < 500 && game.Screen() == ScreenId::Playing; ++i)
+            game.Update(0.1f, {.confirm = true, .completeDialogue = true});
+        Check(game.Screen() == ScreenId::MainMenu, "Credits did not return to the main menu");
+    }
+
+    inline void SaveCapture(const Image &image, const std::filesystem::path &directory, const std::string &name) {
+        if (directory.empty()) return;
+        std::filesystem::create_directories(directory);
+        Check(ExportImage(image, (directory / (name + ".png")).string().c_str()), "Could not save test capture");
     }
 }

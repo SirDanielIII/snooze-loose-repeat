@@ -1,4 +1,5 @@
 #include "levels/level_3/level_3_art.h"
+#include "ui/text/text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -18,25 +19,6 @@ namespace rage::level3art {
         constexpr Color lockerLight{116, 147, 176, 255};
         constexpr Color lockerDark{45, 72, 97, 255};
         constexpr Color lockerNumber{162, 183, 202, 255};
-
-        // Text uses the game's font (Silkscreen), like the rest of the game.
-        void Text(const Resources &r, const char *text, float x, float y, float size, Color colour) {
-            r.DrawText(text, {x, y}, size, 1, colour);
-        }
-
-        void TextCentred(const Resources &r, const char *text, float centreX, float y, float size, Color colour) {
-            Text(r, text, centreX - r.MeasureText(text, size).x / 2.0f, y, size, colour);
-        }
-
-        // Writes text centred in a box, shrinking it until it fits (same idea as Level 1's signs).
-        void TextInBox(const Resources &r, const char *text, Rectangle box, float size, Color colour) {
-            float width = r.MeasureText(text, size).x;
-            while (width > box.width && size > 4) {
-                size -= 0.5f;
-                width = r.MeasureText(text, size).x;
-            }
-            Text(r, text, box.x + (box.width - width) / 2, box.y + (box.height - size) / 2, size, colour);
-        }
 
         void Window(const Resources &r, float x, float y, bool redMoon) {
             // Window sprite at 2x (frame 2 for the special window), covering the frame and sill.
@@ -69,7 +51,7 @@ namespace rage::level3art {
                 for (int v = 0; v < 4; ++v)
                     DrawRectangleRec({lx + 6, top + 12 + v * 6, w - 14, 2}, lockerDark);
                 DrawRectangleRec({lx + w - 9, top + 60, 3, 14}, metal);
-                TextInBox(r, TextFormat("%d", 102 + i), {lx + 3, top + 38, w - 8, 10}, 8, lockerNumber);
+                DrawSignText(r, TextFormat("%d", 102 + i), {lx + 3, top + 38, w - 8, 10}, 8, lockerNumber);
             }
         }
 
@@ -114,7 +96,7 @@ namespace rage::level3art {
             }
             DrawTriangle({x + 15, bottom - 46}, {x, bottom}, {x + 30, bottom}, {244, 204, 58, 255});
             DrawTriangle({x + 15, bottom - 38}, {x + 6, bottom - 6}, {x + 24, bottom - 6}, {40, 36, 30, 255});
-            Text(r, "!", x + 13, bottom - 30, 14, {244, 204, 58, 255});
+            DrawSignText(r, "!", {x + 6, bottom - 34, 18, 24}, 14, {244, 204, 58, 255});
         }
     }
 
@@ -178,13 +160,14 @@ namespace rage::level3art {
         if (const auto *door = resources.Assets().Find("house_door", ""))
             resources.Assets().Draw(*door, 1, {doorX + doorW / 2, 650}, Facing::None, {}, 2.0f);
         // Door sign: sprite at 2x (160x40), text written by the game.
+        const Rectangle signBounds{doorX - 25, 462, doorW + 50, 40};
         Color signText = RAYWHITE;
         if (const auto *sign = resources.Assets().Find("classroom_sign", "")) {
             resources.Assets().Draw(*sign, 0, {doorX - 25, 462}, Facing::None, {}, 2.0f);
             signText = {66, 76, 110, 255}; // the sign's dark blue, on its light face
-        } else DrawRectangleRounded({doorX - 25, 462, doorW + 50, 40}, 0.2f, 4, {30, 38, 56, 255});
-        TextCentred(resources, "CLASSROOM 101", doorX + doorW / 2, 468, 12, signText);
-        TextCentred(resources, "IN SESSION", doorX + doorW / 2, 485, 10, {196, 36, 48, 255});
+        } else DrawRectangleRounded(signBounds, 0.2f, 4, {30, 38, 56, 255});
+        DrawSignText(resources, "CLASSROOM 101", {signBounds.x + 4, signBounds.y + 3, signBounds.width - 8, 17}, 12, signText);
+        DrawSignText(resources, "IN SESSION", {signBounds.x + 4, signBounds.y + 20, signBounds.width - 8, 17}, 10, {196, 36, 48, 255});
     }
 
     // The vent through the top of the lecture hall wall.
@@ -218,9 +201,9 @@ namespace rage::level3art {
             DrawRectangleRec(board, {44, 70, 56, 255});
             DrawRectangleLinesEx(board, 4, {120, 90, 60, 255});
         }
-        TextCentred(resources, "CLASS CANCELLED", board.x + 150, 326, 18, paper);
-        TextCentred(resources, "TODAY.", board.x + 150, 352, 18, paper);
-        TextCentred(resources, "- prof", board.x + 220, 380, 10, paper);
+        DrawSignText(resources, "CLASS CANCELLED", {board.x + 8, board.y + 14, board.width - 16, 24}, 18, paper);
+        DrawSignText(resources, "TODAY.", {board.x + 8, board.y + 40, board.width - 16, 24}, 18, paper);
+        DrawSignText(resources, "- prof", {board.x + 8, board.y + 72, board.width - 16, 16}, 10, paper);
 
         // Empty desks (chair on the left, desk on the right), then yours with its chair where you stop.
         const float seatCentre = roomX + 675; // the player stops here in the ending

@@ -417,11 +417,7 @@ namespace rage {
 
     InputFrame Level0::PlayerControls(const InputFrame &input) const
     {
-        if (phase != Phase::Exploring) return {};
-        auto controls = input;
-        // W uses the real side exit. Elsewhere its jump binding stays intact.
-        if (FocusedDoor() == Door::SideExit && (input.up || input.climb)) controls.jump = false;
-        return controls;
+        return phase == Phase::Exploring ? input : InputFrame{};
     }
 
     void Level0::Notify(const char *text)
@@ -461,9 +457,9 @@ namespace rage {
                 }
                 break;
             case Door::SideExit:
-                // A quick W press while the door opens is remembered. Moving
-                // away cancels it; the player never has to press W at a precise frame.
-                if (garageUnlocked && input.up) exitQueued = true;
+                // A second E press can queue departure while the door opens.
+                // Moving away cancels it, without requiring a precisely timed press.
+                if (garageUnlocked && input.interact) exitQueued = true;
                 else if (!garageUnlocked && input.interact) {
                     garageUnlocked = true;
                     doorOpenedAt = ElapsedSeconds();
