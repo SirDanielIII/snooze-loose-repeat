@@ -44,8 +44,8 @@ namespace rage {
         constexpr float wreckFlightSeconds = 1.25f;
         constexpr float wreckStagger = 0.16f;
         constexpr float foundationY = 1572.0f;
-        constexpr float starWarning = 0.24f;
-        constexpr float cloudStarWarning = 0.7f;
+        constexpr float starFallDelay = 0.24f;
+        constexpr float cloudStarFallDelay = 0.7f;
         constexpr float starHitWidth = 28.0f;
         constexpr char anvilId[] = "doorway-anvil";
         constexpr char exitId[] = "exit-level1";
@@ -100,38 +100,6 @@ namespace rage {
             return x >= firstCloud.x && x < rainbowEntrance.x;
         }
 
-        void DrawCloudStarWarning(float x, float y, float bottom, float remaining) {
-            constexpr Color outline{76, 39, 53, 255};
-            constexpr Color amber{255, 190, 58, 255};
-            constexpr Color highlight{255, 235, 155, 255};
-            constexpr Color urgent{231, 91, 84, 255};
-            const float cx = std::round(x / 2.0f) * 2.0f;
-            const float top = std::round(y / 2.0f) * 2.0f;
-            const float height = std::max(0.0f, bottom - top);
-            const Color signal = remaining < 0.22f ? urgent : amber;
-            // The translucent strip retains the actual 28px danger width.
-            DrawRectangleRec({x - starHitWidth / 2, top, starHitWidth, height}, Fade(signal, 0.17f));
-            // Marching pixel chevrons: stepped, blocky and outlined for contrast on clouds.
-            const float offset = std::floor(std::fmod(std::max(0.0f, cloudStarWarning - remaining) * 64.0f, 32.0f) / 2.0f) * 2.0f;
-            for (float arrowY = top + 18.0f + offset; arrowY + 14.0f <= bottom; arrowY += 32.0f) {
-                for (int row = 0; row < 3; ++row) {
-                    const float inset = static_cast<float>(row * 4);
-                    const float py = arrowY + static_cast<float>(row * 4);
-                    DrawRectangleRec({cx - 12 + inset, py, 8, 6}, outline);
-                    DrawRectangleRec({cx + 4 - inset, py, 8, 6}, outline);
-                    DrawRectangleRec({cx - 10 + inset, py + 2, 4, 2}, signal);
-                    DrawRectangleRec({cx + 6 - inset, py + 2, 4, 2}, signal);
-                }
-            }
-            // Chamfered pixel badge, rather than an antialiased circle.
-            DrawRectangleRec({cx - 10, top - 14, 20, 28}, outline);
-            DrawRectangleRec({cx - 14, top - 10, 28, 20}, outline);
-            DrawRectangleRec({cx - 8, top - 12, 16, 24}, signal);
-            DrawRectangleRec({cx - 12, top - 8, 24, 16}, signal);
-            DrawRectangleRec({cx - 8, top - 10, 12, 2}, highlight);
-            DrawRectangleRec({cx - 2, top - 8, 4, 10}, outline);
-            DrawRectangleRec({cx - 2, top + 4, 4, 4}, outline);
-        }
         constexpr Vector2 slideStart{rainbowGate.x + 8, rainbowEntrance.y - 44};
         constexpr Vector2 slideEnd{6990.0f, 1436.0f};
         constexpr float slideDuration = 1.8f;
@@ -790,7 +758,6 @@ namespace rage {
             for (std::size_t i = 0; i < gasSlots; ++i) add(NumberedId("gas-", i), {0, 0, 186, 161}, false);
             for (std::size_t i = 0; i < pigSlots; ++i) add(NumberedId("pig-", i), {0, 0, 94 * pigScale, 38 * pigScale}, false);
             for (std::size_t i = 0; i < starCount; ++i) {
-                add(NumberedId("star-warning-", i), {0, 0, 28, worldViewport.height / 2 - 2}, false);
                 add(NumberedId("falling-star-", i), {0, 0, 34, 82}, false);
             }
             // The rainbow and the campus.
@@ -1296,14 +1263,8 @@ namespace rage {
         }
         for (std::size_t k = 0; k < pigSlots; ++k)
             show(NumberedId("pig-", k), k < pigs.size(), k < pigs.size() ? pigs[k].bounds : Rectangle{});
-        const Rectangle player = GetPlayer().Bounds();
-        const float halfView = worldViewport.height / (2 * Camera().zoom);
-        const float viewTop = Camera().target.y - halfView + 16;
         for (std::size_t k = 0; k < stars.size(); ++k) {
             const auto& star = stars[k];
-            const bool warning = star.warned && !star.falling && !star.finished
-                && InCloudSection(star.x) && InCloudSection(player.x);
-            show(NumberedId("star-warning-", k), warning, {star.x - 14, viewTop - 14, 28, 0});
             show(NumberedId("falling-star-", k), star.falling, {star.x - 17, star.y - 65, 34, 82});
         }
         if (const auto* anvil = Objects().Get(anvilId)) {
@@ -1435,16 +1396,16 @@ namespace rage {
         }
         for (auto& star : stars) {
             if (star.finished) continue;
-            if (!star.warned && position.x >= star.triggerX && position.x < star.x + 170.0f
+            if (!star.triggered && position.x >= star.triggerX && position.x < star.x + 170.0f
                 && position.y < 1000.0f) {
-                star.warned = true;
-                star.warningSeconds = InCloudSection(star.x) ? cloudStarWarning : starWarning;
+                star.triggered = true;
+                star.fallDelay = InCloudSection(star.x) ? cloudStarFallDelay : starFallDelay;
                 RequestSound("star_warning");
                 continue;
             }
-            if (star.warned && !star.falling) {
-                star.warningSeconds -= dt;
-                if (star.warningSeconds <= 0.0f) {
+            if (star.triggered && !star.falling) {
+                star.fallDelay -= dt;
+                if (star.fallDelay <= 0.0f) {
                     const float halfView = worldViewport.height / (2 * Camera().zoom);
                     const float top = std::max(Definition().world.y, std::min(Camera().target.y, position.y) - halfView);
                     star.y = top - 32;
@@ -1999,11 +1960,6 @@ namespace rage {
             Objects().Get(NumberedId("pig-", k))->SetFacing(Facing::Left);
         }
         for (std::size_t k = 0; k < starCount; ++k) {
-            stand(NumberedId("star-warning-", k), [this, k](Rectangle) {
-                const float halfView = worldViewport.height / (2 * Camera().zoom);
-                DrawCloudStarWarning(stars[k].x, Camera().target.y - halfView + 16, Camera().target.y + halfView,
-                                     stars[k].warningSeconds);
-            });
             stand(NumberedId("falling-star-", k), [this, k](Rectangle) {
                 const auto& star = stars[k];
                 DrawLineEx({star.x - 10.0f, star.y - 65.0f}, {star.x, star.y}, 9.0f, {243, 184, 117, 255});

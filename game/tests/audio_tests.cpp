@@ -583,9 +583,9 @@ void TestRemainingLevelAudio()
     road.Reset(config);
     player.Reset({3850, 650}, config);
     road.Update(0, {}, config);
-    Check(Contains(road.TakeSoundRequests(), "star_warning"), "A falling star warning was silent");
+    Check(Contains(road.TakeSoundRequests(), "star_warning"), "A falling star did not play its advance audio cue");
     road.Update(0, {}, config);
-    Check(!Contains(road.TakeSoundRequests(), "star_warning"), "A visible star warning repeated its cue");
+    Check(!Contains(road.TakeSoundRequests(), "star_warning"), "A pending star drop repeated its audio cue");
 }
 
 void TestVictoryAudio()

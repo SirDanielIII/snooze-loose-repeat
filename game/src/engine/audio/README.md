@@ -138,11 +138,13 @@ main menu (including its settings) lets this track finish before `menu_theme` st
 `car_crash` starts when the first crash car emerges from the tunnel and brakes.
 The follower hits it and launches the pile-up at the cue's 2.25-second climax.
 Books request a random `book_break` variant as they start falling; the road spring
-requests a random `spring` variant on each bounce. Falling star warnings request
-`star_warning`, and fatal star hits use `death_star` instead of the fallback death.
+requests a random `spring` variant on each bounce. Falling stars play `star_warning`
+before dropping, with no visual indicator. Fatal star hits use `death_star` instead
+of the fallback death.
 `chicken_clucking` loads first and loops on the loading screen and during the crash
-cutscene. Takeoff stops the loop and plays `chicken_scream`; both chicken ambushes
-also use that scream.
+cutscene. Loading-screen clucking fades out over half a second as the main menu
+opens. Cutscene takeoff stops the loop and plays `chicken_scream`; both chicken
+ambushes also use that scream.
 Typewriter dialogue uses `blip_entity` or `blip_player` for the current speaker,
 at most ten times per second, only when non-whitespace text is newly revealed.
 Delays, speaker transitions and instant text are silent.

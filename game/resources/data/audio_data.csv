@@ -4,7 +4,7 @@ chicken_clucking,sfx/level/chicken_clucking.mp3,SFX,0.8,Yes,,Loading screen and 
 chicken_scream,sfx/level/chicken_scream.mp3,SFX,1,No,,Chicken takeoff and both ambushes
 book_break,sfx/level/book_break.wav,SFX,1,No,4,Random book break when a Level 3 book starts falling
 spring,sfx/level/spring.mp3,SFX,1,No,2,Random bounce at the Level 1 chicken checkpoint
-star_warning,sfx/level/star_warning.wav,SFX,1,No,,Falling star warning appears
+star_warning,sfx/level/star_warning.wav,SFX,1,No,,Audio cue before a falling star drops
 death_star,sfx/player/death_star.mp3,SFX,1,No,,Player killed by a falling star
 blip_entity,sfx/blip_entity.wav,Voice,0.3,No,,Entity typewriter blip - at most ten per second
 blip_player,sfx/blip_player.wav,Voice,0.3,No,,Player typewriter blip - at most ten per second

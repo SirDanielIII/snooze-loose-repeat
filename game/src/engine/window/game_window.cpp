@@ -122,7 +122,7 @@ namespace rage {
                 audio.SetSceneSounds({});
                 audio.Update(delta);
             } else {
-                audio.SetSceneSounds({{"chicken_clucking", 1, 0}});
+                audio.SetSceneSounds({{"chicken_clucking", 1, 0.5f}});
                 audio.Update(delta);
                 Draw();
                 loadingFrameDrawn = true;
