@@ -14,8 +14,7 @@ namespace rage {
     }
 
     inline int HighestPlayedLevel(const GameConfig &config) {
-        // Old saves used the highest unlocked level as the replay boundary.
-        return std::max(0, config.highestPlayedLevel < 0 ? config.highestUnlockedLevel : config.highestPlayedLevel);
+        return std::max(0, config.highestPlayedLevel);
     }
 
     inline bool RecordLevelPlayed(GameConfig &config, int levelId, int levelCount) {

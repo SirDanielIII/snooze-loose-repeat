@@ -78,7 +78,7 @@ namespace rage {
         float bounceClimbLock = GameConfig{}.bounceClimbLock;
         float staminaCapacity = GameConfig{}.maxStamina;
         float stamina = GameConfig{}.maxStamina;
-        int maxHealth = 1;
+        static constexpr int maxHealth = 1; // Every damaging hit is fatal.
         int health = 1;
         float moveInput = 0.0f;
         std::optional<Vector2> crouchJumpOrigin;

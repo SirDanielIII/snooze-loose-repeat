@@ -117,11 +117,11 @@ namespace rage {
             { std::ofstream file(save); file << "progress:\n  lives_lost: -1\n  game_mode: easy\n"; }
             Check(!loaded.LoadFile(save, ConfigFile::SaveData) && loaded.values.livesLost == 5 &&
                   loaded.values.gameMode == GameMode::Hardcore, "Invalid save data restored lives");
-            // Older saves get the regular pool and keep their completed levels.
-            { std::ofstream file(save); file << "progress:\n  game_started: true\n  highest_unlocked_level: 2\n"; }
-            ConfigStore legacy;
-            Check(legacy.LoadFile(save, ConfigFile::SaveData) && LivesRemaining(legacy.values) == 67 &&
-                  HasInfiniteLives(legacy.values, 1) && !HasInfiniteLives(legacy.values, 2), "Legacy save migration failed");
+            // Unlocking a level and entering it are different progression milestones.
+            { std::ofstream file(save); file << "progress:\n  game_started: true\n  highest_unlocked_level: 2\n  highest_played_level: 1\n"; }
+            ConfigStore recorded;
+            Check(recorded.LoadFile(save, ConfigFile::SaveData) && recorded.values.highestPlayedLevel == 1 &&
+                  HasInfiniteLives(recorded.values, 0) && !HasInfiniteLives(recorded.values, 1), "Explicit played level did not control infinite lives");
         }
 
         void TestPersistentDeathsAndCompletion() {

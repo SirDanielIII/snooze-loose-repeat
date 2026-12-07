@@ -66,7 +66,6 @@ namespace rage {
             {"checkpoint-flag", "checkpoint_flag"},   // 24 x 27; states: idle, reached
             {"pig-*", "flying_pig"},                  // 127 x 51, flies left
             {"gas-*", "gas_puff"},                    // up to 186 x 161, plays once
-            {"star-warning-*", "star_warning"},       // 28 wide, the screen's height
             {"falling-star-*", "falling_star"},       // 34 x 82, with its trail
 
             // --- Rainbow and campus ---

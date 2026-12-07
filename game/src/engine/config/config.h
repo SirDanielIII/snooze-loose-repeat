@@ -27,7 +27,6 @@ namespace rage {
         bool showHitboxes = false;
         float collisionOffsetX = 0;
         float collisionOffsetY = 0;
-        int maxHealth = 1;
         float moveSpeed = 220.0f;
         float groundAcceleration = 1100.0f;
         float counterStrafeAcceleration = 1800.0f;
@@ -59,7 +58,7 @@ namespace rage {
         bool gameStarted = false;
         TutorialCheckpoint tutorialCheckpoint = TutorialCheckpoint::Bed;
         int highestUnlockedLevel = 0;
-        int highestPlayedLevel = -1; // -1: legacy save, use highestUnlockedLevel until first recorded play.
+        int highestPlayedLevel = 0; // Furthest level actually entered.
         bool gameCompleted = false;
         GameMode gameMode = GameMode::Regular;
         int livesLost = 0; // Shared across unbeaten levels; saved at the start of every death.

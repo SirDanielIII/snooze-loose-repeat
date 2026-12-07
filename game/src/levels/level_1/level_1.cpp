@@ -97,16 +97,36 @@ namespace rage {
         }
 
         void DrawCloudStarWarning(float x, float y, float bottom, float remaining) {
+            constexpr Color outline{76, 39, 53, 255};
             constexpr Color amber{255, 190, 58, 255};
-            DrawRectangleRec({x - starHitWidth / 2, y, starHitWidth, bottom - y}, Fade(amber, 0.22f));
-            const float offset = std::fmod((cloudStarWarning - remaining) * 60, 38.0f);
-            for (float arrowY = y + 18 + offset; arrowY < bottom; arrowY += 38) {
-                DrawLineEx({x - 7, arrowY}, {x, arrowY + 6}, 3, amber);
-                DrawLineEx({x, arrowY + 6}, {x + 7, arrowY}, 3, amber);
+            constexpr Color highlight{255, 235, 155, 255};
+            constexpr Color urgent{231, 91, 84, 255};
+            const float cx = std::round(x / 2.0f) * 2.0f;
+            const float top = std::round(y / 2.0f) * 2.0f;
+            const float height = std::max(0.0f, bottom - top);
+            const Color signal = remaining < 0.22f ? urgent : amber;
+            // The translucent strip retains the actual 28px danger width.
+            DrawRectangleRec({x - starHitWidth / 2, top, starHitWidth, height}, Fade(signal, 0.17f));
+            // Marching pixel chevrons: stepped, blocky and outlined for contrast on clouds.
+            const float offset = std::floor(std::fmod(std::max(0.0f, cloudStarWarning - remaining) * 64.0f, 32.0f) / 2.0f) * 2.0f;
+            for (float arrowY = top + 18.0f + offset; arrowY + 14.0f <= bottom; arrowY += 32.0f) {
+                for (int row = 0; row < 3; ++row) {
+                    const float inset = static_cast<float>(row * 4);
+                    const float py = arrowY + static_cast<float>(row * 4);
+                    DrawRectangleRec({cx - 12 + inset, py, 8, 6}, outline);
+                    DrawRectangleRec({cx + 4 - inset, py, 8, 6}, outline);
+                    DrawRectangleRec({cx - 10 + inset, py + 2, 4, 2}, signal);
+                    DrawRectangleRec({cx + 6 - inset, py + 2, 4, 2}, signal);
+                }
             }
-            DrawCircleV({x, y}, 14, amber);
-            DrawLineEx({x, y - 8}, {x, y + 2}, 4, DARKBROWN);
-            DrawCircleV({x, y + 7}, 2, DARKBROWN);
+            // Chamfered pixel badge, rather than an antialiased circle.
+            DrawRectangleRec({cx - 10, top - 14, 20, 28}, outline);
+            DrawRectangleRec({cx - 14, top - 10, 28, 20}, outline);
+            DrawRectangleRec({cx - 8, top - 12, 16, 24}, signal);
+            DrawRectangleRec({cx - 12, top - 8, 24, 16}, signal);
+            DrawRectangleRec({cx - 8, top - 10, 12, 2}, highlight);
+            DrawRectangleRec({cx - 2, top - 8, 4, 10}, outline);
+            DrawRectangleRec({cx - 2, top + 4, 4, 4}, outline);
         }
         constexpr Vector2 slideStart{rainbowGate.x + 8, rainbowEntrance.y - 44};
         constexpr Vector2 slideEnd{6990.0f, 1436.0f};

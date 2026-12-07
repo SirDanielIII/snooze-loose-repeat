@@ -186,7 +186,6 @@ namespace rage {
                     else values.hardcoreLives = lives;
                 }
             }
-            else if (fullKey == "player.max_health") accepted = Number(value, values.maxHealth);
             else if (section == "player") {
                 for (const auto &setting: playerSettings) {
                     if (setting.key == key) {
@@ -227,25 +226,37 @@ namespace rage {
                  << "\n  music_volume: " << std::clamp(values.musicVolume, 0.0f, 1.0f)
                  << "\n  sfx_volume: " << std::clamp(values.sfxVolume, 0.0f, 1.0f) << '\n';
         }
+        // Separate comment lines survive edits to individual YAML values.
+        const auto entry = [&file](std::string_view key, const auto &value, std::string_view comment) {
+            file << "  # " << comment << '\n' << "  " << key << ": " << value << '\n';
+        };
         if (kind == ConfigFile::All || kind == ConfigFile::Tuning) {
-            file << "game:\n  version: " << values.version << " # Version label displayed in Settings.\n";
-            file << "dialogue:\n  characters_per_second: " << values.charactersPerSecond << " # Base typewriter speed in characters/second; 0 reveals text immediately.\n";
-            file << "player:\n  max_health: " << values.maxHealth << " # Health restored on spawn; lethal hazards bypass health and kill immediately.";
-            for (const auto &setting : playerSettings) file << "\n  " << setting.key << ": " << values.*(setting.field) << " # " << setting.comment;
-            file << "\nlives:\n  regular: " << values.regularLives << " # Starting life budget for Regular mode; shared across frontier levels.\n  hardcore: " << values.hardcoreLives << " # Starting life budget for Hardcore mode; earlier levels have infinite lives in either mode.\n";
-            file << "\ndebug:\n  show_hitboxes: " << (values.showHitboxes ? "true" : "false")
-                 << " # Draw collision boxes and debug labels during gameplay.\n  unlock_all_levels: " << (values.unlockAllLevels ? "true" : "false")
-                 << " # Allow selecting every level; entering and completing levels still saves progression.\n  invincible: " << (values.invincible ? "true" : "false") << " # Prevent hazard and fall deaths without disabling progression tracking.\n";
+            file << "game:\n";
+            entry("version", values.version, "Version label displayed in Settings.");
+            file << "dialogue:\n";
+            entry("characters_per_second", values.charactersPerSecond, "Base typewriter speed in characters/second; 0 reveals text immediately.");
+            file << "player:\n";
+            for (const auto &setting : playerSettings) entry(setting.key, values.*(setting.field), setting.comment);
+            file << "lives:\n";
+            entry("regular", values.regularLives, "Starting life budget for Regular mode; shared across frontier levels.");
+            entry("hardcore", values.hardcoreLives, "Starting life budget for Hardcore mode; earlier levels have infinite lives in either mode.");
+            file << "debug:\n";
+            entry("show_hitboxes", values.showHitboxes ? "true" : "false", "Draw collision boxes and debug labels during gameplay.");
+            entry("unlock_all_levels", values.unlockAllLevels ? "true" : "false", "Allow selecting every level; entering and completing levels still saves progression.");
+            entry("invincible", values.invincible ? "true" : "false", "Prevent hazard and fall deaths without disabling progression tracking.");
         }
-        if (kind == ConfigFile::All || kind == ConfigFile::SaveData)
-            file << "session:\n  last_level: " << values.lastLevel
-                 << " # Most recently played level ID (0-3); used by Continue.\nprogress:\n  game_started: " << (values.gameStarted ? "true" : "false")
-                 << " # Whether a New Game or level entry has started a saved run.\n  tutorial_checkpoint: " << static_cast<int>(values.tutorialCheckpoint)
-                 << " # Level 0 checkpoint: 0=bed, 1=refreshed, 2=bathroom, 3=kitchen, 4=living room, 5=garage.\n  highest_unlocked_level: " << std::max(0, values.highestUnlockedLevel)
-                 << " # Furthest unlocked level ID (0-3).\n  highest_played_level: " << std::max(0, values.highestPlayedLevel < 0 ? values.highestUnlockedLevel : values.highestPlayedLevel)
-                 << " # Furthest entered level ID (0-3); earlier levels have infinite lives.\n  game_completed: " << (values.gameCompleted ? "true" : "false")
-                 << " # Whether the final level has been completed; enables infinite-life replays.\n  game_mode: " << (values.gameMode == GameMode::Hardcore ? "hardcore" : "regular")
-                 << " # Selected difficulty: regular or hardcore.\n  lives_lost: " << std::max(0, values.livesLost) << " # Number of lives spent on finite-life levels during the current run.\n";
+        if (kind == ConfigFile::All || kind == ConfigFile::SaveData) {
+            file << "session:\n";
+            entry("last_level", values.lastLevel, "Most recently played level ID (0-3); used by Continue.");
+            file << "progress:\n";
+            entry("game_started", values.gameStarted ? "true" : "false", "Whether a New Game or level entry has started a saved run.");
+            entry("tutorial_checkpoint", static_cast<int>(values.tutorialCheckpoint), "Level 0 checkpoint: 0=bed, 1=refreshed, 2=bathroom, 3=kitchen, 4=living room, 5=garage.");
+            entry("highest_unlocked_level", std::max(0, values.highestUnlockedLevel), "Furthest unlocked level ID (0-3).");
+            entry("highest_played_level", std::max(0, values.highestPlayedLevel), "Furthest entered level ID (0-3); earlier levels have infinite lives.");
+            entry("game_completed", values.gameCompleted ? "true" : "false", "Whether the final level has been completed; enables infinite-life replays.");
+            entry("game_mode", values.gameMode == GameMode::Hardcore ? "hardcore" : "regular", "Selected difficulty: regular or hardcore.");
+            entry("lives_lost", std::max(0, values.livesLost), "Number of lives spent on finite-life levels during the current run.");
+        }
         file.flush();
         if (!file) {
             diagnostics.push_back("Cannot save settings: " + path.string());

@@ -125,6 +125,18 @@ void TestConfigFiles() {
     Check(store.SaveFile(directory.path / "settings.yaml", ConfigFile::Settings) &&
           store.SaveFile(directory.path / "config.yaml", ConfigFile::Tuning) &&
           store.SaveFile(directory.path / "game.yaml", ConfigFile::SaveData), "Split YAML files did not save");
+    // Tuning and save comments belong on separate lines immediately above each key.
+    for (const auto *name : {"config.yaml", "game.yaml"}) {
+        std::ifstream file(directory.path / name);
+        std::string previous, line;
+        while (std::getline(file, line)) {
+            if (line.starts_with("  ") && !line.starts_with("  #")) {
+                Check(previous.starts_with("  # ") && line.find('#') == std::string::npos,
+                      "YAML key has no separate preceding comment");
+            }
+            previous = line;
+        }
+    }
     ConfigStore loaded;
     Check(loaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings), "Settings did not load");
     Check(loaded.values.lastLevel == 0 && loaded.values.version == "v1.0" && loaded.values.moveSpeed == GameConfig{}.moveSpeed &&
