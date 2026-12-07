@@ -295,10 +295,16 @@ void TestCampusAndRooftopProgression(float dt)
         game.Update(dt, {.move = 1});
     for (int i = 0; i < static_cast<int>(0.5f / dt); ++i) game.Update(dt, {.move = -1});
     Check(game.ActiveLevel()->Objects().IsActive("exit-level1"), "Baiting the surprise anvil did not open the lecture hall");
+    const auto anvilSounds = game.TakeSoundRequests();
+    Check(std::none_of(anvilSounds.begin(), anvilSounds.end(), [](const auto &sound) { return sound.id == "door_open"; }),
+          "The anvil landing played a door sound before entering the exit");
     for (int i = 0; i < static_cast<int>(5 / dt) && game.ActiveLevel()->Definition().id == LevelId::Level1; ++i)
         game.Update(dt, {.move = 1});
     Check(game.ActiveLevel()->Definition().id == LevelId::Level2 && config.highestUnlockedLevel == 2,
           "The campus doorway did not advance and unlock Level 2");
+    const auto exitSounds = game.TakeSoundRequests();
+    Check(std::count_if(exitSounds.begin(), exitSounds.end(), [](const auto &sound) { return sound.id == "door_open"; }) == 1,
+          "Entering Level 2 did not play exactly one door sound");
 
     Reach(game, 165, false, false, dt);
     for (int i = 0; i < static_cast<int>(1.5f / dt); ++i) game.Update(dt, {.climb = true});

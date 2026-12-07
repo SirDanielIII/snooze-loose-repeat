@@ -312,7 +312,9 @@ namespace rage {
         }
         if (const GameObject *object = objects.Get(id)) {
             NotifyObject(*object, objectEvents::activated);
-            if (id.starts_with("exit-") && openedDoors.insert(id).second && playDoorSound) RequestSound("door_open");
+            // Level 0 opens its door before departure; Level 1 plays the cue on entry.
+            if (definition.id == LevelId::Level0 && id.starts_with("exit-") &&
+                openedDoors.insert(id).second && playDoorSound) RequestSound("door_open");
         }
         return true;
     }

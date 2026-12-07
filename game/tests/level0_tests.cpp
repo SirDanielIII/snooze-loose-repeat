@@ -470,6 +470,9 @@ void TestDoorControls()
             level.Update(dt, {.interact = true}, config);
             Check(level.Objects().Get("side-door")->State() == "open" && !level.IsComplete(),
                   "The first E press must unlock the door without leaving");
+            const auto doorSounds = level.TakeSoundRequests();
+            Check(std::count_if(doorSounds.begin(), doorSounds.end(), [](const auto &sound) { return sound.id == "door_open"; }) == 1,
+                  "Opening the Level 0 exit did not play exactly one door sound");
         };
         prepare(level);
         level.Update(dt, {.jump = true, .up = true, .climb = true}, config);
@@ -493,6 +496,10 @@ void TestDoorControls()
             Check(level.IsDying() && level.GetPlayer().LastDamageSource() == "side-room",
                   "A keyed bait door did not lead to its gas trap");
             const bool garage = std::string_view(id) == "garage-door";
+            const auto doorSounds = level.TakeSoundRequests();
+            Check(std::count_if(doorSounds.begin(), doorSounds.end(), [&](const auto &sound) {
+                      return sound.id == (garage ? "door_open_garage" : "door_open");
+                  }) == 1, "Opening a Level 0 bait door did not play its door sound exactly once");
             Check(level.Objects().IsActive(garage ? "garage-door-gas" : "side-gas") &&
                   !level.Objects().IsActive(garage ? "side-gas" : "garage-door-gas") &&
                   test::Near(level.GetPlayer().Position().x, position.x) &&
