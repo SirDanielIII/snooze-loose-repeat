@@ -68,6 +68,6 @@ debug:
   # Draw collision boxes and debug labels during gameplay.
   show_hitboxes: false
   # Allow selecting every level; entering and completing levels still saves progression.
-  unlock_all_levels: true
+  unlock_all_levels: false
   # Prevent hazard and fall deaths without disabling progression tracking.
-  invincible: true
+  invincible: false
