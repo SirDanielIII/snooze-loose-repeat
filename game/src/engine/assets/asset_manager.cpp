@@ -28,18 +28,35 @@ namespace rage {
     void AssetManager::Unload() {
         for (const auto &[name, texture]: textures) if (IsTextureValid(texture)) UnloadTexture(texture);
         textures.clear();
+        loadRows.clear();
+        loadIndex = 0;
+        placeholders = 0;
         data.Clear();
     }
 
     void AssetManager::Load(const std::filesystem::path &resourceDirectory) {
-        Unload(); // Loading twice must not leak the first set of textures.
+        BeginLoad(resourceDirectory);
+        while (!LoadNext()) {}
+    }
+
+    void AssetManager::BeginLoad(const std::filesystem::path &resourceDirectory) {
+        Unload();
+        loadDirectory = resourceDirectory;
         data.LoadFile(resourceDirectory / gameDataPath);
         for (const auto &problem: data.Problems()) TraceLog(LOG_WARNING, "%s", problem.c_str());
-        // Textures live on the graphics card, which only exists once a window is open.
-        // Window-free tests still get the rows, just no textures.
+        loadRows = data.All();
+        // The loading screen needs its chicken before the rest of the sprites.
+        const auto chicken = std::find_if(loadRows.begin(), loadRows.end(), [](const auto *row) {
+            return row->animationId == "chicken";
+        });
+        if (chicken != loadRows.end()) std::rotate(loadRows.begin(), chicken, chicken + 1);
+    }
+
+    bool AssetManager::LoadNext() {
+        if (loadIndex >= loadRows.size()) return true;
         const bool canLoadTextures = IsWindowReady();
-        int placeholders = 0;
-        for (const auto *animation: data.All()) {
+        const auto *animation = loadRows[loadIndex++];
+        do {
             if (animation->invisible) continue;
             if (animation->fileName.empty()) {
                 ++placeholders;
@@ -50,7 +67,7 @@ namespace rage {
             // Each file is loaded once, even when several rows share it (e.g. a tile set).
             if (!textures.contains(animation->fileName)) {
                 Texture2D texture = {};
-                for (const auto &path: Candidates(resourceDirectory, *animation)) {
+                for (const auto &path: Candidates(loadDirectory, *animation)) {
                     if (!FileExists(path.string().c_str())) continue;
                     texture = LoadTexture(path.string().c_str());
                     break;
@@ -75,9 +92,11 @@ namespace rage {
                          animation->fileName.c_str(), texture.width, texture.height, animation->animationId.c_str(),
                          neededWidth, neededHeight, animation->frames, animation->frameWidth, animation->frameHeight);
             }
-        }
-        TraceLog(LOG_INFO, "Game Data: %d animations, %d textures, %d placeholders",
-                 static_cast<int>(data.Size()), static_cast<int>(textures.size()), placeholders);
+        } while (false);
+        if (loadIndex == loadRows.size())
+            TraceLog(LOG_INFO, "Game Data: %d animations, %d textures, %d placeholders",
+                     static_cast<int>(data.Size()), static_cast<int>(textures.size()), placeholders);
+        return loadIndex == loadRows.size();
     }
 
     const Texture2D *AssetManager::TextureFor(const AnimationData &animation) const {

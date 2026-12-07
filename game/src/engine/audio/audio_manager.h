@@ -57,6 +57,11 @@ namespace rage {
         // Reads data/audio_data.csv and loads every sound effect once. Music is streamed
         // when played. Without an audio device only the rows are read.
         void Load(const std::filesystem::path &resourceDirectory);
+        // Startup can spread resource loading over multiple rendered frames.
+        void BeginLoad(const std::filesystem::path &resourceDirectory);
+        bool LoadNext(); // True when all rows have been processed.
+        std::size_t RowsLoaded() const { return loadIndex; }
+        std::size_t RowsToLoad() const { return loadRows.size(); }
 
         // Stops and unloads everything and forgets all rows.
         void Unload();
@@ -147,6 +152,10 @@ namespace rage {
         void WarnOnce(const std::string &key, int logLevel, const std::string &message);
 
         AudioData data;
+        std::vector<const SoundData *> loadRows;
+        std::size_t loadIndex = 0;
+        int loaded = 0;
+        int silent = 0;
         std::filesystem::path directory;
         std::unordered_map<std::string, Voices> files;                    // Loaded files by path.
         std::unordered_map<std::string, std::vector<std::string>> soundFiles; // Sound ID -> its file paths.

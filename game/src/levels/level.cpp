@@ -82,6 +82,7 @@ namespace rage {
         footstepDistance = 0;
         playerFacing = Facing::Right;
         elapsedSeconds = 0;
+        speakerFadeRemaining = 0;
         currentCue.id = 0;
         auto intro = definition.intro;
         if (!definition.introOptions.empty()) intro.text = RandomDialogue(definition.introOptions);
@@ -128,13 +129,17 @@ namespace rage {
         preferredTextSpeed = config.charactersPerSecond;
         const bool instant = ApplyDialogueSpeed();
         auto revealMethod = instant ? DialogueRevealMethod::Instant : DialogueRevealMethod::Natural;
-        if (input.completeDialogue && currentCue.allowSkip) {
+        // Keep the old speaker visible while fading out; the new cue starts at zero opacity.
+        const float transitionTime = std::min(dt, speakerFadeRemaining);
+        speakerFadeRemaining = std::max(0.0f, speakerFadeRemaining - transitionTime);
+        const float dialogueDt = dt - transitionTime;
+        if (speakerFadeRemaining == 0 && input.completeDialogue && currentCue.allowSkip) {
             if (!dialogue.writer.IsComplete()) revealMethod = DialogueRevealMethod::Enter;
             dialogue.writer.Complete();
             dialogueDelay = 0;
         }
-        const float revealTime = std::max(0.0f, dt - dialogueDelay);
-        dialogueDelay = std::max(0.0f, dialogueDelay - dt);
+        const float revealTime = std::max(0.0f, dialogueDt - dialogueDelay);
+        dialogueDelay = std::max(0.0f, dialogueDelay - dialogueDt);
         dialogue.writer.Update(revealTime);
         PublishDialogueMilestones(revealMethod);
         if (deathEffect.Active()) {
@@ -283,13 +288,13 @@ namespace rage {
         return true;
     }
 
-    bool Level::ActivateObject(const std::string &id) {
+    bool Level::ActivateObject(const std::string &id, bool playDoorSound) {
         if (!objects.Activate(id)) {
             return false;
         }
         if (const GameObject *object = objects.Get(id)) {
             NotifyObject(*object, objectEvents::activated);
-            if (id.starts_with("exit-") && openedDoors.insert(id).second) RequestSound("door_open");
+            if (id.starts_with("exit-") && openedDoors.insert(id).second && playDoorSound) RequestSound("door_open");
         }
         return true;
     }
@@ -477,12 +482,23 @@ namespace rage {
     }
 
     bool Level::CanSay() const {
-        return currentCue.id == 0 || (!requestedThisFrame && revealCompleted && dialogue.writer.HoldComplete()
+        return currentCue.id == 0 || (speakerFadeRemaining == 0 && !requestedThisFrame && revealCompleted && dialogue.writer.HoldComplete()
             && (!dialogue.writer.FadesOut() || dialogue.writer.Opacity() == 0));
+    }
+
+    bool Level::DialoguePanelVisible() const {
+        if (speakerFadeRemaining > 0) return outgoingDialogue.writer.Opacity() > 0;
+        return !currentCue.text.empty() && dialogue.writer.Opacity() > 0;
     }
 
     DialogueMessageId Level::Say(DialogueCue cue, DialoguePolicy policy) {
         if (policy == DialoguePolicy::WhenAvailable && !CanSay()) return 0;
+        if (speakerFadeRemaining == 0 && currentCue.id != 0 && !currentCue.text.empty()
+            && currentCue.speaker != cue.speaker && dialogue.writer.Opacity() > 0) {
+            outgoingDialogue = dialogue;
+            outgoingCue = currentCue;
+            speakerFadeRemaining = speakerFadeSeconds;
+        }
         cue.id = currentCue.id + 1;
         currentCue = std::move(cue);
         requestedThisFrame = true;
@@ -491,8 +507,9 @@ namespace rage {
         currentCue.fontSize = std::isfinite(currentCue.fontSize) ? std::clamp(currentCue.fontSize, 12.0f, 48.0f) : 24.0f;
         dialogueDelay = currentCue.startDelay;
         const bool instant = ApplyDialogueSpeed();
-        dialogue.writer.SetEffects(currentCue.effects);
         dialogue.writer.Replace(currentCue.text);
+        dialogue.writer.SetEffects(currentCue.effects);
+        if (speakerFadeRemaining > 0) dialogue.writer.BeginFadeIn();
         revealStarted = false;
         revealCompleted = false;
         PublishDialogueMilestones(instant ? DialogueRevealMethod::Instant : DialogueRevealMethod::Natural);
@@ -500,7 +517,7 @@ namespace rage {
     }
 
     void Level::PublishDialogueMilestones(DialogueRevealMethod method) {
-        if (currentCue.id == 0 || dialogueDelay > 0 || revealCompleted) return;
+        if (currentCue.id == 0 || speakerFadeRemaining > 0 || dialogueDelay > 0 || revealCompleted) return;
         // Each Say emits milestones once per message ID.
         if (!revealStarted) {
             events.Notify({dialogueEvents::revealStarted, currentCue.id});
@@ -693,7 +710,10 @@ namespace rage {
         DrawPlayerCard(resources, player, config, RecoveringStamina(),
                        HasInfiniteLives(config, static_cast<int>(definition.id)));
         DrawHud(resources);
-        if (!currentCue.text.empty())
+        if (speakerFadeRemaining > 0)
+            outgoingDialogue.Draw(resources, dialogueBounds, outgoingCue.speaker.c_str(), outgoingCue.fontSize,
+                                  outgoingCue.allowSkip, speakerFadeRemaining / speakerFadeSeconds);
+        else if (!currentCue.text.empty())
             dialogue.Draw(resources, dialogueBounds, currentCue.speaker.c_str(), currentCue.fontSize, currentCue.allowSkip);
         DrawOverlay(resources);
     }

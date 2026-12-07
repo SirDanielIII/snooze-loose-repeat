@@ -43,7 +43,7 @@ namespace rage {
             // Phase 2
             {
                 .id = "phase-2-start",
-                .condition = [this] { return GetPlayer().Position().x >= 1500.0f; },
+                .condition = [this] { return !InLectureRoom() && GetPlayer().Position().x >= 1500.0f; },
                 .execute = [this] {
                     Say({.text = "Wait. You actually made it past all that?\n"
                                  "Okay. I might have underestimated you.",
@@ -52,7 +52,7 @@ namespace rage {
             },
             {
                 .id = "taunt-start",
-                .condition = [this] { return quietSeconds >= 0.5f && CanSay(); },
+                .condition = [this] { return !InLectureRoom() && quietSeconds >= 0.5f && CanSay(); },
                 .execute = [this] {
                     Say({.text = "Fine. You want to go to class that badly?\n"
                                  "Let's see how badly you want it.",
@@ -63,13 +63,13 @@ namespace rage {
             {
                 // The Entity flies to the door.
                 .id = "entity-flees",
-                .condition = [this] { return quietSeconds >= 0.3f && CanSay(); },
+                .condition = [this] { return !InLectureRoom() && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] { SendEntityToDoor(); },
                 .dependencies = {"taunt-start"}
             },
             {
                 .id = "anvil-swerve",
-                .condition = [this] { return anvilHasSwerved && quietSeconds >= 0.3f && CanSay(); },
+                .condition = [this] { return !InLectureRoom() && anvilHasSwerved && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
                     Say({.text = "Oh, did that one just change direction?\n"
                                  "Keep moving. Or stand still for three seconds. Your choice.",
@@ -78,18 +78,18 @@ namespace rage {
             },
             {
                 .id = "bird-1-arrives",
-                .condition = [this] { return BirdOnScreen(0) && CanSay(); },
+                .condition = [this] { return !InLectureRoom() && BirdOnScreen(0) && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "Oh look, a pigeon! How did he get inside?\n"
+                    Say({.text = "Oh look, a bird! How did he get inside?\n"
                                  "Anyway, he's on my side.",
                          .effects = {.holdSeconds = 2.0f}}, DialoguePolicy::Interrupt);
                 }
             },
             {
                 .id = "birds-2-3-arrive",
-                .condition = [this] { return BirdOnScreen(1) && quietSeconds >= 0.3f && CanSay(); },
+                .condition = [this] { return !InLectureRoom() && BirdOnScreen(1) && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "I called for backup. Do you know how cheap pigeons are to hire?\n"
+                    Say({.text = "I called for backup. Do you know how cheap birds are to hire?\n"
                                  "A handful of crumbs. No tuition required.",
                          .effects = {.holdSeconds = 2.5f}});
                 },
@@ -97,9 +97,9 @@ namespace rage {
             },
             {
                 .id = "bird-push",
-                .condition = [this] { return birdHasPushed && quietSeconds >= 0.3f && CanSay(); },
+                .condition = [this] { return !InLectureRoom() && birdHasPushed && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "My pigeons seem to like you.\n"
+                    Say({.text = "My birds seem to like you.\n"
                                  "They really want you to drop out. Literally.",
                          .effects = {.holdSeconds = 2.5f}});
                 }
@@ -130,14 +130,6 @@ namespace rage {
                 }
             },
             {
-                .id = "nervous-4",
-                .condition = [this] { return PlayerBetween(3150.0f, 3400.0f) && quietSeconds >= 0.3f && CanSay(); },
-                .execute = [this] {
-                    Say({.text = "Okay, that's close enough. Stop.\nThe door's locked, anyway. See? All this for nothing.",
-                         .effects = {.holdSeconds = 1.5f}});
-                }
-            },
-            {
                 // You climb into the vent and the Entity flies into the lecture hall.
                 .id = "vent",
                 .condition = [this] { return InVent(); },
@@ -149,7 +141,7 @@ namespace rage {
             },
             {
                 .id = "entity-confront",
-                .condition = [this] { return InLectureRoom(); },
+                .condition = [this] { return !ending && InLectureRoom() && CanSay(); },
                 .execute = [this] {
                     Say({.text = "Wait. Just hear me out.\n"
                                  "I'm the part of you that says 'five more minutes.' If you sit down and focus... I'm gone.",
@@ -157,10 +149,10 @@ namespace rage {
                 }
             },
             {
-                // You walk past it and it fades away behind you; your seat opens.
+                // Once the confrontation finishes, the Entity fades wherever you are in the room.
                 .id = "entity-vanishes",
                 .condition = [this] {
-                    return quietSeconds >= 0.5f && CanSay() && GetPlayer().Position().x > entityPosition.x + 40;
+                    return !ending && InLectureRoom() && quietSeconds >= 0.5f && CanSay();
                 },
                 .execute = [this] {
                     entityFading = true;

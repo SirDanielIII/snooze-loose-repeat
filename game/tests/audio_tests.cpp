@@ -558,6 +558,15 @@ void TestAudioPlayback()
           writeTone(fixture.path / sfxFolder / "multi_2.wav", 0.5f) && writeTone(fixture.path / musicFolder / "loop.wav", 1.0f),
           "Could not create audio fixtures");
 
+    AudioManager incremental;
+    incremental.BeginLoad(fixture.path);
+    Check(incremental.RowsLoaded() == 0 && incremental.RowsToLoad() == 5 && !incremental.IsLoaded("beep"),
+          "Incremental audio startup loaded all sounds eagerly");
+    for (int i = 0; i < 5; ++i) incremental.LoadNext();
+    Check(incremental.RowsLoaded() == 5 && incremental.IsLoaded("beep") && incremental.IsLoaded("multi"),
+          "Incremental audio startup failed to load the fixture sounds");
+    incremental.Unload();
+
     Resources resources(fixture.path);
     auto& audio = resources.Audio();
     Check(audio.Data().Size() == 5 && audio.Data().Problems().empty(), "Fixture Audio Data did not load cleanly");

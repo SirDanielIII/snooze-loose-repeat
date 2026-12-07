@@ -174,7 +174,7 @@ namespace rage {
         // interface events use (see ObjectManager): they change the
         // object and post the matching objectEvents notification, so
         // other events can react to it in the next update.
-        bool ActivateObject(const std::string &id);
+        bool ActivateObject(const std::string &id, bool playDoorSound = true);
         bool DeactivateObject(const std::string &id);
         bool StartObjectFall(const std::string &id);
         void ShatterObject(const std::string &id, Color color, float floorY);
@@ -188,6 +188,8 @@ namespace rage {
         bool SetStandIn(const std::string &id, std::function<void(Rectangle bounds)> draw);
         bool RemoveObject(const std::string &id) { return objects.Remove(id); }
         bool CanSay() const;
+        bool DialoguePanelVisible() const;
+        void CompleteLevel() { levelComplete = true; }
         // Returns 0 if busy. Use CanSay in polling event conditions to retry.
         DialogueMessageId Say(DialogueCue cue, DialoguePolicy policy = DialoguePolicy::WhenAvailable);
 
@@ -266,6 +268,10 @@ namespace rage {
         DialogueBox dialogue;
         Camera2D camera = {};
         DialogueCue currentCue;
+        DialogueBox outgoingDialogue;
+        DialogueCue outgoingCue;
+        static constexpr float speakerFadeSeconds = 0.25f;
+        float speakerFadeRemaining = 0;
         bool requestedThisFrame = false;
         bool revealStarted = false;
         bool revealCompleted = false;

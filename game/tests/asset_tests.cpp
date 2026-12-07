@@ -308,6 +308,14 @@ void TestAssetRendering()
     UnloadImage(sign);
     Check(exported, "Could not create Game Data PNG fixtures");
 
+    // Deferred boot must expose metadata before it finishes uploading textures.
+    Resources deferred(fixture.path, true);
+    Check(!deferred.Ready() && deferred.Assets().Data().Size() == 5 &&
+          deferred.Assets().RowsLoaded() == 1, "Deferred startup eagerly loaded all resources");
+    for (int i = 0; i < 100 && !deferred.Ready(); ++i) deferred.LoadNext();
+    Check(deferred.Ready() && deferred.Assets().TextureCount() == 2,
+          "Deferred startup did not load the same textures as eager startup");
+
     Resources resources(fixture.path);
     const auto& assets = resources.Assets();
     Check(assets.Data().Size() == 5 && assets.Data().Problems().empty(), "Fixture Game Data did not load cleanly");

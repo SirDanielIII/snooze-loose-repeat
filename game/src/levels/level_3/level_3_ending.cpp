@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include "engine/graphics/layout.h"
+#include "ui/theme.h"
+#include "ui/text/text.h"
 
 // The ending: you sit down, the camera shows the empty room and the board, you fall asleep,
 // the screen goes black, the Entity says goodbye, then the credits roll.
@@ -11,7 +13,6 @@ namespace rage {
     namespace {
         constexpr float roomX = 3800.0f;
         constexpr float seatCentre = 4475.0f; // middle of "YOUR SEAT"
-        constexpr Rectangle seatArea{4440, 530, 70, 120};
         constexpr float viewWidth = worldViewport.width / 2;   // zoom 2
         constexpr float viewHeight = worldViewport.height / 2;
         constexpr float boardViewY = 306.0f;  // view top once panned: the board's message is on screen
@@ -29,6 +30,7 @@ namespace rage {
         struct CreditLine {
             const char *text;
             float size;
+            Color color = theme::paper;
         };
         // Edit names here. An empty line is a gap.
         constexpr CreditLine credits[] = {
@@ -36,14 +38,24 @@ namespace rage {
             {"", 40},
             {"A game by CISC 320 Group 7", 28},
             {"", 60},
-            {"PROGRAMMING", 22},
-            {"Group 7", 28},
+            {"Project Lead", 22, theme::gold},
+            {"Daniel Zhuo", 28},
             {"", 40},
-            {"ART", 22},
-            {"Group 7", 28},
+            {"Level Architects", 22, theme::gold},
+            {"Boaz Park", 28},
+            {"Ethan See-To", 28},
+            {"Noah Segal", 28},
             {"", 40},
-            {"DESIGN AND STORY", 22},
-            {"Group 7", 28},
+            {"Assistant Programmers", 22, theme::gold},
+            {"Kavin Arasu", 28},
+            {"Reya Patel", 28},
+            {"", 40},
+            {"Art Designers", 22, theme::gold},
+            {"Kenny Devine", 28},
+            {"Hunter Anwar", 28},
+            {"", 40},
+            {"SFX & Music", 22, theme::gold},
+            {"Assets stolen by Daniel", 28},
             {"", 80},
             {"Thanks for playing.", 30},
             {"Now go to class.", 22},
@@ -76,13 +88,15 @@ namespace rage {
         panFrom = {Camera().target.x - viewWidth / 2, Camera().target.y - viewHeight / 2};
         // Sit down at your desk.
         auto &player = MutablePlayer();
-        player.Reset({seatCentre - player.VisualBounds().width / 2, player.Position().y}); // also stops him
+        const auto standing = player.StandingBounds();
+        const auto visual = player.VisualStandingBounds();
+        player.Reset({seatCentre - visual.width / 2, 650.0f - standing.height - (standing.y - visual.y)});
     }
 
     void Level3::UpdateEnding(float dt, const InputFrame &input) {
         if (!ending) {
-            // Backup for the trigger: you were already standing on the seat when it opened.
-            if (seatOpen && CheckCollisionRecs(GetPlayer().Bounds(), seatArea)) StartEnding();
+            // The confrontation has finished; the player need not reach a particular seat.
+            if (seatOpen && InLectureRoom()) StartEnding();
             return;
         }
         // He has turned to the board: put him back on the seat, standing still.
@@ -112,7 +126,7 @@ namespace rage {
         if (!input.confirm) return;
         if (creditsTime < RollSeconds()) creditsTime = RollSeconds(); // Enter skips the roll
         else if (creditsTime >= RollSeconds() + 1.0f) // once the prompt is up: back to the menu
-            if (auto *exit = Objects().Get("exit-lecture-hall")) Level::OnTrigger(*exit);
+            CompleteLevel();
     }
 
     InputFrame Level3::PlayerControls(const InputFrame &input) const {
@@ -162,8 +176,8 @@ namespace rage {
             DrawRectangleRec(worldViewport, Fade(BLACK, fade));
             return;
         }
-        // Black everywhere; while the Entity talks, only its text box shows through.
-        if (farewellSaid && creditsTime < 0 && !CanSay()) {
+        // Black everywhere except the dialogue panel, including speaker transitions.
+        if (creditsTime < 0 && DialoguePanelVisible()) {
             DrawRectangle(0, 0, canvasWidth, static_cast<int>(dialogueBounds.y), BLACK);
             DrawRectangle(0, static_cast<int>(dialogueBounds.y + dialogueBounds.height), canvasWidth, canvasHeight, BLACK);
             DrawRectangle(0, 0, static_cast<int>(dialogueBounds.x), canvasHeight, BLACK);
@@ -176,8 +190,11 @@ namespace rage {
         // Credits roll up from the bottom, then "THE END" stays.
         float y = canvasHeight - creditsTime * creditsSpeed;
         for (const auto &line : credits) {
-            if (*line.text && y > -line.size && y < canvasHeight)
-                resources.DrawCenteredText(line.text, {0, y, canvasWidth, line.size}, line.size, 1, RAYWHITE);
+            if (*line.text && y > -line.size && y < canvasHeight) {
+                if (std::string_view(line.text) == "SNOOZE. LOSE. REPEAT.")
+                    DrawGameTitle(resources, {0, y, canvasWidth, line.size}, line.size);
+                else resources.DrawCenteredText(line.text, {0, y, canvasWidth, line.size}, line.size, 1, line.color);
+            }
             y += line.size + 12;
         }
         if (creditsTime < RollSeconds()) return;

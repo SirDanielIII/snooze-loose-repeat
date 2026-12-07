@@ -205,9 +205,9 @@ namespace rage {
         } else if (source.starts_with("spikes-") && secondsSinceBirdPush < 2.0f) {
             line = RandomDialogue({
                 "HAHA! Pecked right off! Good bird. Very good bird.\nHe gets an extra crumb tonight.",
-                "Pigeon: one. University student: zero.",
-                "My pigeons are doing better in school than you.",
-                "I paid that pigeon in breadcrumbs. Worth every crumb.",
+                "Bird: one. University student: zero.",
+                "My birds are doing better in school than you.",
+                "I paid that bird in breadcrumbs. Worth every crumb.",
                 "A bird just dropped you onto a thousand thumbtacks. Impressive."
             });
         } else if (source.starts_with("spikes-") && ElapsedSeconds() - lastBookDropUnderPlayerAt < 2.0f) {
@@ -288,7 +288,7 @@ namespace rage {
         UpdateBirds(dt);
         if (entityFading && !seatOpen && CanSay()) {
             seatOpen = true;
-            ActivateObject("exit-lecture-hall");
+            ActivateObject("exit-lecture-hall", false);
         }
         UpdateEnding(dt, input);
         if (entityFading) {
@@ -662,9 +662,9 @@ namespace rage {
         return position.x >= hallX - 5 && position.x < hallX + 400 && position.y < 380.0f;
     }
 
-    // Standing on the floor inside the lecture hall.
+    // Anywhere inside the classroom, even while airborne.
     bool Level3::InLectureRoom() const {
-        return GetPlayer().Position().x >= hallX + 410 && GetPlayer().Grounded();
+        return GetPlayer().Position().x >= hallX + 400;
     }
 
     bool Level3::PlayerBetween(float left, float right) const {

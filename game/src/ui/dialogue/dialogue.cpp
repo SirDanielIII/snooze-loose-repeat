@@ -14,6 +14,7 @@ namespace rage {
     }
 
     void Typewriter::Replace(std::string message) {
+        const float previousOpacity = text.empty() ? 1.0f : Opacity();
         text.clear();
         for (std::size_t i = 0; i < message.size(); ++i) {
             if (message[i] == '\r') {
@@ -27,12 +28,14 @@ namespace rage {
             boundaries.push_back(i);
         }
         Reset();
+        fadeInFrom = text.empty() ? 1.0f : previousOpacity;
     }
 
     void Typewriter::Reset() {
         revealed = 0;
         fraction = 0.0;
         age = 0;
+        fadeInFrom = 1;
         timeFullyVisible = 0;
         if (speed == 0.0f) Complete();
     }
@@ -77,9 +80,11 @@ namespace rage {
     }
 
     float Typewriter::Opacity() const {
-        if (effects.fadeSeconds == 0 || timeFullyVisible <= effects.holdSeconds) return 1;
+        const float fadeIn = fadeInFrom + (1.0f - fadeInFrom) *
+            static_cast<float>(std::min(1.0, age / fadeInSeconds));
+        if (effects.fadeSeconds == 0 || timeFullyVisible <= effects.holdSeconds) return fadeIn;
         const double fading = (timeFullyVisible - effects.holdSeconds) / effects.fadeSeconds;
-        return static_cast<float>(std::max(0.0, 1.0 - fading));
+        return std::min(fadeIn, static_cast<float>(std::max(0.0, 1.0 - fading)));
     }
 
     Vector2 Typewriter::TextOffset() const {
@@ -117,15 +122,12 @@ namespace rage {
         return lines;
     }
 
-    void DialogueBox::Draw(const Resources &resources, Rectangle bounds, const char *speaker, float fontSize, bool allowSkip) const {
-        const float opacity = writer.Opacity();
+    void DialogueBox::Draw(const Resources &resources, Rectangle bounds, const char *speaker, float fontSize, bool allowSkip, float opacityMultiplier) const {
+        const float opacity = writer.Opacity() * opacityMultiplier;
         const Vector2 hintPosition{bounds.x + 18, bounds.y + bounds.height - 26};
         const Color hintColor{167, 181, 198, 255};
         const char *hint = !writer.IsComplete() && allowSkip ? "Enter: reveal entire message" : "";
-        if (opacity == 0) {
-            resources.DrawText(hint, hintPosition, 16, 1, hintColor);
-            return;
-        }
+        if (opacity == 0) return;
         if (!resources.DrawArt(ArtId::DialoguePanel, bounds, ArtFit::Stretch, Fade(WHITE, opacity)))
             DrawRectangleRec(bounds, Fade({28, 26, 42, 255}, opacity));
         DrawRectangleLinesEx(bounds, 2.0f, Fade({127, 151, 176, 255}, opacity));
@@ -152,6 +154,6 @@ namespace rage {
                                fontSize, 1, Fade(RAYWHITE, opacity), FontRole::Typewriter);
         }
         EndScissorMode();
-        resources.DrawText(hint, hintPosition, 16, 1, hintColor);
+        resources.DrawText(hint, hintPosition, 16, 1, Fade(hintColor, opacity));
     }
 }

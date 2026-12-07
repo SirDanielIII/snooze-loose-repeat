@@ -16,6 +16,7 @@ public:
     explicit ScriptedTestLevel(const LevelDefinition& definition) : Level(definition) {}
     using Level::Events;
     using Level::Say;
+    using Level::DialoguePanelVisible;
     using Level::Die;
     using Level::MutablePlayer;
     int resets = 0;
@@ -149,6 +150,35 @@ void TestDialogueEffects()
     scene.Update(2.0f, {}, config);
     Check(scene.Dialogue().Opacity() == 1 && scene.Say({.text = "Next"}) != 0,
           "Non-fading dialogue disappeared or failed to release the slot");
+}
+
+void TestSpeakerTransition()
+{
+    GameConfig config;
+    config.charactersPerSecond = 20;
+    ScriptedTestLevel scene(Level0Definition());
+    scene.Reset(config);
+    scene.Say({.text = "Entity line"}, DialoguePolicy::Interrupt);
+    scene.Update(0.6f, {}, config);
+    scene.Say({.text = "Player line", .speaker = "You"}, DialoguePolicy::Interrupt);
+    Check(scene.DialoguePanelVisible() && scene.Dialogue().Opacity() == 0,
+          "Speaker switch did not retain the outgoing panel");
+    scene.Update(0.125f, {}, config);
+    Check(scene.DialoguePanelVisible() && scene.Dialogue().VisibleBytes() == 0,
+          "Incoming dialogue revealed during the outgoing fade");
+    scene.Update(0.125f, {}, config);
+    Check(!scene.DialoguePanelVisible(), "Speaker swap did not reach zero opacity");
+    scene.Update(0.175f, {}, config);
+    Check(scene.DialoguePanelVisible() && test::Near(scene.Dialogue().Opacity(), 0.5f),
+          "New speaker did not fade in");
+    scene.Update(0.5f, {}, config);
+    Check(scene.Dialogue().Opacity() == 1 && scene.Dialogue().IsComplete(),
+          "New speaker did not finish revealing");
+    scene.Say({.text = "Player again", .speaker = "You"}, DialoguePolicy::Interrupt);
+    Check(scene.Dialogue().Opacity() == 1, "Same-speaker replacement faded unnecessarily");
+    scene.Say({.text = "Entity again"}, DialoguePolicy::Interrupt);
+    Check(scene.Dialogue().Opacity() == 0 && scene.DialoguePanelVisible(),
+          "Player-to-Entity transition did not fade");
 }
 
 void TestAirborneCrush()
@@ -373,7 +403,7 @@ void TestRooftopDoorTransitions(float dt)
     }
 }
 
-void TestFinalLevelTransition(float dt)
+void TestFinalLevelTransition(float dt, float roomX)
 {
     GameConfig config;
     config.gameStarted = true;
@@ -386,16 +416,19 @@ void TestFinalLevelTransition(float dt)
     Check(exit && !exit->IsActive(), "The final seat opened before the Entity encounter");
     const auto seat = exit->Bounds();
     auto &player = const_cast<Player &>(level->GetPlayer());
-    player.Reset({seat.x, seat.y + seat.height - player.Bounds().height}, config);
+    player.Reset({roomX, seat.y + seat.height - player.Bounds().height}, config);
     game.Update(0, {});
     Check(!level->IsComplete() && !config.gameCompleted, "The closed final seat bypassed the ending");
     game.TakeSettingsDirty();
-    // Wait in the seat through the real Entity encounter and credits, including
-    // activation while already overlapping the exit. Enter skips the credit roll.
+    game.TakeSoundRequests();
+    // Remain at the chosen classroom location through the encounter; Enter skips credits.
     for (int i = 0; i < static_cast<int>(60 / dt) && game.Screen() == ScreenId::Playing; ++i) {
         Check(game.ActiveLevel()->Definition().id == LevelId::Level3 && !game.ActiveLevel()->IsDying(),
               "The ending left Level 3 or killed the player");
         game.Update(dt, {.confirm = true, .completeDialogue = true});
+        Check(std::ranges::none_of(game.TakeSoundRequests(), [](const auto &sound) {
+            return sound.id == "door_open";
+        }), "The final cutscene requested a door sound");
     }
     Check(game.Screen() == ScreenId::MainMenu && !game.ActiveLevel() && config.gameCompleted &&
           config.highestUnlockedLevel == 3 && config.lastLevel == 3 && game.TakeSettingsDirty(),
@@ -407,13 +440,15 @@ void TestLevelAuthoring()
     TestLevelScripts();
     TestDialogueEvents();
     TestDialogueEffects();
+    TestSpeakerTransition();
     TestAirborneCrush();
     TestDeathWorldMotion();
     TestLevel0();
     for (const int fps : {30, 60, 144}) {
         TestCampusAndRooftopProgression(1.0f / fps);
         TestRooftopDoorTransitions(1.0f / fps);
-        TestFinalLevelTransition(1.0f / fps);
+        for (const float x : {3815.0f, 4120.0f, 4440.0f})
+            TestFinalLevelTransition(1.0f / fps, x);
     }
     std::cout << "PASS: level dialogue/events, death simulation, house checkpoints and all level handoffs at 30/60/144 FPS\n";
 }

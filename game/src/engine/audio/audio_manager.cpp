@@ -28,7 +28,12 @@ namespace rage {
     }
 
     void AudioManager::Load(const std::filesystem::path &resourceDirectory) {
-        Unload(); // Loading twice must not leak the first set of sounds.
+        BeginLoad(resourceDirectory);
+        while (!LoadNext()) {}
+    }
+
+    void AudioManager::BeginLoad(const std::filesystem::path &resourceDirectory) {
+        Unload();
         directory = resourceDirectory;
         data.LoadFile(directory / audioDataPath);
         for (const auto &problem: data.Problems()) TraceLog(LOG_WARNING, "%s", problem.c_str());
@@ -36,9 +41,13 @@ namespace rage {
             TraceLog(LOG_INFO, "Audio: no audio device; %d sounds are silent", static_cast<int>(data.Size()));
             return;
         }
-        int loaded = 0;
-        int silent = 0;
-        for (const auto *sound: data.All()) {
+        loadRows = data.All();
+    }
+
+    bool AudioManager::LoadNext() {
+        if (loadIndex >= loadRows.size()) return true;
+        const auto *sound = loadRows[loadIndex++];
+        do {
             const auto names = VariantFileNames(*sound);
             if (names.empty()) {
                 ++silent;
@@ -75,9 +84,11 @@ namespace rage {
                 }
                 soundFiles[sound->soundId].push_back(key);
             }
-        }
-        TraceLog(LOG_INFO, "Audio Data: %d sounds, %d files loaded, %d silent",
-                 static_cast<int>(data.Size()), loaded, silent);
+        } while (false);
+        if (loadIndex == loadRows.size())
+            TraceLog(LOG_INFO, "Audio Data: %d sounds, %d files loaded, %d silent",
+                     static_cast<int>(data.Size()), loaded, silent);
+        return loadIndex == loadRows.size();
     }
 
     void AudioManager::Unload() {
@@ -93,6 +104,9 @@ namespace rage {
         }
         files.clear();
         soundFiles.clear();
+        loadRows.clear();
+        loadIndex = 0;
+        loaded = silent = 0;
         data.Clear();
         warned.clear();
         requestedMusic.clear();
