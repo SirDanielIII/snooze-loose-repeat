@@ -1,11 +1,12 @@
 # Save data. Runtime save data lives in game.yaml beside the runtime
 # settings file; this packaged copy is only the fresh-game default.
 session:
-  last_level: 0
+  last_level: 0 # Most recently played level ID (0-3); used by Continue.
+# highest_played_level is written on save; omitted here for legacy-save migration.
 progress:
-  tutorial_checkpoint: 0
-  game_started: false
-  highest_unlocked_level: 0
-  game_completed: false
-  game_mode: regular
-  lives_lost: 0
+  tutorial_checkpoint: 0 # Level 0 checkpoint: 0=bed, 1=refreshed, 2=bathroom, 3=kitchen, 4=living room, 5=garage.
+  game_started: false # Whether a New Game or level entry has started a saved run.
+  highest_unlocked_level: 0 # Furthest unlocked level ID (0-3).
+  game_completed: false # Whether the final level has been completed; enables infinite-life replays.
+  game_mode: regular # Selected difficulty: regular or hardcore.
+  lives_lost: 0 # Number of lives spent on finite-life levels during the current run.

@@ -60,16 +60,43 @@ namespace rage {
             Check(store.values.gameStarted && store.values.gameMode == GameMode::Hardcore && LivesRemaining(store.values) == 1,
                   "Hardcore did not start with one life");
             Leave(game);
+            // Seed a completed run, including its progression, checkpoint and preferences.
+            store.values.lastLevel = 3;
+            store.values.highestUnlockedLevel = 3;
+            store.values.highestPlayedLevel = 3;
+            store.values.gameCompleted = true;
+            store.values.livesLost = 1;
+            store.values.tutorialCheckpoint = TutorialCheckpoint::Garage;
+            store.values.charactersPerSecond = 52;
+            store.values.masterVolume = 0.25f;
             Click(game, ActionKind::NewGame);
             Click(game, ActionKind::ConfirmNewGame);
             game.Update(0, {.back = true});
-            Check(store.values.gameStarted && store.values.gameMode == GameMode::Hardcore, "Cancelling mode selection reset the old save");
+            Check(store.values.gameStarted && store.values.gameMode == GameMode::Hardcore &&
+                  store.values.highestPlayedLevel == 3 && store.values.gameCompleted && store.values.livesLost == 1 &&
+                  store.values.lastLevel == 3 && store.values.tutorialCheckpoint == TutorialCheckpoint::Garage,
+                  "Cancelling mode selection reset the old save");
             Click(game, ActionKind::NewGame);
             Click(game, ActionKind::ConfirmNewGame);
             Click(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Regular));
             Check(LivesRemaining(store.values) == 67 && store.values.livesLost == 0, "Regular did not start with 67 lives");
+            Check(store.values.gameStarted && store.values.lastLevel == 0 && store.values.highestUnlockedLevel == 0 &&
+                  store.values.highestPlayedLevel == 0 && !store.values.gameCompleted &&
+                  store.values.tutorialCheckpoint == TutorialCheckpoint::Bed && !HasInfiniteLives(store.values, 0) &&
+                  store.values.gameMode == GameMode::Regular && game.ActiveLevel()->Definition().id == LevelId::Level0 &&
+                  game.TakeSaveDirty(), "New Game did not reset the run and mark it for saving");
+            Check(store.values.charactersPerSecond == 52 && Near(store.values.masterVolume, 0.25f),
+                  "New Game changed settings or tuning");
 
             TestDirectory directory;
+            const auto resetSave = directory.path / "new-game.yaml";
+            Check(store.SaveFile(resetSave, ConfigFile::SaveData), "New Game save failed");
+            ConfigStore fresh;
+            Check(fresh.LoadFile(resetSave, ConfigFile::SaveData) && fresh.values.gameStarted &&
+                  fresh.values.highestPlayedLevel == 0 && fresh.values.highestUnlockedLevel == 0 && fresh.values.lastLevel == 0 &&
+                  !fresh.values.gameCompleted && fresh.values.livesLost == 0 &&
+                  fresh.values.tutorialCheckpoint == TutorialCheckpoint::Bed && LivesRemaining(fresh.values) == 67 &&
+                  !HasInfiniteLives(fresh.values, 0), "New Game reset did not survive reload");
             const auto tuning = directory.path / "config.yaml";
             { std::ofstream file(tuning); file << "lives:\n  regular: 12\n  hardcore: 2\n"; }
             Check(store.LoadFile(tuning, ConfigFile::Tuning) && store.values.regularLives == 12 && store.values.hardcoreLives == 2,
@@ -160,6 +187,57 @@ namespace rage {
                   "Progress reset did not clear the spent lives/completions");
         }
 
+        void TestHighestPlayedLevel() {
+            ConfigStore store;
+            auto &config = store.values;
+            ResetProgression(config);
+            config.gameStarted = true;
+            config.highestUnlockedLevel = 2;
+            Check(!HasInfiniteLives(config, 1), "Unlocking a level without playing it granted free lives");
+            Game game(config);
+            Click(game, ActionKind::OpenLevels);
+            Click(game, ActionKind::StartLevel, 2);
+            Check(config.highestPlayedLevel == 2 && game.TakeSaveDirty(), "Starting a level did not save the high-water mark");
+            Kill(game);
+            Wait(game, 2.1f);
+            const int spent = config.livesLost;
+            game.Update(0, {.pause = true});
+            Click(game, ActionKind::RestartCheckpoint);
+            game.Update(0, {.pause = true});
+            Click(game, ActionKind::RestartLevel);
+            Click(game, ActionKind::ConfirmRestartLevel);
+            Leave(game);
+            Check(config.livesLost == spent, "Manual restarts or menu exits charged a life");
+            Click(game, ActionKind::OpenLevels);
+            Click(game, ActionKind::StartLevel, 1);
+            Check(config.lastLevel == 1 && config.highestPlayedLevel == 2, "Replay lowered the high-water mark");
+            Kill(game);
+            Wait(game, 2.1f);
+            Check(config.livesLost == spent && !game.ActiveLevel()->IsDying(), "Earlier level death was not free");
+            TestDirectory directory;
+            const auto path = directory.path / "game.yaml";
+            Check(store.SaveFile(path, ConfigFile::SaveData), "High-water save failed");
+            ConfigStore loaded;
+            Check(loaded.LoadFile(path, ConfigFile::SaveData) && loaded.values.highestPlayedLevel == 2 &&
+                  loaded.values.lastLevel == 1 && HasInfiniteLives(loaded.values, 1), "High-water mark did not survive reload");
+            ResetProgression(loaded.values);
+            Check(loaded.values.highestPlayedLevel == 0 && !HasInfiniteLives(loaded.values, 0), "Reset did not clear the high-water mark");
+            loaded.values.unlockAllLevels = true;
+            loaded.values.invincible = true;
+            Check(RecordLevelPlayed(loaded.values, 3, 4) && loaded.values.highestPlayedLevel == 3 &&
+                  loaded.values.highestUnlockedLevel == 3, "Debug play did not update the high-water mark");
+            Check(HasInfiniteLives(loaded.values, 2) && !HasInfiniteLives(loaded.values, 3),
+                  "Debug flags changed the infinite-lives boundary");
+            Check(!RecordLevelPlayed(loaded.values, 1, 4) && !LoseLife(loaded.values, 1) && loaded.values.livesLost == 0,
+                  "Debug replay reduced progression or spent a life");
+            loaded.values.lastLevel = 3;
+            loaded.values.gameStarted = true;
+            Check(loaded.SaveFile(path, ConfigFile::SaveData), "Debug progression did not save");
+            ConfigStore normal;
+            Check(normal.LoadFile(path, ConfigFile::SaveData) && LastPlayedLevel(normal.values, 4) == 3 &&
+                  HasInfiniteLives(normal.values, 2), "Debug progress did not survive reload with debug disabled");
+        }
+
         void TestExhaustion() {
             ConfigStore store;
             auto &config = store.values;
@@ -205,7 +283,20 @@ namespace rage {
             Check(!relaunched.ActiveLevel() && OutOfLives(loaded.values), "Relaunch revived an exhausted save");
             Click(relaunched, ActionKind::OpenLevels);
             Click(relaunched, ActionKind::StartLevel, 0);
-            Check(!relaunched.ActiveLevel(), "A beaten level bypassed exhausted-save lockout");
+            Check(relaunched.ActiveLevel() && relaunched.ActiveLevel()->Definition().id == LevelId::Level0,
+                  "Exhaustion blocked an infinite-lives replay");
+            Kill(relaunched);
+            Wait(relaunched, 2.1f);
+            Check(relaunched.Screen() == ScreenId::Playing && !relaunched.ActiveLevel()->IsDying() && loaded.values.livesLost == 1,
+                  "Exhausted replay did not respawn for free");
+            Leave(relaunched);
+            Click(relaunched, ActionKind::ContinueGame);
+            Check(relaunched.ActiveLevel() && relaunched.ActiveLevel()->Definition().id == LevelId::Level0,
+                  "Continue blocked an infinite-lives replay");
+            Leave(relaunched);
+            Click(relaunched, ActionKind::OpenLevels);
+            Click(relaunched, ActionKind::StartLevel, 2);
+            Check(!relaunched.ActiveLevel(), "Exhausted save launched the frontier level");
             Click(relaunched, ActionKind::ResetProgress);
             Click(relaunched, ActionKind::ConfirmReset);
             Click(relaunched, ActionKind::OpenLevels);
@@ -222,6 +313,7 @@ namespace rage {
     void TestLives() {
         TestModeAndSave();
         TestPersistentDeathsAndCompletion();
+        TestHighestPlayedLevel();
         TestExhaustion();
         std::cout << "PASS: modes, persistent lives, free beaten-level replays, exhaustion, loss sequence and forced scare volume\n";
     }

@@ -25,15 +25,23 @@ void TestProgression()
         Check(CompleteLevel(config, 3, count) && config.highestUnlockedLevel == 3 && config.gameCompleted, "Completing the final level did not record completion");
         Check(!CompleteLevel(config, 0, count) && config.gameCompleted && config.highestUnlockedLevel == 3,
               "Replaying the tutorial cleared a completed save");
-        // The debug override opens every level but never writes the save,
-        // and disabling it restores the normal restrictions.
+        // Debug access does not grant progress until a level is played.
+        // Entering or completing a level persists progress with debug enabled.
         GameConfig debug;
         debug.unlockAllLevels = true;
         Check(IsLevelUnlocked(debug, 3, count), "Debug override did not unlock every level");
-        Check(!CompleteLevel(debug, 3, count) && !debug.gameStarted && debug.highestUnlockedLevel == 0 && !debug.gameCompleted,
-              "A debug completion advanced the save");
+        Check(debug.highestUnlockedLevel == 0, "Debug access alone changed saved progression");
         debug.unlockAllLevels = false;
-        Check(!IsLevelUnlocked(debug, 1, count), "Disabling the override did not restore restrictions");
+        Check(!IsLevelUnlocked(debug, 1, count), "Disabling unused debug access did not restore restrictions");
+        debug.unlockAllLevels = true;
+        debug.invincible = true;
+        Check(RecordLevelPlayed(debug, 2, count) && debug.highestPlayedLevel == 2 && debug.highestUnlockedLevel == 2,
+              "Debug play did not record progression");
+        Check(CompleteLevel(debug, 2, count) && debug.gameStarted && debug.highestUnlockedLevel == 3 && !debug.gameCompleted,
+              "Debug completion did not unlock the next level");
+        Check(CompleteLevel(debug, 3, count) && debug.gameCompleted, "Debug final completion was not saved");
+        debug.unlockAllLevels = false;
+        Check(IsLevelUnlocked(debug, 3, count) && HasInfiniteLives(debug, 3), "Debug progress did not persist after disabling the override");
         ResetProgression(config);
         Check(!config.gameStarted && config.highestUnlockedLevel == 0 && !config.gameCompleted, "Reset did not return to Level 0 only");
         // Progression persists through the save file, the debug flag through
@@ -159,7 +167,7 @@ void TestProgressionMenus()
         Check(game.Screen() == ScreenId::Playing && game.ActiveLevel() && game.ActiveLevel()->Definition().id == LevelId::Level0,
               "Confirmed New Game did not start Level 0");
         Check(config.gameStarted && config.highestUnlockedLevel == 0, "Confirmed New Game did not reset progression");
-        // Debug override: every level opens without touching the save.
+        // Debug override: entering a level records progression normally.
         config.unlockAllLevels = true;
         game.Update(0, {.pause = true});
         game.Update(0, ClickAction(game, ActionKind::MainMenu));
@@ -170,7 +178,8 @@ void TestProgressionMenus()
             game.Update(0, ClickAction(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Regular)));
         Check(game.Screen() == ScreenId::Playing && game.ActiveLevel() && game.ActiveLevel()->Definition().id == LevelId::Level3,
               "Debug override did not open Level 3");
-        Check(config.highestUnlockedLevel == 0, "Debug access advanced progression");
+        Check(config.lastLevel == 3 && config.highestPlayedLevel == 3 && config.highestUnlockedLevel == 3 &&
+              HasInfiniteLives(config, 2) && !HasInfiniteLives(config, 3), "Debug entry did not record progression");
         std::cout << "PASS: main menu, locked levels, reset confirmation and debug override\n";
     }
 

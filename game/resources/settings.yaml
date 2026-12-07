@@ -10,5 +10,3 @@ audio:
   muted: false
   music_volume: 1.0
   sfx_volume: 1.0
-dialogue:
-  characters_per_second: 40

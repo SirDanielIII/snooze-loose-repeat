@@ -214,9 +214,9 @@ Edit `.intro` to set the opening message and typewriter options:
 },
 ```
 
-`speedMultiplier` multiplies the text-speed setting: 1 is normal speed, 0.5 is half speed and 2 is double speed. Zero reveals the message immediately and skips the initial delay, as does the player's Instant setting. `Say` clamps multipliers to 0-10, text sizes to 12-48 logical pixels, and negative delays to zero.
+`speedMultiplier` multiplies `dialogue.characters_per_second` in `game/resources/config.yaml`: 1 is normal speed, 0.5 is half speed and 2 is double speed. Zero reveals the message immediately and skips the initial delay, as does a configured base speed of zero. `Say` clamps multipliers to 0-10, text sizes to 12-48 logical pixels, and negative delays to zero.
 
-Dialogue reveals at its configured speed. Changing the text-speed setting takes effect on the current message.
+Dialogue reveals at its configured speed. Restart the game after changing the packaged tuning file.
 
 `shakePixels` sets the maximum text displacement in logical pixels (0–8) and `shakeHz` sets the shake rate (0–30). Zero displacement or frequency disables shake. A positive `fadeSeconds` holds the completed text for `holdSeconds`, then fades the panel and text over the specified duration. A zero fade duration keeps the message visible until replaced; the hold still prevents ordinary replacement. Gameplay uses non-fading cues, with shaking and fading reserved for the final Entity disappearance and farewell. These timers use unpaused gameplay time.
 

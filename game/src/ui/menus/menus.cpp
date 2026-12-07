@@ -24,7 +24,7 @@ namespace rage {
         // primary action, and New Game shares a row with Level Select
         // (35% / 65% of the 540 px row).
         return {
-            Button{"CONTINUE GAME", {ActionKind::ContinueGame}, {84, 438, 540, 82}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 30, theme::menuPlay, OutOfLives(config)},
+            Button{"CONTINUE GAME", {ActionKind::ContinueGame}, {84, 438, 540, 82}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 30, theme::menuPlay, OutOfLives(config, LastPlayedLevel(config, static_cast<int>(LevelCatalog().size())))},
             Button{"NEW GAME", {ActionKind::NewGame}, {84, 542, 189, 66}, theme::panel, ButtonStyle::Filled, false, 20, theme::danger},
             Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {273, 542, 351, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels},
             Button{"SETTINGS", {ActionKind::OpenSettings}, {84, 630, 540, 60}, theme::panel, ButtonStyle::Filled, false, 24, theme::menuDisplay},
@@ -96,7 +96,9 @@ namespace rage {
         DrawTextFit(resources, "REPEAT", {84, 307, 540, 57}, 50, paper, FontRole::Heading);
         DrawParagraph(resources, "University simulator ahhh.", {86, 378, 530, 52}, 22, muted);
         if (OutOfLives(config))
-            DrawParagraph(resources, "Out of lives. Start a new game.", {84, 790, 590, 64}, 20, danger);
+            DrawParagraph(resources, HighestPlayedLevel(config) > 0
+                          ? "Out of lives. Replay earlier levels or start a new game."
+                          : "Out of lives. Start a new game.", {84, 790, 590, 64}, 20, danger);
     }
 
     std::vector<MenuItem> ModeMenuItems(const GameConfig &config) {
@@ -115,7 +117,7 @@ namespace rage {
     void DrawModeMenu(const Resources &resources, const GameConfig &) {
         art::MenuBackdrop(resources, "menu_main");
         resources.DrawCenteredText("CHOOSE YOUR MODE", {0, 180, canvasWidth, 64}, 48, 1, theme::paper, FontRole::Heading);
-        DrawParagraph(resources, "Lives are shared across unbeaten levels. Beaten levels have infinite lives.\nOut of lives? Start a new game.",
+        DrawParagraph(resources, "Lives are shared across new levels. Earlier levels have infinite lives.\nOut of lives? Replay earlier levels or start a new game.",
                       {400, 570, 800, 90}, 22, theme::paper);
     }
 
@@ -130,7 +132,7 @@ namespace rage {
             };
             // Level 0 is always available. Locked levels stay selectable
             // (description and preview remain visible) but cannot launch.
-            button.disabled = OutOfLives(config) || !IsLevelUnlocked(config, id, static_cast<int>(levels.size()));
+            button.disabled = OutOfLives(config, id) || !IsLevelUnlocked(config, id, static_cast<int>(levels.size()));
             items.emplace_back(button);
         }
         // Reset Progress lives in the top-right corner and only appears
@@ -164,10 +166,10 @@ namespace rage {
         using namespace theme;
         art::MenuBackdrop(resources, "menu_level_select");
         DrawTextFit(resources, "LEVEL SELECT", {84, 70, 1380, 60}, 48, paper, FontRole::Heading);
-        resources.DrawText("LIVES LEFT", {84, 144}, 20, 1, muted);
+        resources.DrawText(config.gameCompleted ? "GAME FINISHED WITH" : "LIVES LEFT", {84, 144}, 20, 1, muted);
         DrawLivesHeart({84, 178}, config.gameStarted ? danger : muted);
         const int lives = LivesRemaining(config);
-        DrawTextFit(resources, !config.gameStarted ? "N/A" : config.gameCompleted ? "INF Lives"
+        DrawTextFit(resources, !config.gameStarted ? "N/A"
                     : TextFormat("%d %s", lives, lives == 1 ? "Life" : "Lives"), {128, 174, 240, 32}, 28, paper);
         constexpr Rectangle detailPanel{790, 220, 730, 560};
         // Keep the 16:9 artwork and description in one fixed content column.
@@ -218,13 +220,17 @@ namespace rage {
         };
     }
 
-    void DrawPauseMenu(const Resources &resources, const LevelDefinition &level) {
+    void DrawPauseMenu(const Resources &resources, const Level &level, const GameConfig &config) {
         using namespace theme;
         art::MenuBackdrop(resources, "menu_pause");
         DrawTextFit(resources, "PAUSED", {84, 70, 1400, 60}, 48, paper, FontRole::Heading);
-        DrawTextFit(resources, level.title, {86, 150, 1400, 30}, 24, level.accent, FontRole::Heading);
-        // Optional transparent illustration; leave the right side empty until exported.
-        art::DrawMenuArt(resources, "menu_pause_sprite", {820, 225, 680, 510});
+        const auto &definition = level.Definition();
+        DrawTextFit(resources, definition.title, {86, 150, 1400, 30}, 24, definition.accent, FontRole::Heading);
+        // Reuse the live HUD card at twice its normal size, centred in the right column.
+        // The HUD card starts at (24, 24); the pause card starts at (836, 340).
+        const Matrix local = MatrixMultiply(MatrixScale(2, 2, 1), MatrixTranslate(788, 292, 0));
+        const ScopedModelview cardView(MatrixMultiply(local, rlGetMatrixModelview()));
+        level.DrawStudentCard(resources, config);
     }
 
     namespace {

@@ -13,16 +13,37 @@ namespace rage {
         return std::max(0, StartingLives(config) - std::max(0, config.livesLost));
     }
 
+    inline int HighestPlayedLevel(const GameConfig &config) {
+        // Old saves used the highest unlocked level as the replay boundary.
+        return std::max(0, config.highestPlayedLevel < 0 ? config.highestUnlockedLevel : config.highestPlayedLevel);
+    }
+
+    inline bool RecordLevelPlayed(GameConfig &config, int levelId, int levelCount) {
+        if (levelId < 0 || levelId >= levelCount) return false;
+        const int highest = std::max(std::min(HighestPlayedLevel(config), levelCount - 1), levelId);
+        // Debug access allows entering locked levels; actually entering one
+        // persists its unlock so Continue still works without the override.
+        const int unlocked = std::max(config.highestUnlockedLevel, highest);
+        const bool changed = config.highestPlayedLevel != highest || config.highestUnlockedLevel != unlocked;
+        config.highestPlayedLevel = highest;
+        config.highestUnlockedLevel = unlocked;
+        return changed;
+    }
+
     inline bool HasInfiniteLives(const GameConfig &config, int levelId) {
-        return config.gameCompleted || (levelId >= 0 && levelId < config.highestUnlockedLevel);
+        return levelId >= 0 && (config.gameCompleted || levelId < HighestPlayedLevel(config));
     }
 
     inline bool OutOfLives(const GameConfig &config) {
         return !config.gameCompleted && LivesRemaining(config) == 0;
     }
 
+    inline bool OutOfLives(const GameConfig &config, int levelId) {
+        return !HasInfiniteLives(config, levelId) && OutOfLives(config);
+    }
+
     inline bool LoseLife(GameConfig &config, int levelId) {
-        if (HasInfiniteLives(config, levelId) || OutOfLives(config)) return false;
+        if (HasInfiniteLives(config, levelId) || OutOfLives(config, levelId)) return false;
         ++config.livesLost;
         return true;
     }
@@ -30,11 +51,11 @@ namespace rage {
     // Persistent level progression, shared by the game, the menus and
     // the tests. The rules live here so no screen can invent its own:
     // - Level 0 is always unlocked; a level unlocks when the previous
-    //   one is completed, and only by completing it.
+    //   one is completed, or when entered through debug access.
     // - Unlocks are monotonic: replaying an earlier level never
     //   reduces progression, and completing a level never skips ahead.
-    // - The debug override (config.unlock_all_levels) opens every
-    //   level for play but never writes progression.
+    // - The debug override opens every level for selection; entering
+    //   and completing levels record progression normally.
     // - Resetting only touches progression; settings are untouched.
     inline int HighestUnlockedLevel(const GameConfig &config, int levelCount) {
         if (levelCount <= 0) return 0;
@@ -58,9 +79,6 @@ namespace rage {
     // Returns true when the save changed (so the caller can mark it dirty).
     inline bool CompleteLevel(GameConfig &config, int levelId, int levelCount) {
         if (levelCount <= 0 || levelId < 0 || levelId >= levelCount) return false;
-        // Out-of-sequence completions under the debug override must
-        // not artificially advance the save.
-        if (config.unlockAllLevels) return false;
         const bool started = config.gameStarted;
         config.gameStarted = true;
         const int unlocked = std::max(HighestUnlockedLevel(config, levelCount), std::min(levelId + 1, levelCount - 1));
@@ -76,6 +94,7 @@ namespace rage {
         config.tutorialCheckpoint = TutorialCheckpoint::Bed;
         config.gameStarted = false;
         config.highestUnlockedLevel = 0;
+        config.highestPlayedLevel = 0;
         config.gameCompleted = false;
         config.livesLost = 0;
         config.gameMode = GameMode::Regular;

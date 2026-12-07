@@ -33,7 +33,7 @@ namespace rage {
                 {.id = "hall-ceiling-left", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 0}, .size = {roofOpeningLeft, 260}},
                 {.id = "hall-ceiling", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {roofOpeningRight, 0}, .size = {3400 - roofOpeningRight, 260}},
                 // Phase 1
-                 {.id = "spikes-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {338, 580}, .size = {1134, 70}}, // thumbtacks, drawn in DrawWorldFront
+                 {.id = "spikes-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {338, 580}, .size = {1134, 70}}, // thumbtacks, drawn before anvils
                 {.id = "table-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {250, 610}, .size = {80, 40}, .assetId = "table"},
                 {.id = "book-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {370, 560}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
                 {.id = "chair-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {460, 500}, .size = {40, 30}, .assetId = "chair"},
@@ -110,6 +110,8 @@ namespace rage {
         constexpr float phase1End = 1500.0f;
         constexpr float fallInterval = 1.1;
         constexpr float fallWarning = 0.8f;
+        constexpr float anvilGroundHold = 0.20f;
+        constexpr float anvilGroundFade = 0.35f;
         constexpr float fallObjectSize = 40.0f;
         constexpr int fallPoolSize = 3;
         constexpr float firstFallX = 430.0f;
@@ -323,8 +325,7 @@ namespace rage {
 
     // Background and the Entity.
     // Thumbtack floors: a row of tacks in rainbow order along each spike strip.
-    void Level3::DrawWorldFront(const Resources &resources) const {
-        DrawSleepingZs(resources);
+    static void DrawThumbtacks(const Resources &resources) {
         const auto *tack = resources.Assets().Find("thumbtack", "");
         if (!tack) return;
         for (const auto &[from, to] : {std::pair{330.0f, 1480.0f}, std::pair{1700.0f, 3400.0f}}) {
@@ -332,6 +333,10 @@ namespace rage {
             for (float x = from + 2; x + 32 <= to; x += 36)
                 resources.Assets().Draw(*tack, colour++ % 7, {x + 16, 650}, Facing::None, {}, 2.0f);
         }
+    }
+
+    void Level3::DrawWorldFront(const Resources &resources) const {
+        DrawSleepingZs(resources);
     }
 
     // Floor: solid #131313 with the floor tile repeated along its top at 2x, the last copy cut off.
@@ -579,11 +584,15 @@ namespace rage {
 
     void Level3::UpdateAnvilFades(float dt) {
         for (const auto& object : Objects().Objects()) {
-            if (object->AssetId() != "anvil" || !object->IsActive() || object->State() != "land") continue;
+            if (object->AssetId() != "anvil") continue;
+            if (!object->IsActive() || object->State() != "land") {
+                anvilRestSeconds.erase(object->Id());
+                continue;
+            }
             auto& rest = anvilRestSeconds[object->Id()];
             rest += dt;
-            object->SetOpacity(std::clamp(1 - (rest - 1) / 0.65f, 0.0f, 1.0f));
-            if (rest >= 1.65f) object->SetActive(false);
+            object->SetOpacity(std::clamp(1.0f - (rest - anvilGroundHold) / anvilGroundFade, 0.0f, 1.0f));
+            if (rest >= anvilGroundHold + anvilGroundFade) object->SetActive(false);
         }
     }
 
@@ -623,9 +632,19 @@ namespace rage {
 
     // Draws the birds (bird sprite if it exists, otherwise the bird drawing).
     void Level3::SubmitSprites(RenderQueue &queue, const Resources &resources) const {
-        Level::SubmitSprites(queue, resources);
-
+        const auto submit = [&](const GameObject &object) {
+            object.SubmitSprites(queue, resources.Assets(), [&resources, accent = Definition().accent](Rectangle bounds, bool) {
+                art::Platform(resources, bounds, accent);
+            });
+        };
+        for (const auto &object : Objects().Objects())
+            if (object->AssetId() != "anvil") submit(*object);
         for (const auto &bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
+
+        // Keep thumbtacks in front of the scenery, but behind the anvils and player.
+        queue.Submit(Layer::Middle, [&resources] { DrawThumbtacks(resources); });
+        for (const auto &object : Objects().Objects())
+            if (object->AssetId() == "anvil") submit(*object);
     }
 
     bool Level3::BirdOnScreen(int i) const {

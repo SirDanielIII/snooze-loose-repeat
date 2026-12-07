@@ -384,7 +384,7 @@ void TestRooftopFallTransitions(float dt)
                     game.Update(dt, {.move = move, .duck = approach == Approach::Right});
                 Check(game.Screen() == ScreenId::Playing && game.ActiveLevel()->Definition().id == LevelId::Level3,
                       "Falling into the rooftop opening from the side or above did not load Level 3");
-                Check(config.lastLevel == 3 && config.highestUnlockedLevel == (debugUnlock ? 0 : 3) &&
+                Check(config.lastLevel == 3 && config.highestUnlockedLevel == 3 && config.highestPlayedLevel == 3 &&
                       !config.gameCompleted && config.livesLost == 0 && config.gameMode == mode && game.TakeSettingsDirty(),
                       "The rooftop handoff lost progress, mode or lives, or incorrectly completed the game");
                 const auto sounds = game.TakeSoundRequests();

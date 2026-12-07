@@ -140,7 +140,7 @@ utility-pole,utility_pole,utility_pole.png,30,786,1,,,,top-left,,Middle,Crossarm
 tunnel-back,tunnel_back,tunnel_back.png,35,52,1,,,,centre,,Middle,,,,
 tunnel-front,tunnel_front,tunnel_front.png,212,68,1,,,,centre,,Middle,,,,
 road-edge-wall,road_edge_wall,road_edge_wall.png,200,76,1,,,,centre,,Foreground,,,,
-road-spring,road_spring,road_spring.png,63,22,3,,9,No,centre,,Middle,,,,
+road-spring,road_spring,road_spring.png,63,22,3,,9,No,centre,,Foreground,,,,
 wreck-car-1,wreck_car_1,wreck_car_1.png,66,27,1,,,,centre,,Middle,,,,
 wreck-car-2,wreck_car_2,wreck_car_2.png,66,27,1,,,,centre,,Middle,,,,
 wreck-car-3,wreck_car_3,wreck_car_3.png,66,27,1,,,,centre,,Middle,,,,

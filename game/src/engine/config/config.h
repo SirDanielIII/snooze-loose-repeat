@@ -43,7 +43,7 @@ namespace rage {
         float crouchHeightMultiplier = 0.5f;
         float crouchSpeedMultiplier = 0.2f;
         float crouchJumpMultiplier = 1.2f;
-        float charactersPerSecond = 40.0f;
+        float charactersPerSecond = 40.0f; // Developer tuning (config.yaml, dialogue.characters_per_second).
         float maxStamina = 100.0f;
         float climbStaminaDrain = 45.0f;
         float jumpStaminaCost = 18.0f;
@@ -59,13 +59,14 @@ namespace rage {
         bool gameStarted = false;
         TutorialCheckpoint tutorialCheckpoint = TutorialCheckpoint::Bed;
         int highestUnlockedLevel = 0;
+        int highestPlayedLevel = -1; // -1: legacy save, use highestUnlockedLevel until first recorded play.
         bool gameCompleted = false;
         GameMode gameMode = GameMode::Regular;
         int livesLost = 0; // Shared across unbeaten levels; saved at the start of every death.
         int regularLives = 67; // Developer tuning only (config.yaml).
         int hardcoreLives = 1;
         // Debug override (config.yaml, `debug.unlock_all_levels`).
-        // Unlocks every level in Level Select without touching the save.
+        // Allows selecting every level; gameplay progression is saved normally.
         bool unlockAllLevels = false;
         // Debug (config.yaml, `debug.invincible`): hazards and falls can't kill the player.
         bool invincible = false;

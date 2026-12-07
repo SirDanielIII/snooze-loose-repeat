@@ -1,39 +1,41 @@
 # Supported YAML subset: sections with two-space-indented scalar settings.
 # Units: pixels, seconds, pixels/second, pixels/second^2, characters/second.
 game:
-  version: v1.0
+  version: v1.0 # Version label displayed in Settings.
+dialogue:
+  characters_per_second: 40 # Base typewriter speed in characters/second; 0 reveals text immediately.
 player:
-  move_speed: 220
-  ground_acceleration: 1000
-  counter_strafe_acceleration: 2000 # Braking against the current horizontal velocity.
-  ground_friction: 500 # Coasting deceleration; preserves the slide.
-  start_speed: 90
-  jump_speed: 620
-  gravity: 1750
-  climb_speed: 180
-  climb_contact_distance: 2
-  bounce_climb_lock: 0.2 # Seconds before a bounce can latch onto a wall.
-  standing_width: 30
-  standing_height: 44
-  crouch_height_multiplier: 0.5 # Half-height hitbox; feet stay in place.
-  crouch_speed_multiplier: 0.2
-  crouch_jump_multiplier: 1.5 # Multiplies jump speed, not height.
-  max_stamina: 100
-  climb_stamina_drain: 45 # Stamina/second.
-  jump_stamina_cost: 18 # Paid once on takeoff; no passive airborne drain.
-  crouch_jump_stamina_cost: 50 # Total cost, replacing the regular jump cost.
-  crouch_stamina_drain: 2 # Stacks with climbing drain.
-  stamina_regen: 40 # Grounded and not crouching/climbing, including while walking.
-  low_stamina_threshold: 0.3 # Red bar and movement slowdown below this fraction of max stamina.
-  exhaustion_recovery_threshold: 0.15 # Fraction of max stamina after hitting zero.
-  exhausted_speed_multiplier: 0.5 # Applies to walking AND crouching while low on stamina or exhausted.
-  collision_offset_x: 0
-  collision_offset_y: 0
-  max_health: 1
+  move_speed: 220 # Maximum normal horizontal movement speed (px/s).
+  ground_acceleration: 1000 # Acceleration toward the intended horizontal speed (px/s^2).
+  counter_strafe_acceleration: 2000 # Braking acceleration when moving in the opposite direction (px/s^2).
+  ground_friction: 500 # Coasting deceleration when no movement input is held (px/s^2).
+  start_speed: 90 # Minimum initial horizontal speed when movement begins (px/s).
+  jump_speed: 620 # Initial upward speed of a normal jump (px/s).
+  gravity: 1750 # Downward acceleration while not climbing (px/s^2).
+  climb_speed: 180 # Upward wall-climbing speed (px/s).
+  climb_contact_distance: 2 # Maximum distance from a wall at which climbing can latch on (px).
+  bounce_climb_lock: 0.2 # Delay after a bounce before wall climbing is allowed (s).
+  standing_width: 30 # Width of the player collision box (px).
+  standing_height: 44 # Height of the standing player collision box (px).
+  crouch_height_multiplier: 0.5 # Fraction of standing height while crouching; feet stay in place.
+  crouch_speed_multiplier: 0.2 # Fraction of normal movement speed while crouching.
+  crouch_jump_multiplier: 1.5 # Multiplier applied to normal jump speed for a crouch jump.
+  max_stamina: 100 # Maximum stamina capacity; restored on respawn.
+  climb_stamina_drain: 45 # Stamina consumed per second while climbing.
+  jump_stamina_cost: 18 # Stamina consumed once when a normal jump begins.
+  crouch_jump_stamina_cost: 50 # Total stamina cost of a crouch jump, replacing the normal jump cost.
+  crouch_stamina_drain: 2 # Stamina consumed per second while crouching; stacks with climbing drain.
+  stamina_regen: 40 # Stamina recovered per second while grounded and not crouching or climbing.
+  low_stamina_threshold: 0.3 # Fraction of maximum stamina below which the bar turns red and movement slows.
+  exhaustion_recovery_threshold: 0.15 # Fraction of maximum stamina needed to recover from exhaustion.
+  exhausted_speed_multiplier: 0.5 # Horizontal speed multiplier while exhausted or low on stamina.
+  collision_offset_x: 0 # Horizontal offset of the collision box from the player position (px).
+  collision_offset_y: 0 # Vertical offset of the collision box from the player position (px).
+  max_health: 1 # Health restored on spawn; lethal hazards bypass health and kill immediately.
 lives:
-  regular: 67 # Shared across levels that have not been beaten yet.
-  hardcore: 1 # Beaten levels always have infinite lives in either mode.
+  regular: 67 # Starting life budget for Regular mode; shared across frontier levels.
+  hardcore: 1 # Starting life budget for Hardcore mode; earlier levels have infinite lives in either mode.
 debug:
-  show_hitboxes: true
-  unlock_all_levels: true # Open every level in Level Select without changing the save.
-  invincible: true # Nothing can kill the player. Set back to false before committing.
+  show_hitboxes: true # Draw collision boxes and debug labels during gameplay.
+  unlock_all_levels: true # Allow selecting every level; entering and completing levels still saves progression.
+  invincible: true # Prevent hazard and fall deaths without disabling progression tracking.

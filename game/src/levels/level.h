@@ -105,6 +105,7 @@ namespace rage {
 
         void DrawScene(const Resources &resources, const GameConfig &config) const;
         void DrawUi(const Resources &resources, const GameConfig &config) const;
+        void DrawStudentCard(const Resources &resources, const GameConfig &config) const;
 
         const LevelDefinition &Definition() const { return definition; }
         // Names in the level's sprites file that match no object (typos). The game prints

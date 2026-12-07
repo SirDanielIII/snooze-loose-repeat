@@ -164,7 +164,7 @@ namespace rage {
             }
             OnDeathUpdate(dt);
             events.Update(true);
-            if (deathEffect.Finished() && !OutOfLives(config)) {
+            if (deathEffect.Finished() && !OutOfLives(config, static_cast<int>(definition.id))) {
                 RestartCheckpoint();
             }
             UpdateCamera();
@@ -708,10 +708,14 @@ namespace rage {
         EndScissorMode();
     }
 
-    void Level::DrawUi(const Resources &resources, const GameConfig &config) const {
-        DrawRectangleRec({0, worldViewport.height, canvasWidth, canvasHeight - worldViewport.height}, theme::background);
+    void Level::DrawStudentCard(const Resources &resources, const GameConfig &config) const {
         DrawPlayerCard(resources, player, config, RecoveringStamina(),
                        HasInfiniteLives(config, static_cast<int>(definition.id)));
+    }
+
+    void Level::DrawUi(const Resources &resources, const GameConfig &config) const {
+        DrawRectangleRec({0, worldViewport.height, canvasWidth, canvasHeight - worldViewport.height}, theme::background);
+        DrawStudentCard(resources, config);
         DrawHud(resources);
         if (speakerFadeRemaining > 0)
             outgoingDialogue.Draw(resources, dialogueBounds, outgoingCue.speaker.c_str(), outgoingCue.fontSize,

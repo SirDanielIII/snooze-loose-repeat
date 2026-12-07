@@ -694,6 +694,24 @@ namespace rage {
             rlPopMatrix();
         }
 
+        void DrawRoadSpring(Rectangle b, float remaining) {
+            // A quick extension followed by two progressively smaller rebounds.
+            const float lift = roadSpringLift * remaining * remaining * std::abs(std::sin(3 * PI * (1 - remaining)));
+            const float center = b.x + b.width / 2;
+            const float base = b.y + b.height;
+            DrawRectangleRec({b.x, base - roadPlateDepth, b.width, roadPlateDepth}, {34, 38, 47, 255});
+            Vector2 coil{center, base};
+            for (int i = 1; i <= 6; ++i) {
+                const float offset = i == 6 ? 0.0f : (i % 2 ? -9.0f : 9.0f);
+                const Vector2 next{center + offset, base - lift * i / 6};
+                DrawLineEx(coil, next, 3, {218, 192, 115, 255});
+                coil = next;
+            }
+            const float top = base - lift - roadPlateDepth;
+            DrawRectangleRec({b.x, top, b.width, roadPlateDepth}, {49, 55, 70, 255});
+            DrawRectangleRec({b.x, top, b.width, 4}, {105, 113, 126, 255});
+        }
+
         // The things that are only drawn, added after the collision objects (which draw
         // nothing) in the order they are drawn: later ones in front. Effects start hidden.
         std::vector<GameObjectDefinition> WithArtObjects(std::vector<GameObjectDefinition> objects) {
@@ -1195,7 +1213,6 @@ namespace rage {
 
         if (auto* spring = object("spring-floor")) {
             spring->SetVisible(time < roadSpringEndsAt);
-            if (spring->IsVisible()) spring->SetAnimationTime(roadSpringDuration - (roadSpringEndsAt - time));
         }
         for (std::size_t i = 0; i < lightXs.size(); ++i)
             if (auto* light = object(lightIds[i])) light->SetState(LightGreen(lightXs[i]) ? "green" : "red");
@@ -1652,6 +1669,7 @@ namespace rage {
 
     void Level1::SubmitSprites(RenderQueue& queue, const Resources& resources) const {
         for (const auto& object : Objects().Objects()) {
+            if (object->Id() == "spring-floor") continue; // Draw above the foreground retaining wall.
             if (object->Id().rfind("utility-pole-", 0) == 0 && object->IsActive() && object->IsVisible()) {
                 const auto* sprite = resources.Assets().Find(object->AssetId(), "");
                 const Rectangle ledge = object->Bounds();
@@ -1703,6 +1721,23 @@ namespace rage {
             });
         }
         for (const auto& bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
+        // The wall is on the foreground layer; submit the spring after it so the
+        // animated launch is visible. Use native art if the sprite is unavailable.
+        const auto* spring = Objects().Get("spring-floor");
+        if (spring && spring->IsActive() && spring->IsVisible()) {
+            const Rectangle bounds = spring->Bounds();
+            const float remaining = std::clamp((roadSpringEndsAt - ElapsedSeconds()) / roadSpringDuration, 0.0f, 1.0f);
+            const auto* sprite = resources.Assets().Find(spring->AssetId(), "");
+            queue.Submit(Layer::Foreground, [&resources, sprite, bounds, remaining] {
+                if (sprite && resources.Assets().HasTexture(*sprite)) {
+                    const int frame = FrameAt(*sprite, roadSpringDuration * (1.0f - remaining));
+                    resources.Assets().Draw(*sprite, frame,
+                        {bounds.x + bounds.width / 2, bounds.y + bounds.height / 2});
+                } else {
+                    DrawRoadSpring(bounds, remaining);
+                }
+            });
+        }
     }
 
     Vector2 Level1::CrashImpact() const {
@@ -1792,24 +1827,6 @@ namespace rage {
         stand("sidewalk", [](Rectangle) { DrawUnderpassForeground(); });
         stand("tunnel-front", [](Rectangle) { DrawTunnelForeground(); });
         stand("road-edge-wall", DrawRoadEdgeWall);
-        stand("spring-floor", [this](Rectangle b) {
-            const float remaining = std::clamp((roadSpringEndsAt - ElapsedSeconds()) / roadSpringDuration, 0.0f, 1.0f);
-            // A quick extension followed by two progressively smaller rebounds.
-            const float lift = roadSpringLift * remaining * remaining * std::abs(std::sin(3 * PI * (1 - remaining)));
-            const float center = b.x + b.width / 2;
-            const float base = b.y + b.height;
-            DrawRectangleRec({b.x, base - roadPlateDepth, b.width, roadPlateDepth}, {34, 38, 47, 255});
-            Vector2 coil{center, base};
-            for (int i = 1; i <= 6; ++i) {
-                const float offset = i == 6 ? 0.0f : (i % 2 ? -9.0f : 9.0f);
-                const Vector2 next{center + offset, base - lift * i / 6};
-                DrawLineEx(coil, next, 3, {218, 192, 115, 255});
-                coil = next;
-            }
-            const float top = base - lift - roadPlateDepth;
-            DrawRectangleRec({b.x, top, b.width, roadPlateDepth}, {49, 55, 70, 255});
-            DrawRectangleRec({b.x, top, b.width, 4}, {105, 113, 126, 255});
-        });
         // The chicken is scenery, but its presence causes the traffic event.
         stand("chicken", [this](Rectangle bounds) {
             rlPushMatrix();

@@ -193,14 +193,17 @@ void TestMenuRendering(Resources& resources)
         Check(!ColorIsEqual(GetImageColor(main,100,450),marker), "Main-menu buttons are behind the artwork");
         UnloadImage(main);
     }
-    const auto renderMenu = [](Resources &res, bool paused, int selected) {
+    const auto renderMenu = [](Resources &res, bool paused, int selected, const GameConfig &config = GameConfig{}) {
         const test::TestRenderTarget target;
         res.BeginFrame();
         res.SetViewport({0, 0, canvasWidth, canvasHeight});
         BeginTextureMode(target.target);
         ClearBackground(RED);
-        if (paused) DrawPauseMenu(res, Level0Definition());
-        else DrawLevelSelect(res, selected);
+        if (paused) {
+            auto level = MakeLevel0();
+            level->Reset(config);
+            DrawPauseMenu(res, *level, config);
+        } else DrawLevelSelect(res, selected, config);
         EndTextureMode();
         Image result = LoadImageFromTexture(target.target.texture);
         ImageFlipVertical(&result);
@@ -209,9 +212,24 @@ void TestMenuRendering(Resources& resources)
     {
         Resources missing(fixture.path);
         Image pause = renderMenu(missing, true, 0);
-        Check(ColorIsEqual(GetImageColor(pause, 1100, 450), theme::background) &&
+        Check(ColorIsEqual(GetImageColor(pause, 1300, 352), theme::mint) &&
               ColorIsEqual(GetImageColor(pause, 100, 855), theme::background),
-              "Pause menu retained unwanted illustration or footer");
+              "Pause menu must show the student card without a footer");
+        GameConfig replay;
+        replay.highestPlayedLevel = 1;
+        replay.highestUnlockedLevel = 1;
+        Image infinite = renderMenu(missing, true, 0, replay);
+        // The infinity symbol starts at (1100,444) on a six-pixel grid.
+        constexpr const char *infinity[] = {"01110001110", "10001010001", "10000100001", "10001010001", "01110001110"};
+        bool differs = false;
+        for (int y = 0; y < 5; ++y) for (int x = 0; x < 11; ++x) {
+            const auto pixel = GetImageColor(infinite, 1102 + x * 6, 446 + y * 6);
+            Check(ColorIsEqual(pixel, infinity[y][x] == '1' ? theme::background : theme::paper),
+                  "Pause student card did not render infinity for an earlier level");
+            differs |= !ColorIsEqual(pixel, GetImageColor(pause, 1102 + x * 6, 446 + y * 6));
+        }
+        Check(differs, "Pause card ignored finite versus infinite lives");
+        UnloadImage(infinite);
         UnloadImage(pause);
         Image select = renderMenu(missing, false, 0);
         Check(ColorIsEqual(GetImageColor(select, 1100, 550), theme::background) &&
@@ -254,12 +272,12 @@ void TestMenuRendering(Resources& resources)
         Check(ColorIsEqual(GetImageColor(back, 1100, 550), theme::panel), "Back displayed an unrelated level preview");
         UnloadImage(back);
         Image pause = renderMenu(withArt, true, 0);
-        Check(ColorIsEqual(GetImageColor(pause, 1100, 450), marker) &&
+        Check(ColorIsEqual(GetImageColor(pause, 1300, 352), theme::mint) &&
               ColorIsEqual(GetImageColor(pause, 750, 450), theme::background),
-              "Pause illustration is missing or extends into the buttons");
-        Check(ColorIsEqual(GetImageColor(pause, 825, 230), marker) &&
+              "Student card is missing or extends into the buttons");
+        Check(ColorIsEqual(GetImageColor(pause, 825, 230), theme::background) &&
               ColorIsEqual(GetImageColor(pause, 1505, 450), theme::background),
-              "High-resolution CSV pause art escaped its slot");
+              "Obsolete pause illustration still renders");
         UnloadImage(pause);
     }
     {

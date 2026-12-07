@@ -111,6 +111,26 @@ void TestFireballImpacts(float dt) {
     }
 }
 
+void TestLevel3AnvilCleanup(float dt) {
+    GameConfig config;
+    config.invincible = true;
+    auto level = CreateLevel(LevelId::Level3, config);
+    for (const auto* id : {"fall-1", "drop-1"}) {
+        auto* anvil = level->Objects().Get(id);
+        anvil->SetActive(true);
+        anvil->SetPosition({id[0] == 'f' ? 430.0f : 1900.0f, 610.0f});
+        level->Objects().StartFall(id);
+        anvil->OnBlocked({.grounded = true});
+        Check(anvil->State() == "land", "Anvil cleanup fixture did not land");
+    }
+    for (int i = 0; i < static_cast<int>(0.1f / dt); ++i) level->Update(dt, {}, config);
+    Check(level->Objects().IsActive("fall-1") && level->Objects().IsActive("drop-1"),
+          "Anvil disappeared immediately on impact");
+    for (int i = 0; i < static_cast<int>(0.6f / dt); ++i) level->Update(dt, {}, config);
+    Check(!level->Objects().IsActive("fall-1") && !level->Objects().IsActive("drop-1"),
+          "Landed Level 3 anvils did not disappear within the shortened lifetime");
+}
+
 void TestHouseBacktracking(float dt) {
     GameConfig config;
     for (const auto& [checkpoint, retreat] : std::array{
@@ -456,6 +476,7 @@ void TestGameplayRegressions() {
         TestOpeningCamera(dt);
         TestHouseHazards(dt);
         TestFireballImpacts(dt);
+        TestLevel3AnvilCleanup(dt);
         TestHouseBacktracking(dt);
         TestSchoolRespawn(dt);
         TestChickenRetreat(dt);
