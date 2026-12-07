@@ -12,11 +12,18 @@ namespace rage {
             },
             {
                 .id = "road-checkpoint",
-                .condition = [this] { return pileupSettled && GetPlayer().Position().x >= 2700 && !roadCheckpointReached; },
+                .condition = [this] {
+                    const auto position = GetPlayer().Position();
+                    return position.x >= 2700 && position.x < 3040 && position.y > 1300 && !roadCheckpointReached;
+                },
                 .execute = [this] {
                     roadCheckpointReached = true;
                     checkpoint = {2700, 1436};
-                    Say({.text = "Free stairs. Climb the cars."}, DialoguePolicy::Interrupt);
+                    SetRespawnPoint(checkpoint);
+                    pileupStarted = true;
+                    pileupSeconds = -1;
+                    StartCrashView();
+                    Say({.text = "Checkpoint. Watch the chicken."}, DialoguePolicy::Interrupt);
                 }
             },
             {
@@ -27,6 +34,7 @@ namespace rage {
                 .execute = [this] {
                     skyCheckpointReached = true;
                     checkpoint = {3720, 784};
+                    SetRespawnPoint(checkpoint);
                     Say({.text = "Yellow wires? Get on a cloud."}, DialoguePolicy::Interrupt);
                 }
             },
@@ -41,6 +49,7 @@ namespace rage {
                 .execute = [this] {
                     const auto cloud = Objects().Get("cloud-1")->Position();
                     checkpoint = {cloud.x, cloud.y - GetPlayer().StandingBounds().height};
+                    SetRespawnPoint(checkpoint);
                 }
             },
             {

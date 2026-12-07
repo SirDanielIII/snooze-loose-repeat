@@ -12,15 +12,15 @@
 
 namespace rage {
     enum class ActionKind {
-        StartLevel, OpenLevels, OpenSettings, Back, MainMenu, Quit, Resume, Restart,
+        StartLevel, OpenLevels, OpenSettings, Back, MainMenu, Quit, Resume, RestartCheckpoint, RestartLevel,
         ToggleFullscreen, ToggleFps, ToggleMute, ToggleUnlimitedFps, SetTargetFps, SetVolume, SetMusicVolume, SetSfxVolume,
         // Progression: Continue loads the last played level; New Game
         // and Reset Progress open the shared reset confirmation first.
-        ContinueGame, NewGame, ResetProgress, ConfirmNewGame, ConfirmReset, CancelDialog, ConfirmLeaveRun, ConfirmMainMenu,
-        ChooseMode
+        ContinueGame, NewGame, ResetProgress, ConfirmNewGame, ConfirmReset, CancelDialog, ConfirmMainMenu,
+        ChooseMode, ConfirmRestartLevel
     };
 
-    enum class ConfirmKind { NewGame, ResetProgress, LeaveRun, MainMenu };
+    enum class ConfirmKind { NewGame, ResetProgress, MainMenu, RestartLevel };
 
     struct Action {
         ActionKind kind;

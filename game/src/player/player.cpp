@@ -20,6 +20,7 @@ namespace rage {
         exhausted = false;
         bodyHeight = standingSize.y;
         climbLockSeconds = 0.0f;
+        knockbackSeconds = 0.0f;
         stamina = staminaCapacity;
         health = maxHealth;
         lastCollision = {};
@@ -143,8 +144,10 @@ namespace rage {
             resizeForCrouch(input.duck && grounded);
             const bool wasClimbing = climbing;
             climbing = false;
+            const bool knockedBack = knockbackSeconds > 0;
+            knockbackSeconds = std::max(0.0f, knockbackSeconds - step);
             climbLockSeconds = std::max(0.0f, climbLockSeconds - step);
-            if (input.climb && climbLockSeconds == 0.0f && stamina > 0.0f && !exhausted) {
+            if (!knockedBack && input.climb && climbLockSeconds == 0.0f && stamina > 0.0f && !exhausted) {
                 Rectangle body = Bounds();
                 climbing = scene->SnapToWall(body, config.climbContactDistance);
                 position.x = body.x - collisionOffset.x;
@@ -169,7 +172,7 @@ namespace rage {
                 velocity.x = 0.0f;
                 velocity.y = -config.climbSpeed;
                 grounded = false;
-            } else {
+            } else if (!knockedBack) {
                 // Crouching and low stamina limit existing momentum as well as the target.
                 if (speedMultiplier < 1.0f) {
                     const float limit = std::abs(config.moveSpeed * speedMultiplier);
@@ -220,5 +223,7 @@ namespace rage {
 
         grounded = false;
         climbing = false;
+        knockbackSeconds = 0.35f;
+        climbLockSeconds = std::max(climbLockSeconds, knockbackSeconds);
     }
 }

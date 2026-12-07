@@ -16,7 +16,7 @@ namespace rage {
             source.find("light") != source.npos || source.find("pipe") != source.npos) return DeathKind::Crush;
         if (source.find("gas") != source.npos || source == "side-room" || source == "garage-timeout") return DeathKind::Gas;
         if (source.find("traffic") != source.npos || source.find("car") != source.npos ||
-            source.starts_with("pig-") || source.starts_with("star-")) return DeathKind::Impact;
+            source.starts_with("pig-") || source.starts_with("star-") || source == "chicken-return") return DeathKind::Impact;
         if (source.find("wire") != source.npos || source.starts_with("water")) return DeathKind::Electric;
         if (source.starts_with("fire") || source.starts_with("hearth-")) return DeathKind::Fire;
         return DeathKind::Fall;
@@ -50,16 +50,20 @@ namespace rage {
         const Vector2 feet{body.x + body.width / 2, body.y + body.height + DropOffset()};
         if (kind == DeathKind::Crush && !Slamming()) {
             const float burst = age - slamSeconds;
-            const float opacity = std::max(0.0f, 1 - burst / 0.4f);
+            const float opacity = std::clamp((1.6f - burst) / 0.6f, 0.0f, 1.0f);
             if (opacity == 0) return;
-            for (int i = 0; i < 22; ++i) {
-                const float spread = static_cast<float>((i * 19) % 25 - 12);
-                const float x = feet.x + spread * (0.3f + burst * 3);
-                const float y = feet.y - std::max(0.0f, (10 + i % 7 * 3) * burst * 3 - 180 * burst * burst);
-                const float size = static_cast<float>(1 + i % 2);
+            const float scale = spriteScale / 2;
+            for (int i = 0; i < 38; ++i) {
+                const float spread = static_cast<float>((i * 19) % 47 - 23);
+                const float x = feet.x + spread * (0.6f + burst * 5) * scale;
+                const float y = feet.y - ((18 + i % 7 * 5) * burst * 3 - 260 * burst * burst) * scale;
+                const float size = static_cast<float>(2 + i % 3 * 2) * scale;
                 DrawRectangleRec({pixel(x), pixel(y - size), size, size},
                                  Fade(i % 3 == 0 ? Color{122, 15, 36, 255} : Color{215, 32, 48, 255}, opacity));
             }
+            for (int i = -4; i <= 4; ++i)
+                DrawRectangleRec({pixel(feet.x + i * (8 + burst * 8) * scale), pixel(feet.y - 4 * scale), 8 * scale,
+                                  (i % 2 == 0 ? 4.0f : 2.0f) * scale}, Fade(Color{153, 19, 39, 255}, opacity));
             return;
         }
 

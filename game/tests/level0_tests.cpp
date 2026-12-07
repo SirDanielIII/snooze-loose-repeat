@@ -135,9 +135,16 @@ void TestDoorControls()
         for (const char *id : {"garage-door", "doors-trap"}) {
             prepare(level);
             StandAtDoor(level, config, id);
+            const auto position = level.GetPlayer().Position();
             level.Update(0, {.interact = true}, config);
             Check(level.IsDying() && level.GetPlayer().LastDamageSource() == "side-room",
                   "A keyed bait door did not lead to its gas trap");
+            const bool garage = std::string_view(id) == "garage-door";
+            Check(level.Objects().IsActive(garage ? "garage-door-gas" : "side-gas") &&
+                  !level.Objects().IsActive(garage ? "side-gas" : "garage-door-gas") &&
+                  test::Near(level.GetPlayer().Position().x, position.x) &&
+                  test::Near(level.GetPlayer().Position().y, position.y),
+                  "Wrong door teleported the player or revealed gas at the other door");
             level.Update(2.01f, {}, config);
             StandAtDoor(level, config, id);
             level.Update(0, {.interact = true}, config);

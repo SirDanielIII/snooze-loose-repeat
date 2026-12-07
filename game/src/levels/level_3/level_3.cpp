@@ -51,10 +51,10 @@ namespace rage {
                 {.id = "checkpoint-1", .type = ObjectType::Trigger, .collision = CollisionType::Trigger, .position = {1515, 606}, .size = {40, 44}},
                 {.id = "spikes-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {1708, 580}, .size = {1684, 70}}, // thumbtacks; ends at the lecture hall wall
                 {.id = "book-5", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {1655, 560}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
-                {.id = "drop-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
-                {.id = "drop-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
-                {.id = "drop-3", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
-                {.id = "drop-4", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
+                {.id = "drop-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 650}, .falls = true, .assetId = "anvil", .active = false},
+                {.id = "drop-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 650}, .falls = true, .assetId = "anvil", .active = false},
+                {.id = "drop-3", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 650}, .falls = true, .assetId = "anvil", .active = false},
+                {.id = "drop-4", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 650}, .falls = true, .assetId = "anvil", .active = false},
                 {.id = "bird-1", .type = ObjectType::Static, .collision = CollisionType::None, .position = {1935, 580}, .size = {38, 22}, .active = false},
                 {.id = "bird-2", .type = ObjectType::Static, .collision = CollisionType::None, .position = {1933, 389}, .size = {38, 22}, .active = false},
                 {.id = "bird-3", .type = ObjectType::Static, .collision = CollisionType::None, .position = {2115, 440}, .size = {38, 22}, .active = false},
@@ -119,7 +119,6 @@ namespace rage {
         constexpr float fallInterval = 1.1;
         constexpr float fallWarning = 0.8f;
         constexpr float fallObjectSize = 40.0f;
-        constexpr float fallDuration = 610.0f / 700.0f;
         constexpr int fallPoolSize = 3;
         constexpr float firstFallX = 430.0f;
         constexpr float lastFallX = 1450.0f;
@@ -155,6 +154,7 @@ namespace rage {
     }
 
     void Level3::OnReset() {
+        anvilRestSeconds.clear();
         entityPosition = entityStart;
         entityTarget = entityPillarSpot;
         bookTimers.fill(0.0f);
@@ -179,12 +179,37 @@ namespace rage {
         secondsSinceBirdPush = 999.0f;
     }
 
+    void Level3::OnPlayerDeath() {
+        if (secondsSinceBirdPush < 2.0f) birdKilledYou = true;
+        ++deaths;
+        secondsSinceDeath = 0.0f;
+    }
+
+    void Level3::OnRespawn() {
+        anvilRestSeconds.clear();
+        if (ending) {
+            Restart();
+            return;
+        }
+        ResetBooks();
+        ResetFallingObjects();
+        ResetDroppingAnvils();
+        ResetBirds();
+        Level::OnRespawn();
+    }
+
     // Runs every frame.
     void Level3::OnUpdate(float dt, const InputFrame &input) {
         quietSeconds = CanSay() ? quietSeconds + dt : 0.0f;
         secondsSinceBookFell += dt;
         secondsSinceDeath += dt;
         secondsSinceBirdPush += dt;
+        UpdateAnvilFades(dt);
+        const auto body = GetPlayer().Bounds();
+        const auto pillar = Objects().Get("pillar-1")->Bounds();
+        if (GetPlayer().Grounded() && std::abs(body.y + body.height - pillar.y) < 2
+            && body.x < pillar.x + pillar.width && body.x + body.width > pillar.x)
+            DropPunishmentAnvil("I don't think you're supposed to be there.");
         UpdateBooks(dt);
         UpdateFallingObjects(dt);
         UpdateDroppingAnvils(dt);
@@ -373,20 +398,14 @@ namespace rage {
 
     // Phase 1 anvils.
     void Level3::UpdateFallingObjects(float dt) {
-        for (int i = 0; i < fallPoolSize; ++i) {
-            if (fallAge[i] < 0.0f) continue;
-            fallAge[i] += dt;
-            if (fallAge[i] >= fallDuration + 0.15f) {
-                if (GameObject *object = Objects().Get(FallId(i))) object->SetActive(false);
-                fallAge[i] = -1.0f;
-            }
-        }
         if (GetPlayer().Position().x >= phase1End) return;
         fallTimer += dt;
         if (fallTimer < fallInterval) return;
         fallTimer -= fallInterval;
         const int slot = fallIndex % fallPoolSize;
         if (GameObject *object = Objects().Get(FallId(slot))) {
+            if (object->IsActive()) return;
+            anvilRestSeconds.erase(object->Id());
             object->Reset();
             // The first anvil always falls in the same spot, the rest fall
             // in a random spot near you that isn't above a table, chair, book or the pillar.
@@ -402,7 +421,6 @@ namespace rage {
             object->SetPosition({x - fallObjectSize / 2, object->Position().y});
             object->SetActive(true);
             StartObjectFall(FallId(slot));
-            fallAge[slot] = 0.0f;
         }
         ++fallIndex;
     }
@@ -410,7 +428,6 @@ namespace rage {
     void Level3::ResetFallingObjects() {
         fallTimer = 0.0f;
         fallIndex = 0;
-        fallAge.fill(-1.0f);
         for (int i = 0; i < fallPoolSize; ++i) {
             if (GameObject *object = Objects().Get(FallId(i))) object->Reset();
         }
@@ -435,6 +452,7 @@ namespace rage {
                 const int slot = dropNext;
                 dropNext = (dropNext + 1) % dropPoolSize;
                 if (GameObject *anvil = Objects().Get(DropId(slot))) {
+                    anvilRestSeconds.erase(anvil->Id());
                     anvil->Reset();
                     anvil->SetPosition({playerX - 20, playerTop - 420});
                     anvil->SetActive(true);
@@ -447,6 +465,7 @@ namespace rage {
         for (int i = 0; i < dropPoolSize; ++i) {
             GameObject *anvil = Objects().Get(DropId(i));
             if (!anvil || !anvil->IsActive()) continue;
+            if (anvil->State() == "land") continue;
             Vector2 position = anvil->Position();
             const float centre = position.x + 20;
 
@@ -461,7 +480,16 @@ namespace rage {
                 position.x += dropTargetX[i] > centre ? step : -step;
                 anvil->SetPosition(position);
             }
-            if (position.y >= 640) anvil->SetActive(false);
+        }
+    }
+
+    void Level3::UpdateAnvilFades(float dt) {
+        for (const auto& object : Objects().Objects()) {
+            if (object->AssetId() != "anvil" || !object->IsActive() || object->State() != "land") continue;
+            auto& rest = anvilRestSeconds[object->Id()];
+            rest += dt;
+            object->SetOpacity(std::clamp(1 - (rest - 1) / 0.65f, 0.0f, 1.0f));
+            if (rest >= 1.65f) object->SetActive(false);
         }
     }
 
@@ -511,7 +539,7 @@ namespace rage {
             PlaceObject(BirdId(i), box);
 
 
-            if (ScriptContact(BirdId(i) + "-hit", box, CollisionType::Trigger, true, true)) {
+            if (ScriptContact(BirdId(i) + "-hit", box, CollisionType::Trigger, true, true) && !IsInvincible()) {
                 RequestSound("goose_honk");
                 const float direction = playerX < birdPosition[i].x ? -1.0f : 1.0f;
                 MutablePlayer().ApplyKnockback({direction * 320.0f, -180.0f});

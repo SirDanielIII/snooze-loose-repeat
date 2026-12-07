@@ -63,23 +63,23 @@ The 80-pixel fire pillars repeat on a 3.6-second clock. Each grate gives a 0.4-s
 | Middle | 1.25-2.35 seconds |
 | Left | 2.00-3.10 seconds |
 
-The monster wakes when approached. Its first fireball follows a 0.7-second wind-up. Bursts contain three shots 0.28 seconds apart, followed by a 1.8-second pause. Four pooled projectiles travel right at 132 world pixels per second. Their 12 x 12 drawings have forgiving 6 x 6 core hitboxes. They clear after leaving the room, on death and when the garage checkpoint is reached.
+The fireplace and grates keep running throughout the level, including after reaching the garage. The first fireball fires after one second. A repeating five-volley pattern uses single, single, triple, single, triple shots, with 0.18 seconds between burst shots and uneven pauses of 2.2, 3.7, 2.6, 4.1 and 3.1 seconds. Four pooled projectiles travel right at 132 world pixels per second. Their 12 x 12 drawings have forgiving 6 x 6 core hitboxes. They clear after leaving the room or on death. Offscreen fire hazards stay simulated without playing their sound cues.
 
 The monster uses a procedural pixel-art body, glowing eyes, furnace flames and charging/spitting states. There is no fireplace-monster PNG in the supplied branch.
 
 ## Backtracking
 
-Repositioning and returning through the previous room are allowed. The Entity only reacts after two continuous seconds beyond a distant boundary. Returning to safety resets that grace period completely.
+Repositioning within a section is allowed. Retreating into a previous section for 0.15 seconds calls the Entity. Returning to safety resets that grace period.
 
 | Current checkpoint | Entity boundary |
 | --- | --- |
 | Ready beside the bed | x < 96, after entering the hallway |
-| Bathroom | x < 176, deep in the bedroom |
-| Kitchen | No Entity boundary; the vent-retreat anvil remains armed |
-| Living room | x > 816, near the far kitchen counter |
-| Garage | x > 624, past the living room and into the kitchen |
+| Bathroom | x < 344, back in the hallway |
+| Kitchen | x < 752 while still in the vent; the vent-retreat anvil also remains armed |
+| Living room | x > 608, back in the kitchen |
+| Garage | x > 440, about halfway back across the living room |
 
-After the grace period, movement freezes and a large tilted Entity crop covers the canvas, including the HUD. The player vanishes after 0.22 seconds; the overlay clears at 0.38 seconds. There is no Entity death message or corpse. Backtracking for the garage key stays within the allowed area.
+After the grace period, movement freezes and a large tilted Entity crop covers the canvas, including the HUD. The player vanishes and the death sound starts immediately; the overlay clears at 0.65 seconds. There is no Entity death message or corpse. Backtracking for the garage key or returning to the fireplace stays within the allowed area. Garage gas and pipe animation run before the garage checkpoint, so they animate whenever visible. Opening a keyed bait door releases gas and rising particles at that door without moving the player.
 
 ## Checkpoints and saves
 
@@ -96,7 +96,7 @@ The runtime `game.yaml` stores `session.last_level` and `progress.tutorial_check
 
 `debug.unlock_all_levels` controls developer access independently of saves. While enabled, death checkpoints work within the current run, but progression writes are disabled. Check its actual value in `game/resources/config.yaml` when testing saves.
 
-Deaths use the shared two-second interval, then reset the room's objects and local state. A garage retry restores the car roof, light and key, clears the bait doors' gas and relocks every door. The key must be obtained again. Opening trips, Entity vanishes, gas, electric, fire and crush effects remain distinct. Crush blood uses small pixels that fade within about 0.4 seconds; shattered-object fragments expire within about 0.45 seconds instead of lingering through the death pause.
+Deaths use the shared two-second interval, then reset the room's objects and local state. A garage retry restores the car roof, light and key, clears the bait doors' gas and relocks every door. The key must be obtained again. Opening trips, Entity vanishes, gas, electric, fire and crush effects remain distinct. Crush blood keeps moving, starts fading after one second and clears after about 1.6 seconds. A crushing anvil stays grounded until respawn. The vent anvil drops from above the camera through the ceiling instead of appearing beside the player's head. Shattered light fragments expire after about 0.45 seconds.
 
 ## Editing and art handoff
 
@@ -111,7 +111,7 @@ Deaths use the shared two-second interval, then reset the room's objects and loc
 
 All 16 supplied character/furniture PNGs are used; see their IDs, dimensions and placements in the [art guide](ART_ASSETS.md#level-0-supplied-sprites). Complete sprite frames are fitted to authored bounds, preserving transparent padding; collisions are authored separately. Most props and the player use native dimensions, cars use 1.5x dimensions and the second laundry pile uses 2x dimensions. The optional house backdrop spans the current 1280 x 544 world, starting at (-384, -96). Scenery uses no room-name labels, direction text or garage sign; interaction instructions appear in the HUD.
 
-The camera follows the standing visual centre with bounds and pixel snapping. Upstairs framing stays within the house; downstairs framing includes the side exit. `DrawOverlay` runs after the HUD and dialogue so the Entity covers both. Hitbox labels retain a readable canvas size independently of camera zoom.
+The camera follows eight world pixels above the standing visual centre, with matching shifted bounds and pixel snapping. The sleeping and awake opening views match. Upstairs framing stays within the house. Downstairs, the real side door stays hidden until the player reaches the corridor entrance near x = -104 at floor level; the camera then reveals it smoothly. The leaking pipe gas and exposed floor vapour are lethal, while the cars and workbench provide safe cover. `DrawOverlay` runs after the HUD and dialogue so the Entity covers both. Hitbox labels retain a readable canvas size independently of camera zoom.
 
 The `morning_alarm` Audio Data entry loops during the alarm phase, uses the SFX volume and stops on wake-up or pause.
 

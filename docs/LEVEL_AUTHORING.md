@@ -19,7 +19,7 @@ The `LevelDefinition` at the top of each file contains the title, description, i
 
 ## Loading and switching levels
 
-Open **Level Select** from the main or pause menu to load a stage directly for testing. Its preview uses the player-facing `LevelPreviewDescription()` in `ui/menus/menus.cpp`, in Jersey10, above the fixed 16:9 Game Data image slot. `.description` remains the in-game objective and `.plannedContent` is development metadata.
+Open **Level Select** from the main menu to load a stage directly for testing. Its preview uses the player-facing `LevelPreviewDescription()` in `ui/menus/menus.cpp`, in Jersey10, above the fixed 16:9 Game Data image slot. `.description` remains the in-game objective and `.plannedContent` is development metadata. The pause menu instead offers Restart Checkpoint and a confirmed Restart Level; both preserve spent lives. `Level::RestartCheckpoint()` runs the same respawn hook and transient-state cleanup as a completed death animation without recording another death.
 
 `ui/menus/menus.cpp` creates buttons that send a `StartLevel` action with the chosen `LevelId`. `Game::Apply` in `main.cpp` handles that action: it calls `CreateLevel`, replaces the active scene, and enters the Playing screen. `CreateLevel` in `main.cpp` constructs the registered stage class and calls `Reset`.
 

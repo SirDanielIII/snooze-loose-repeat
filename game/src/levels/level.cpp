@@ -47,6 +47,9 @@ namespace rage {
     }
 
     void Level::Restart() {
+        objects.Remove("punishment-anvil");
+        inactivitySeconds = punishmentRestSeconds = 0;
+        punishmentMessage.clear();
         events.Reset();
         player.RecordDamageSource({});
         player.Reset(definition.spawn);
@@ -54,6 +57,7 @@ namespace rage {
         deathEffect.Clear();
         debris.Clear();
         crushingObject.clear();
+        crushingAnvil = false;
         respawnPoint = definition.spawn;
         levelComplete = false;
         openedDoors.clear();
@@ -79,12 +83,36 @@ namespace rage {
         UpdateCamera();
     }
 
+    void Level::RestartCheckpoint() {
+        objects.Remove("punishment-anvil");
+        inactivitySeconds = punishmentRestSeconds = 0;
+        punishmentMessage.clear();
+        deathEffect.Clear();
+        jumpParticles.Clear();
+        debris.Clear();
+        crushingObject.clear();
+        crushingAnvil = false;
+        levelComplete = false;
+        soundRequests.clear();
+        OnRespawn();
+        playerAnimator = {};
+        playerAnimator.SetState("idle");
+        collisions.Reset();
+        scriptCollisions.Reset();
+        scriptBounds.clear();
+        scriptShapes.clear();
+        scriptContacts.clear();
+        previousScriptContacts.clear();
+        trackingPlayerSounds = wasWalkingForSound = false;
+        footstepDistance = 0;
+        RefreshColliders();
+        UpdateCamera();
+        soundRequests.push_back({.action = SoundAction::StopEffects});
+        RequestSound("respawn");
+    }
+
     void Level::Update(float dt, const InputFrame &input, const GameConfig &config) {
         invincible = config.invincible;
-        if (input.resetPlayer) {
-            Reset(config);
-            return;
-        }
         if (!std::isfinite(dt) || dt < 0) return;
         debris.Update(dt);
         elapsedSeconds += dt;
@@ -121,19 +149,19 @@ namespace rage {
                 if (auto *object = objects.Get(crushingObject))
                     object->SetPosition({crushingObjectPosition.x, crushingObjectPosition.y + drop});
             }
-            if (!deathEffect.Slamming()) crushingObject.clear();
+            if (!deathEffect.Slamming()) {
+                if (crushingAnvil) {
+                    if (auto* object = objects.Get(crushingObject)) {
+                        const auto body = player.Bounds();
+                        object->SetPosition({crushingObjectPosition.x, body.y + body.height - object->Size().y});
+                        object->OnBlocked({.grounded = true});
+                    }
+                } else crushingObject.clear();
+            }
             OnDeathUpdate(dt);
             events.Update(true);
             if (deathEffect.Finished() && !OutOfLives(config)) {
-                deathEffect.Clear();
-                crushingObject.clear();
-                OnRespawn();
-                RequestSound("respawn");
-                collisions.Reset();
-                scriptCollisions.Reset();
-                scriptBounds.clear();
-                previousScriptContacts.clear();
-                trackingPlayerSounds = false;
+                RestartCheckpoint();
             }
             UpdateCamera();
             return;
@@ -156,7 +184,7 @@ namespace rage {
         } while (remaining > 0);
         jumpParticles.Update(dt);
         if (const auto feet = player.TakeCrouchJump()) jumpParticles.Emit(*feet);
-        UpdatePlayerAnimation(dt);
+        UpdatePlayerAnimation(dt, playerInput);
         UpdatePlayerSounds(dt);
         scriptShapes.clear();
         scriptContacts.clear();
@@ -173,7 +201,51 @@ namespace rage {
         previousScriptContacts = scriptContacts;
         scriptCollisions.SetColliders(scriptShapes);
         if (!IsDying()) events.Update();
+        if (!IsDying()) UpdatePunishment(dt, input);
         UpdateCamera();
+    }
+
+    void Level::DropPunishmentAnvil(std::string message) {
+        if (IsDying() || invincible || objects.Get("punishment-anvil")) return;
+        const auto body = player.Bounds();
+        const float scale = definition.playerSpriteScale;
+        const Vector2 size{36 * scale, 16 * scale};
+        const float viewTop = camera.target.y - worldViewport.height / (2 * camera.zoom);
+        const Vector2 start{body.x + body.width / 2 - size.x / 2,
+                            std::min(viewTop - size.y - 8, body.y - 160 * scale)};
+        Rectangle landing = body;
+        Vector2 downward{0, 1600};
+        const auto scene = collisions.Slice(1, 1);
+        const auto result = scene.Move(landing, downward, (definition.world.height + 2000) / downward.y);
+        const float floor = result.grounded ? landing.y + landing.height : definition.world.y + definition.world.height;
+        objects.Spawn({.id = "punishment-anvil", .type = ObjectType::Hazard, .collision = CollisionType::Hazard,
+                       .position = start, .size = size, .velocity = {0, 600 * scale},
+                       .range = {0, std::max(1.0f, floor - size.y - start.y)}, .falls = true, .assetId = "anvil"});
+        objects.StartFall("punishment-anvil");
+        punishmentRestSeconds = 0;
+        punishmentMessage = std::move(message);
+    }
+
+    void Level::UpdatePunishment(float dt, const InputFrame &input) {
+        const bool activeInput = input.move != 0 || input.jump || input.duck || input.climb || input.interact || input.face != 0;
+        inactivitySeconds = activeInput || !TrackIdle() || invincible ? 0 : inactivitySeconds + dt;
+        if (inactivitySeconds >= 30) {
+            DropPunishmentAnvil();
+            inactivitySeconds = 0;
+        }
+        if (!punishmentMessage.empty()) {
+            Say({.text = punishmentMessage, .effects = {.holdSeconds = 3, .fadeSeconds = 0.5f}}, DialoguePolicy::Interrupt);
+            punishmentMessage.clear();
+        }
+        if (auto* anvil = objects.Get("punishment-anvil")) {
+            if (anvil->State() != "land") {
+                const auto body = player.Bounds();
+                anvil->SetPosition({body.x + body.width / 2 - anvil->Size().x / 2, anvil->Position().y});
+            } else {
+                punishmentRestSeconds += dt;
+                if (punishmentRestSeconds >= 2.0f) objects.Remove("punishment-anvil");
+            }
+        }
     }
 
     bool Level::ScriptContact(const std::string &id, Rectangle bounds, CollisionType type, bool enabled, bool obstacleSensor) {
@@ -318,11 +390,11 @@ namespace rage {
     void Level::BeginDeath(Vector2 impulse) {
         if (IsDying()) return;
         ++deathCount;
-        const auto kind = player.LastCollision().crushed ? DeathKind::Crush
-            : DeathEffect::FromSource(player.LastDamageSource());
-        const auto *attacker = objects.Get(player.LastDamageSource());
+        auto *attacker = objects.Get(player.LastDamageSource());
         const bool anvil = player.LastDamageSource().find("anvil") != std::string::npos ||
             (attacker && attacker->AssetId() == "anvil");
+        const auto kind = anvil || player.LastCollision().crushed ? DeathKind::Crush
+            : DeathEffect::FromSource(player.LastDamageSource());
         // One death cue per death, regardless of which collision/script caused it.
         if (anvil) RequestSound("death_anvil");
         else switch (DeathEffect::FromSource(player.LastDamageSource())) {
@@ -334,8 +406,9 @@ namespace rage {
         }
         float dropDistance = 0;
         crushingObject.clear();
+        crushingAnvil = false;
         deathPosition = player.Position();
-        if (kind == DeathKind::Crush && !player.Grounded() && attacker &&
+        if (kind == DeathKind::Crush && (anvil || !player.Grounded()) && attacker &&
             (attacker->Falls() || attacker->Velocity().y > 0)) {
             Rectangle ground = player.Bounds();
             Vector2 downward{0, std::max(1600.0f, attacker->Velocity().y)};
@@ -344,6 +417,7 @@ namespace rage {
             if (result.grounded) {
                 dropDistance = std::max(0.0f, ground.y - player.Bounds().y);
                 crushingObject = attacker->Id();
+                crushingAnvil = anvil;
                 crushingObjectPosition = attacker->Position();
                 impulse.y = std::max(1600.0f, attacker->Velocity().y);
             }
@@ -355,6 +429,11 @@ namespace rage {
             impulse.x = player.Velocity().x < 0 || playerFacing == Facing::Left ? -1.0f : 1.0f;
         }
         deathEffect.Start(player.VisualStandingBounds(), kind, impulse, dropDistance);
+        if (crushingAnvil && !deathEffect.Slamming()) {
+            const auto body = player.Bounds();
+            attacker->SetPosition({attacker->Position().x, body.y + body.height - attacker->Size().y});
+            attacker->OnBlocked({.grounded = true});
+        }
         levelComplete = false;
         jumpParticles.Clear();
         lastHealth = player.GetHealth();
@@ -482,10 +561,11 @@ namespace rage {
         lastPlayerSpeed = speed;
     }
 
-    void Level::UpdatePlayerAnimation(float dt) {
+    void Level::UpdatePlayerAnimation(float dt, const InputFrame &input) {
         const auto velocity = player.Velocity();
-        if (velocity.x < 0) playerFacing = Facing::Left;
-        else if (velocity.x > 0) playerFacing = Facing::Right;
+        const float direction = input.face != 0 ? input.face : input.move;
+        if (direction < 0) playerFacing = Facing::Left;
+        else if (direction > 0) playerFacing = Facing::Right;
         if (player.Climbing()) playerAnimator.SetState("climb");
         else if (player.Crouching()) playerAnimator.SetState(velocity.x != 0 ? "crouch_walk" : "crouch");
         else if (!player.Grounded()) playerAnimator.SetState(velocity.y < 0 ? "jump" : "fall");
@@ -542,16 +622,21 @@ namespace rage {
         return {std::round(point.x * camera.zoom) / camera.zoom, std::round(point.y * camera.zoom) / camera.zoom};
     }
 
-    void Level::UpdateCamera() {
+    Vector2 Level::CameraFocus() const {
         const auto body = player.VisualStandingBounds();
+        return {body.x + body.width / 2, body.y + body.height / 2};
+    }
+
+    void Level::UpdateCamera() {
+        const auto focus = CameraFocus();
         const auto world = CameraRegion();
         auto follow = [](float target, float start, float length, float halfView) {
             if (length <= halfView * 2) return start + length / 2;
             return std::clamp(target, start + halfView, start + length - halfView);
         };
         camera.target = SnapToPixels({
-            follow(body.x + body.width / 2, world.x, world.width, worldViewport.width / (2 * camera.zoom)),
-            follow(body.y + body.height / 2, world.y, world.height, worldViewport.height / (2 * camera.zoom))
+            follow(focus.x, world.x, world.width, worldViewport.width / (2 * camera.zoom)),
+            follow(focus.y, world.y, world.height, worldViewport.height / (2 * camera.zoom))
         });
     }
 

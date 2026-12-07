@@ -86,9 +86,7 @@ namespace rage {
         const auto *patrol = std::get_if<PatrolFlight>(&flight);
         if (!patrol || attackCooldown > 0) return false;
         attackCooldown = 1;
-        swooping = false;
-        bounds.y = patrol->position.y;
-        animator.SetState("fly");
+        // Keep following the current swoop; a hit must not teleport the bird home.
         return true;
     }
 

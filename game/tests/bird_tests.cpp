@@ -92,8 +92,9 @@ void TestSwoopsAndAttacks() {
     bird.Update(0.2f, 4.4f, nearby);
     Check(bird.Animation().State() == "swoop", "Bird did not rearm its swoop");
     Check(!bird.TryAttack(distantPlayer), "Bird hit a distant player");
-    Check(bird.TryAttack(bird.Bounds()) && bird.Bounds().y == 100 && bird.Animation().State() == "fly",
-          "Patrol attack did not cancel the swoop and return home");
+    const auto impactBounds = bird.Bounds();
+    Check(bird.TryAttack(bird.Bounds()) && bird.Bounds().y == impactBounds.y && bird.Animation().State() == "swoop",
+          "Patrol attack teleported the bird out of its flight path");
     Check(!bird.TryAttack(nearby), "Patrol attack ignored its per-bird cooldown");
     bird.Update(0.9f, 5.3f, distantPlayer);
     Check(!bird.TryAttack(nearby), "Patrol bird attacked again before one second");
@@ -106,6 +107,65 @@ void TestSwoopsAndAttacks() {
 
     Bird other(PatrolFlight{{100, 100}, 0, 0, 1000, 0});
     Check(other.TryAttack(nearby), "Bird instances shared their attack cooldown");
+    for (const float phase : {0.1f, 0.25f, 0.4f, 0.6f}) {
+        Bird swoop(PatrolFlight{{100, 100}, 0, 0, 1000, 0});
+        swoop.Update(phase, phase, nearby);
+        const auto before = swoop.Bounds();
+        Check(swoop.TryAttack(before) && Near(swoop.Bounds().y, before.y), "Hit teleported a swooping bird");
+        swoop.Update(1.0f / 144, phase + 1.0f / 144, distantPlayer);
+        Check(std::abs(swoop.Bounds().y - before.y) < 3, "Bird teleported on the frame after impact");
+    }
+}
+
+void TestBirdKnockback() {
+    for (const int fps : {30, 60, 144}) {
+        GameConfig config;
+        config.gravity = 0;
+        for (const float stamina : {1.0f, 0.1f, 0.0f}) {
+            Player player;
+            player.Reset({300, 100}, config);
+            player.SetStaminaPercent(stamina);
+            player.ApplyKnockback({420, -280});
+            CollisionSystem scene;
+            for (int i = 0; i < static_cast<int>(0.25f * fps); ++i) {
+                player.Update(1.0f / fps, {.move = -1, .climb = true}, config, scene);
+                Check(Near(player.Velocity().x, 420) && Near(player.Velocity().y, -280) && !player.Climbing(),
+                      "Low stamina, counter-strafing or climbing weakened bird knockback");
+            }
+        }
+    }
+    CollisionSystem scene;
+    const Rectangle bird{330, 100, 38, 22};
+    scene.SetColliders({{.id = "patrol-bird", .bounds = bird, .previous = bird,
+                         .type = CollisionType::Trigger, .obstacleSensor = true}});
+    Rectangle player{300, 100, 30, 44};
+    Check(!scene.SnapToWall(player, 4), "A bird sensor could be climbed like a wall");
+}
+
+void TestBirdImmunity() {
+    for (const auto id : {LevelId::Level1, LevelId::Level2}) {
+        for (const bool invincible : {false, true}) {
+            GameConfig config;
+            config.invincible = invincible;
+            auto level = CreateLevel(id, config);
+            auto& player = const_cast<Player&>(level->GetPlayer());
+            if (id == LevelId::Level2) player.Reset({250, 1200}, config);
+            else {
+                Bird bird(PoleFlight{{3240, 1120}, 2.2f, 0.4f});
+                bird.Update(1.0f / 60, 1.0f / 60, distantPlayer);
+                player.Reset({bird.Bounds().x, bird.Bounds().y}, config);
+            }
+            player.SetStaminaPercent(0);
+            level->Update(1.0f / 60, {.climb = true}, config);
+            Check(!player.Climbing(), "Bird contact let the player climb a bird");
+            if (invincible)
+                Check(player.Velocity().x == 0 && player.Velocity().y >= 0,
+                      "Invincibility did not block a bird smack");
+            else
+                Check(std::abs(player.Velocity().x) >= 390 && player.Velocity().y <= -280,
+                      "A live bird hit lost its full force at zero stamina");
+        }
+    }
 }
 
 bool Same(Color a, Color b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
@@ -115,6 +175,8 @@ void TestBirds() {
     TestPoleFlight();
     TestPatrolFlight();
     TestSwoopsAndAttacks();
+    TestBirdKnockback();
+    TestBirdImmunity();
     std::cout << "PASS: shared birds, pole loops, patrol bounds, swoops, attack cooldowns and restart\n";
 }
 

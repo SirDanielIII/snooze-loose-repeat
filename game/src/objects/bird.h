@@ -32,7 +32,7 @@ namespace rage {
 
         void Reset();
         void Update(float dt, float levelSeconds, Rectangle playerBounds);
-        // Patrol birds end their swoop on contact and can hit again after one second.
+        // Patrol birds continue their flight on contact and rearm after one second.
         bool TryAttack(Rectangle playerBounds);
         bool OnContact(); // Response after shared collision detection.
         void SubmitSprites(RenderQueue &queue, const AssetManager &assets, float pixelsPerUnit) const;

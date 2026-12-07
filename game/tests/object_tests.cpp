@@ -237,7 +237,7 @@ void TestLevelIntegration() {
     Check(scene.IsComplete(), "Level exit did not complete the level");
 
     // Restart clears completion, respawn and object state.
-    scene.Update(0, {.resetPlayer = true}, config);
+    scene.Reset(config);
     Check(!scene.IsComplete() && scene.RespawnPoint().x == definition.spawn.x,
           "Level reset did not clear completion and respawn");
 }

@@ -103,9 +103,9 @@ CMake stages `game/resources/` on every build of the game target, including asse
 
 Each frame captures input, limits `dt` to 0-0.1 seconds, updates the current screen, applies audio/FPS changes, saves pending settings and draws.
 
-Scene updates run dialogue, shared object/player physics substeps and contact handling, player animation/audio, the stage's `OnUpdate`, scripted contact/event processing, then camera follow. Pause and Settings suspend this sequence. R/Restart resets the player, opening dialogue and elapsed time, then calls `OnReset`. Desktop focus loss pauses play.
+Scene updates run dialogue, shared object/player physics substeps and contact handling, player animation/audio, the stage's `OnUpdate`, scripted contact/event processing, then camera follow. Pause and Settings suspend this sequence. The pause menu contains Resume, Restart Checkpoint, Restart Level, Settings and Main Menu in that order. Restart Checkpoint uses the level's respawn behavior without spending a life. Restart Level asks for confirmation, warns that previously lost lives will not be restored, then resets the player, opening dialogue and elapsed time through `OnReset`. Desktop focus loss pauses play.
 
-Camera tracking directly follows the player's standing visual centre, clamped to `CameraRegion()` and snapped to pixels. Level 0 narrows upstairs framing to the house and includes the side corridor downstairs. There are no jump modes, look-ahead or tracking delays. Camera zoom comes from the level definition.
+Camera tracking follows `CameraFocus()`, clamped to `CameraRegion()` and snapped to pixels. Level 0 lifts the view eight world pixels and hides the side corridor until the player reaches its entrance. Level 1 starts its chicken sequence at the road checkpoint at x = 2700, after passing the chicken. It holds the player facing the chicken, pans to the crash, then pans back and turns the player right before restoring control. The backtracking chicken attack stays disabled until this checkpoint is reached. Camera zoom comes from the level definition.
 
 Define scripted events in the stage's events file. Use `OnReset` to restore stage state and `OnUpdate` to track values the events need, such as time spent standing still. See [LEVEL_AUTHORING.md](LEVEL_AUTHORING.md).
 
@@ -138,10 +138,18 @@ Up/Down navigation is spatial: it moves to the nearest item in that direction, p
 | Fullscreen (desktop) | F11 or Alt+Enter |
 | Pause | Esc/P |
 | Dialogue | Enter to reveal; T to replay, when enabled |
-| Restart | R or Restart |
+| Interact | E |
+| Restart checkpoint | Restart Checkpoint in the pause menu |
+| Restart level | Restart Level in the pause menu, then confirm |
 | Sliders | Drag, Left/Right or A/D, Home/End |
 
 ## Movement and dialogue
+
+In Level 1, crossing above the rainbow pole stops horizontal motion while normal gravity brings the player onto the slide. The slide exit saves the campus checkpoint. The final doorway anvil returns the player to the latest checkpoint and resets the anvil for another attempt. Road cars fade away as they enter the left underpass.
+
+Bird hits preserve their full launch velocity for 0.35 seconds regardless of stamina, crouching or opposing input; climbing cannot cancel that launch. Invincibility blocks bird responses in every level. Bird contacts are non-solid sensors and cannot be climbed. Level 2 birds continue their current swoop after impact without resetting to patrol height.
+
+Thirty seconds without gameplay input drops an anvil over the player. Paused menus, forced sequences and the ending do not advance this timer. The inaccessible pockets outside Level 2's lampposts and the top of Level 3's textbook pillar also trigger an anvil with the Entity line "I don't think you're supposed to be there." Level 3 anvils remain grounded for one second and then fade over 0.65 seconds. Respawning clears these temporary hazards.
 
 The player uses seconds and substeps of at most 1/120 second. Objects and the player share those steps. `engine/collision/collision_system.*` resolves swept AABBs, including relative object movement, platform carrying, overlap recovery and crush reporting. Ground support is checked before jump input, including immediately after spawn/reset. Level boundaries are explicit colliders; the bottom is a kill zone rather than a clamp. See the collision authoring notes in [LEVEL_AUTHORING.md](LEVEL_AUTHORING.md).
 

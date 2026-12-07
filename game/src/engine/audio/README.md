@@ -105,16 +105,21 @@ RequestSound("level1_slide");
 
 For example, inside the event that reacts to `"level1.slide_started"`. Unknown IDs or IDs with no file yet are silent and logged once.
 
-`RequestSound("spawn_speedy_car", 1.0f, -1.0f)` fades in for one second, then
+`RequestSound("spawn_speedy_car", 0.15f, -1.0f)` fades in briefly, then
 fades out through the rest of the clip. Sound requests carry the envelope through
 the game handler; outgoing level cues survive level transitions. The green car
-requests its cue about one second before its projected pass by the player, using
-the car's distance and closing speed, so the volume peaks as it passes.
+requests its cue about 1.75 seconds before its projected pass by the player, using
+the car's distance and closing speed, so the warning is audible well before it arrives.
 
 The optional fourth argument limits duration. Electric deaths use
 `RequestSound("death_electric", 0, 0.15f, 1.5f)` to fade quickly at the end of a
 maximum 1.5-second cue. `death_anvil` uses `sfx/player/death_anvil.mp3` only when
 an anvil kills the player; a falling anvil alone is silent.
+
+The Level 0 Entity cue starts in the same frame as the scare and death. At respawn,
+the level queues `SoundAction::StopEffects` before the new `respawn` cue. GameWindow
+uses `AudioManager::StopEffects()` to stop all old one-shots and scene loops while
+retaining music and loaded audio. The new scene then starts its own loops again.
 
 For scene-owned loops, override `SceneSounds()` and return `{id, volume, fadeSeconds}`
 entries. Level 1 uses a 360-world-pixel range and 0.2-second smoothing for ordinary

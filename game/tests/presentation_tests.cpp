@@ -273,7 +273,7 @@ void TestMenuRendering(Resources& resources)
         std::vector<Rectangle> pauseButtons;
         for (const auto &item : game.Navigation().Items())
             if (const auto *button = std::get_if<Button>(&item)) pauseButtons.push_back(button->bounds);
-        for (const auto action : {ActionKind::OpenLevels, ActionKind::MainMenu}) {
+        for (const auto action : {ActionKind::RestartLevel, ActionKind::MainMenu}) {
             game.Update(0, ClickAction(game, action));
             const test::TestRenderTarget target;
             BeginTextureMode(target.target);

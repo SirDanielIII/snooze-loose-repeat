@@ -29,11 +29,13 @@ namespace rage {
         void OnPlayerDeath() override;
         void OnRespawn() override { ResumeAt(checkpoint); }
         bool SimulatePlayer() const override { return phase == Phase::Exploring; }
+        bool TrackIdle() const override { return phase != Phase::Jumpscare; }
         bool ShowPlayer() const override { return phase != Phase::Sleeping && phase != Phase::Alarm; }
         bool RecoveringStamina() const override { return phase == Phase::Recovering; }
         GameConfig PlayerTuning(const GameConfig &config) const override;
         InputFrame PlayerControls(const InputFrame &input) const override;
         Rectangle CameraRegion() const override;
+        Vector2 CameraFocus() const override;
         void DrawWorld(const Resources &resources) const override;
         void DrawHud(const Resources &resources) const override;
         void DrawOverlay(const Resources &resources) const override;
@@ -50,10 +52,10 @@ namespace rage {
         void StartEntityScare();
 
         static constexpr int wakePresses = 8;
+        static constexpr float cameraLift = 8;
         static constexpr float garageOpeningSeconds = 0.55f;
-        static constexpr float entityKillDelay = 0.22f;
-        static constexpr float entityScareSeconds = 0.38f;
-        static constexpr float backtrackGrace = 2.0f;
+        static constexpr float entityScareSeconds = 0.65f;
+        static constexpr float backtrackGrace = 0.15f;
         static constexpr std::array fireballIds{"fireball-0", "fireball-1", "fireball-2", "fireball-3"};
         Phase phase = Phase::Sleeping;
         TutorialCheckpoint checkpoint = TutorialCheckpoint::Bed;
@@ -68,7 +70,8 @@ namespace rage {
         bool ventTrapDropped = false;
         bool enteredVent = false;
         bool roofBroken = false;
-        bool monsterAwake = false;
+        bool exitRoomRevealed = false;
+        float exitRevealProgress = 0;
         HudEntrance wakePrompt;
         std::string notification;
         float notificationUntil = 0;
@@ -79,6 +82,7 @@ namespace rage {
         float fireballCooldown = 0;
         float lastFireballAt = -1;
         int fireballInBurst = 0;
+        int fireballVolley = 0;
         float backtrackSeconds = 0;
         float hallLightDropsAt = 0;
         float kitchenLightDropsAt = 0;

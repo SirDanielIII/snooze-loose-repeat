@@ -37,6 +37,21 @@ namespace rage {
             return h * 0x5bd1e995u;
         }
 
+        void DrawGasVapor(Rectangle bounds, float time, bool floorGas)
+        {
+            const float height = std::max(24.0f, bounds.height);
+            for (int i = 0; i < 42; ++i) {
+                const float age = std::fmod(time * 0.45f + (Hash(i, 3) % 1000) / 1000.0f, 1.0f);
+                const float x = bounds.x + (Hash(i, 9) % 1000) / 1000.0f * bounds.width;
+                const float y = bounds.y + bounds.height - age * height;
+                const float size = 2 + (Hash(i, 13) % 4);
+                if (floorGas && ((x + size > 64 && x < 136) || (x + size > 152 && x < 224)
+                                 || (x + size > 232 && x < 264))) continue;
+                const Color color = Fade(Color{164, 193, 100, 255}, (1 - age) * 0.55f);
+                DrawRectangleRec({std::round(x + std::sin(time * 1.5f + i) * 2), std::round(y), size, size}, color);
+            }
+        }
+
         void DrawWater(const AssetManager &assets, const AnimationData &water, WaterStrip s, float floorY, float time)
         {
             const float tw = static_cast<float>(water.frameWidth), th = static_cast<float>(water.frameHeight);
@@ -132,7 +147,7 @@ namespace rage {
                     const float lead = start - fireClock; // seconds until it lights
                     int frame = 0;
                     if (object->IsActive()) frame = 4;
-                    else if (checkpoint == TutorialCheckpoint::LivingRoom && lead > 0 && lead <= 0.4f)
+                    else if (lead > 0 && lead <= 0.4f)
                         frame = lead > 0.15f ? 1 : lead > 0.075f ? 2 : 3;
                     const auto b = object->Bounds();
                     queue.SubmitFitted(assets, *flame, frame, {b.x + b.width / 2 - 16, b.y, 32, 80}, Facing::None, Camera().zoom);
@@ -140,6 +155,11 @@ namespace rage {
                 }
             }
             if (!object->IsActive() || !object->IsVisible()) continue;
+            if (object->Id() == "gas" || object->Id() == "side-gas" || object->Id() == "garage-door-gas") {
+                queue.Submit(Layer::Foreground, [bounds = object->Bounds(), time = ElapsedSeconds(), floorGas = object->Id() == "gas"] {
+                    DrawGasVapor(bounds, time, floorGas);
+                });
+            }
             // Water: the hall leak runs into the bathroom water; both share one tile grid.
             if (const auto *water = assets.Find("house_water", "")) {
                 const auto &id = object->Id();
@@ -283,7 +303,7 @@ namespace rage {
         });
         for (const char *id : {"water-bath", "water-kitchen", "hall-leak"})
             SetStandIn(id, [this, live = std::string_view(id) != "hall-leak"](Rectangle b) { Liquid(b, {70, 162, 199, 255}, ElapsedSeconds(), live); });
-        for (const char *id : {"gas", "side-gas"})
+        for (const char *id : {"gas", "side-gas", "garage-door-gas"})
             SetStandIn(id, [this](Rectangle b) { Liquid(b, {149, 169, 85, 255}, ElapsedSeconds()); });
         SetStandIn("gas-line", [this](Rectangle b) {
             Block({b.x, b.y, b.width, 4}, porcelain);
@@ -431,7 +451,7 @@ namespace rage {
         const auto pilot = [&](const char *id, float start) {
             const auto b = Objects().Get(id)->Bounds();
             DrawRectangleRec({b.x - 2, 412, b.width + 4, 4},
-                checkpoint == TutorialCheckpoint::LivingRoom && fireClock >= start - 0.4f && fireClock < start ? brass : ink);
+                fireClock >= start - 0.4f && fireClock < start ? brass : ink);
         };
         pilot("fire-pillar-a", 0.5f); pilot("fire-pillar-b", 1.25f); pilot("fire-pillar-c", 2.0f);
         // A visible cable ties the toaster to the electrified flood.

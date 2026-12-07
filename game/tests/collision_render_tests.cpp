@@ -68,10 +68,10 @@ void TestDeathParticleRendering()
     effect.Update(0.04f);
     test::Check(renderPixels() > 0, "Small blood particles were not rendered");
     effect.Update(0.46f);
-    test::Check(renderPixels() == 0 && effect.Active(), "Blood remains visible during the death pause");
+    test::Check(renderPixels() > 0 && effect.Active(), "Crush blood vanished before respawn");
     effect.Start({400, 400, 16, 32}, DeathKind::Vanish, {});
     test::Check(renderPixels() == 0, "Entity kill did not erase the player immediately");
-    std::cout << "PASS: blood fades before the death pause ends and Entity kills render no corpse\n";
+    std::cout << "PASS: crushed players leave blood through the death pause and Entity kills render no corpse\n";
 }
 
 void TestLevel0ScareRendering()
@@ -117,7 +117,7 @@ void TestLevel0ScareRendering()
     test::Check(highlights > 100, "Screen scare is missing the enlarged Entity sprite");
     level.Update(0.25f, {}, config);
     test::Check(level.IsDying() && level.Dialogue().VisibleText().empty(), "Scare did not silently kill after showing the sprite");
-    level.Update(0.2f, {}, config);
+    level.Update(0.45f, {}, config);
     Image gone = render();
     const auto pixel = GetImageColor(gone, 0, 0);
     UnloadImage(gone);

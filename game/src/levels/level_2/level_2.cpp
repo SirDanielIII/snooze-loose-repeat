@@ -132,10 +132,17 @@ namespace rage {
     void Level2::OnUpdate(float dt, const InputFrame &) {
         if (!std::isfinite(dt) || dt <= 0.0f) return;
         const Rectangle playerBounds = GetPlayer().Bounds();
+        const auto leftPost = Objects().Get("lamppost-1")->Bounds();
+        const auto rightPost = Objects().Get("lamppost-2")->Bounds();
+        const bool leftPocket = playerBounds.x + playerBounds.width <= leftPost.x && playerBounds.y > leftPost.y;
+        const bool rightPocket = playerBounds.x >= rightPost.x + rightPost.width && playerBounds.y > rightPost.y;
+        if (leftPocket || rightPocket)
+            DropPunishmentAnvil("I don't think you're supposed to be there.");
         for (auto& bird : birds) {
             bird.Update(dt, ElapsedSeconds(), playerBounds);
             const Rectangle bounds = bird.Bounds();
-            if (ScriptContact("patrol-bird-" + std::to_string(&bird - birds.data()), bounds, CollisionType::Trigger, true, true) && bird.OnContact()) {
+            if (ScriptContact("patrol-bird-" + std::to_string(&bird - birds.data()), bounds, CollisionType::Trigger, true, true)
+                && !IsInvincible() && !IsDying() && bird.OnContact()) {
                 RequestSound("goose_honk");
                 const float playerCenter = playerBounds.x + playerBounds.width / 2.0f;
                 const float birdCenter = bounds.x + bounds.width / 2.0f;

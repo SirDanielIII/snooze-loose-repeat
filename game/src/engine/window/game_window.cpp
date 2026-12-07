@@ -48,25 +48,39 @@ namespace rage {
 
     void GameWindow::ApplyFullscreenPreference() {
 #if !defined(PLATFORM_WEB)
-        if (config.values.fullscreen == IsWindowFullscreen()) return;
+        if (config.values.fullscreen == fullscreenApplied) return;
         const bool entering = config.values.fullscreen;
         if (entering) {
             restoreMaximized = IsWindowMaximized();
-            // Let raylib remember the restored window rectangle, not the maximized one.
+            // Save the restored window rectangle before covering the desktop.
             if (restoreMaximized) {
                 RestoreWindow();
                 PollInputEvents();
             }
+            windowedPosition = GetWindowPosition();
+            windowedSize = {static_cast<float>(GetScreenWidth()), static_cast<float>(GetScreenHeight())};
+#if defined(RAGE_DESKTOP_GLFW)
+            glfwSetWindowAspectRatio(glfwGetCurrentContext(), GLFW_DONT_CARE, GLFW_DONT_CARE);
+#endif
+            // Keep a normal desktop window so Alt+Tab can put other applications above it.
+            const int monitor = GetCurrentMonitor();
+            const auto origin = GetMonitorPosition(monitor);
+            SetWindowState(FLAG_WINDOW_UNDECORATED);
+            SetWindowSize(GetMonitorWidth(monitor), GetMonitorHeight(monitor));
+            SetWindowPosition(static_cast<int>(origin.x), static_cast<int>(origin.y));
+        } else {
+            ClearWindowState(FLAG_WINDOW_UNDECORATED);
+            SetWindowSize(static_cast<int>(windowedSize.x), static_cast<int>(windowedSize.y));
+            SetWindowPosition(static_cast<int>(windowedPosition.x), static_cast<int>(windowedPosition.y));
+#if defined(RAGE_DESKTOP_GLFW)
+            glfwSetWindowAspectRatio(glfwGetCurrentContext(), canvasWidth, canvasHeight);
+#endif
+            if (restoreMaximized) {
+                MaximizeWindow();
+                restoreMaximized = false;
+            }
         }
-        ToggleFullscreen(); // Raylib selects the current monitor's native video mode.
-        if (!IsWindowFullscreen() && restoreMaximized) {
-            MaximizeWindow();
-            restoreMaximized = false;
-        }
-        if (config.values.fullscreen != IsWindowFullscreen()) {
-            TraceLog(LOG_WARNING, "WINDOW: Fullscreen transition failed");
-            game.SetFullscreenPreference(IsWindowFullscreen());
-        }
+        fullscreenApplied = entering;
 #endif
     }
 
@@ -99,10 +113,12 @@ namespace rage {
         const auto music = game.MusicTrack();
         if (music.empty()) audio.StopMusic(0);
         else audio.PlayMusic(music);
+        for (const auto &request: game.TakeSoundRequests()) {
+            if (request.action == SoundAction::StopEffects) audio.StopEffects();
+            else audio.Play(request.id, request.fadeInSeconds, request.fadeOutSeconds, request.maxSeconds, request.fullVolume);
+        }
         audio.SetSceneSounds(game.HasVisibleWorld() && !game.ActiveLevel()->IsDying()
             ? game.ActiveLevel()->SceneSounds() : std::vector<SceneSound>{});
-        for (const auto &request: game.TakeSoundRequests())
-            audio.Play(request.id, request.fadeInSeconds, request.fadeOutSeconds, request.maxSeconds, request.fullVolume);
         audio.Update(delta);
         if (game.TakeSaveDirty() && !smokeTest) gameSavePending = true;
         if (gameSavePending) {

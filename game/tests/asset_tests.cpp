@@ -194,6 +194,12 @@ void TestPlayerAnimationState()
     Check(level->PlayerAnimator().State() == "idle" && level->PlayerFacing() == Facing::Right, "Player animation did not reset");
     level->Update(0.1f, {.move = -1}, config);
     Check(level->PlayerAnimator().State() == "walk" && level->PlayerFacing() == Facing::Left, "Walking left did not select walk/left");
+    const float speedBeforeTurn = level->GetPlayer().Velocity().x;
+    level->Update(1.0f / 1000, {.move = 1}, config);
+    Check(speedBeforeTurn < 0 && level->GetPlayer().Velocity().x < 0 && level->PlayerFacing() == Facing::Right,
+          "A brief opposite press waited for momentum to reverse before turning");
+    level->Update(1.0f / 1000, {.face = -1}, config);
+    Check(level->PlayerFacing() == Facing::Left, "A directional press with neutral movement did not turn");
     // Releasing movement should preserve facing while slowing down.
     level->Update(0.1f, {}, config);
     Check(level->PlayerFacing() == Facing::Left,
