@@ -16,6 +16,9 @@ namespace rage {
         // Default jumps reach about 96 px, or 138 px from crouch for taller ledges.
         // Movement tuning lives in config.yaml; wall climbing is exclusive to Level 2.
         constexpr float floorY = 1480.0f;
+        constexpr Rectangle campusSidewalk{6880, floorY, 670, 120};
+        constexpr float campusEdgeWidth = 80.0f;
+        constexpr float campusEdgeWait = 5.0f;
         constexpr float collisionGraceSeconds = 0.35f;
         constexpr float roadStart = 580.0f;
         // Traffic enters the visible road at the right portal and descends
@@ -791,7 +794,6 @@ namespace rage {
             }
             // The rainbow and the campus.
             add("rainbow-slide", SlideArea());
-            add("campus-path", {6880, floorY, 670, 120});
             add("lecture-hall", {7190, 1245, 360, floorY - 1245});
             add("anvil", {7240, 1200, 124, 44}, false);
             return objects;
@@ -859,7 +861,7 @@ namespace rage {
                 CloudPlatform("cloud-lower-6", {6240, 810, 195, 22}),
                 CloudPlatform("cloud-lower-7", {6510, 855, 145, 22}),
                 CloudPlatform("rainbow-entrance", rainbowEntrance),
-                SolidPlatform("campus-sidewalk", {6880, floorY, 670, 120}, ""),
+                SolidPlatform("campus-sidewalk", campusSidewalk, ""),
                 {.id = anvilId, .type = ObjectType::Moving, .collision = CollisionType::None,
                  .position = {7240, 1200}, .size = {124, 44}, .velocity = {0, 660},
                  .range = {0, floorY - 44 - 1200}, .falls = true, .active = false},
@@ -914,6 +916,8 @@ namespace rage {
         timer.Reset();
         nextHazardId = 1;
         ResetTraffic();
+        campusChickenAttack = campusChickenPushed = diedToChicken = false;
+        campusEdgeSeconds = 0.0f;
         for (auto& bird : birds) bird.Reset();
         ResetStars();
         pigs.clear();
@@ -972,7 +976,11 @@ namespace rage {
                 "Bro just got yeeted.",
                 "WATCH WHERE YOU'RE GOING!"
             });
+        } else if (source == "chicken-campus") {
+            line = diedToChicken ? "WHERE DOES THIS CHICKEN COME FROM" : "WHERE DID THIS CHICKEN COME FROM";
+            diedToChicken = true;
         } else if (source == "chicken-return") {
+            diedToChicken = true;
             line = RandomDialogue({
                 "Guess we know why the chicken crossed the road.",
                 "I think the chicken wants us to keep moving forward.",
@@ -1091,6 +1099,8 @@ namespace rage {
         MutablePlayer().Reset(checkpoint);
         furthestRoadX = std::min(checkpoint.x, tunnelEntranceX);
         chickenRamming = chickenAttackUsed = false;
+        campusChickenAttack = campusChickenPushed = false;
+        campusEdgeSeconds = 0.0f;
         collisionCooldown = collisionGraceSeconds;
         ResetStars();
         pigs.clear();
@@ -1202,7 +1212,10 @@ namespace rage {
                 ActivateObject(exitId);
             }
         }
-        if (ScriptContact("campus-fall", {0, 1564, 7550, 1000})) Hit();
+        if (ScriptContact("campus-fall", {0, 1564, 7550, 1000})) {
+            if (campusChickenPushed) Die("chicken-campus");
+            else Hit();
+        }
     }
 
     void Level1::OnUpdate(float dt, const InputFrame& input) {
@@ -1250,9 +1263,9 @@ namespace rage {
         const bool chickenFlyingAway = crashView == CrashView::ChickenFlyingAway;
         auto chickenBounds = ChickenBounds(chickenX);
         if (chickenFlyingAway) chickenBounds.y -= 90.0f * crashViewSeconds;
-        show("chicken", chickenRamming || chickenFlyingAway || (!pileupSettled && !chickenAttackUsed),
+        show("chicken", chickenRamming || chickenFlyingAway || (!slideFinished && !pileupSettled && !chickenAttackUsed),
              chickenRamming ? chickenRam : chickenBounds);
-        Objects().Get("chicken")->SetFacing(chickenRamming ? Facing::Right : Facing::Left);
+        Objects().Get("chicken")->SetFacing(chickenRamming && !campusChickenAttack ? Facing::Right : Facing::Left);
         show("sign-chicken", !pileupSettled && pileupStarted && !crashImpact, ChickenSignBounds(chickenX));
         for (std::size_t k = 0; k < ScrapPieces().size(); ++k) {
             float progress = 0;
@@ -1456,7 +1469,7 @@ namespace rage {
 
     InputFrame Level1::PlayerControls(const InputFrame& input) const {
         if (crashView == CrashView::Approaching) return {.move = WalkToward(checkpoint.x)};
-        if (!SimulatePlayer()) return {};
+        if (!SimulatePlayer() || campusChickenPushed) return {};
         if (!catchingRainbow) return input;
         InputFrame falling{};
         falling.face = input.face;
@@ -1551,6 +1564,37 @@ namespace rage {
 
     void Level1::UpdateChicken(float dt) {
         const auto player = GetPlayer().Bounds();
+        if (slideFinished) {
+            // The left edge of the campus platform overlooks the void. Count only
+            // consecutive grounded time in this strip, not time spent elsewhere.
+            const auto sidewalk = Objects().Get("campus-sidewalk")->CollisionBounds();
+            if (!campusChickenAttack && !IsDying()) {
+                const float centre = player.x + player.width / 2;
+                const bool atEdge = GetPlayer().Grounded() &&
+                    std::abs(player.y + player.height - sidewalk.y) < 1.0f &&
+                    centre >= sidewalk.x - player.width / 2 && centre <= sidewalk.x + campusEdgeWidth;
+                campusEdgeSeconds = atEdge ? campusEdgeSeconds + dt : 0.0f;
+                if (campusEdgeSeconds + 0.0001f >= campusEdgeWait) {
+                    campusChickenAttack = chickenRamming = true;
+                    const float halfView = worldViewport.width / (2 * Camera().zoom);
+                    chickenRam = {std::max(Camera().target.x + halfView, player.x + player.width) + 80,
+                                  player.y + player.height / 2 - 26, 64, 52};
+                    RequestSound("goose_honk");
+                }
+            }
+            if (!campusChickenAttack || !chickenRamming) return;
+            chickenRam.x -= 1450 * dt;
+            if (!IsDying() && !campusChickenPushed)
+                chickenRam.y = player.y + player.height / 2 - chickenRam.height / 2;
+            if (ScriptContact("chicken-campus", chickenRam, CollisionType::Trigger) &&
+                !IsInvincible() && !campusChickenPushed) {
+                // Keep the player alive until they actually fall into the void.
+                campusChickenPushed = true;
+                MutablePlayer().ApplyKnockback({-900.0f, -80.0f});
+            }
+            if (chickenRam.x + chickenRam.width < sidewalk.x - 500) chickenRamming = false;
+            return;
+        }
         if (!IsDying()) {
             furthestRoadX = std::max(furthestRoadX, std::min(player.x, tunnelEntranceX));
             const bool onRoad = player.x >= roadStart && player.x < tunnelEntranceX - 160
@@ -1728,11 +1772,22 @@ namespace rage {
                 }
                 if (drawn) continue;
             }
+            if (object->Id() == "campus-sidewalk" && object->IsActive() && object->IsVisible()) {
+                const auto* sprite = resources.Assets().Find(object->AssetId(), "");
+                if (sprite && resources.Assets().HasTexture(*sprite)) {
+                    const auto bounds = object->CollisionBounds();
+                    queue.Submit(sprite->layer, [&resources, sprite, bounds] {
+                        resources.Assets().DrawFrameSlice(*sprite, 0,
+                            {0, 0, static_cast<float>(sprite->frameWidth), static_cast<float>(sprite->frameHeight)}, bounds);
+                    });
+                    continue;
+                }
+            }
             if (object->Id() == "chicken" && object->IsActive() && object->IsVisible()) {
                 if (const auto* sprite = resources.Assets().Find("chicken", "")) {
                     // Native 16px art must fill the ground-aligned box instead of floating at its centre.
                     queue.SubmitFitted(resources.Assets(), *sprite, FrameAt(*sprite, ElapsedSeconds()),
-                                       object->Bounds(), chickenRamming ? Facing::Right : Facing::Left, Camera().zoom);
+                                       object->Bounds(), chickenRamming && !campusChickenAttack ? Facing::Right : Facing::Left, Camera().zoom);
                     continue;
                 }
             }
@@ -1852,7 +1907,7 @@ namespace rage {
             rlPushMatrix();
             rlTranslatef(bounds.x, bounds.y, 0);
             rlScalef(bounds.width / 50, bounds.height / 41, 1);
-            if (chickenRamming) { rlTranslatef(50, 0, 0); rlScalef(-1, 1, 1); }
+            if (chickenRamming && !campusChickenAttack) { rlTranslatef(50, 0, 0); rlScalef(-1, 1, 1); }
             rlTranslatef(-(chickenX - 13), -1439, 0);
             const int cx = static_cast<int>(chickenX);
             DrawLineEx({static_cast<float>(cx + 12), 1473}, {static_cast<float>(cx + 9), 1479}, 1.0f, ORANGE);
@@ -1950,7 +2005,7 @@ namespace rage {
                 }
             }
         });
-        stand("campus-path", [](Rectangle b) {
+        stand("campus-sidewalk", [](Rectangle b) {
             DrawRectangleRec(b, {116, 130, 140, 255});
             DrawRectangleRec({b.x, b.y, b.width, 8}, {202, 212, 216, 255});
             for (float x = b.x + 32; x < b.x + b.width; x += 64)

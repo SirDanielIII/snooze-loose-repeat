@@ -116,6 +116,10 @@ namespace rage {
         Rectangle chickenRam = {};
         bool chickenRamming = false;
         bool chickenAttackUsed = false;
+        bool campusChickenAttack = false;
+        bool campusChickenPushed = false;
+        bool diedToChicken = false;
+        float campusEdgeSeconds = 0.0f;
         bool roadCheckpointReached = false;
         bool replayingCrash = false;
         bool skyCheckpointReached = false;

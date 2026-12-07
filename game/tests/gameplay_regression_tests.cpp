@@ -197,6 +197,9 @@ void TestSchoolRespawn(float dt) {
     Check(!level->IsDying() && test::Near(book->Position().y, initial.y), "Respawn did not restore fallen books");
 }
 
+void ReachCampus(Level& level, const GameConfig& config, float dt);
+void CheckCampusChicken(Level& level, const GameConfig& config, float dt, bool previousDeath);
+
 void TestChickenRetreat(float dt) {
     GameConfig config;
     config.invincible = true;
@@ -231,6 +234,8 @@ void TestChickenRetreat(float dt) {
     Check(!level->IsDying() && level->Objects().IsActive("pileup-step-1"), "Respawn undid the settled crash");
     for (int i = 1; i <= 5; ++i)
         Check(!level->Objects().Get("car-" + std::to_string(i))->IsVisible(), "Respawn revived crashed traffic");
+    ReachCampus(*level, config, dt);
+    CheckCampusChicken(*level, config, dt, true);
 }
 
 void TestCloudRetreat(float dt) {
@@ -350,6 +355,49 @@ void ReachCampus(Level& level, const GameConfig& config, float dt) {
         if (player.Grounded() && player.Position().x >= 6990) return;
     }
     Check(false, "Rainbow slide did not reach campus");
+}
+
+void CheckCampusChicken(Level& level, const GameConfig& config, float dt, bool previousDeath) {
+    auto& player = const_cast<Player&>(level.GetPlayer());
+    const auto* sidewalk = level.Objects().Get("campus-sidewalk");
+    const auto* chicken = level.Objects().Get("chicken");
+    Check(sidewalk && sidewalk->AssetId() == "campus_sidewalk", "Campus art is not attached to its collider");
+    const auto edge = sidewalk->CollisionBounds();
+    const Vector2 edgeSpawn{edge.x + 20, edge.y - player.StandingBounds().height};
+    player.Reset(edgeSpawn, config);
+    for (int i = 0; i < static_cast<int>(3 / dt); ++i) level.Update(dt, {}, config);
+    Check(!chicken->IsVisible(), "Campus chicken attacked before five seconds");
+    // Leaving the edge clears the accumulated wait, even without dying.
+    player.Reset({edge.x + 130, edgeSpawn.y}, config);
+    level.Update(dt, {}, config);
+    player.Reset(edgeSpawn, config);
+    for (int i = 0; i < static_cast<int>(4.8f / dt); ++i) level.Update(dt, {}, config);
+    Check(!chicken->IsVisible() && !level.IsDying(), "Campus chicken did not reset its wait when leaving the edge");
+    for (int i = 0; i < static_cast<int>(0.5f / dt) && !chicken->IsVisible(); ++i)
+        level.Update(dt, {}, config);
+    Check(chicken->IsVisible() && chicken->Bounds().x > player.Bounds().x,
+          "Campus chicken did not arrive from the right");
+    bool knockedLeft = false, fell = false;
+    for (int i = 0; i < static_cast<int>(2 / dt) && !level.IsDying(); ++i) {
+        level.Update(dt, {}, config);
+        knockedLeft |= player.Velocity().x < -300;
+        fell |= player.Bounds().x + player.Bounds().width < edge.x && player.Bounds().y > edgeSpawn.y;
+    }
+    Check(knockedLeft && fell && level.IsDying() && player.LastDamageSource() == "chicken-campus",
+          "Campus chicken did not physically knock the player off the sidewalk");
+    Check(level.Dialogue().Text() == (previousDeath ? "WHERE DOES THIS CHICKEN COME FROM" :
+          "WHERE DID THIS CHICKEN COME FROM"), "Wrong campus chicken dialogue for prior deaths");
+}
+
+void TestCampusChicken(float dt) {
+    GameConfig config;
+    auto level = CreateLevel(LevelId::Level1, config);
+    ReachCampus(*level, config, dt);
+    CheckCampusChicken(*level, config, dt, false);
+    for (int i = 0; i < static_cast<int>(2.2f / dt) && level->IsDying(); ++i)
+        level->Update(dt, {}, config);
+    Check(!level->IsDying(), "Campus chicken death did not respawn");
+    CheckCampusChicken(*level, config, dt, true);
 }
 
 void TestAnvilCheckpoint(float dt) {
@@ -483,6 +531,7 @@ void TestGameplayRegressions() {
         TestCloudRetreat(dt);
         TestCrashCamera(dt);
         TestAnvilCheckpoint(dt);
+        TestCampusChicken(dt);
         TestAboveRainbow(dt);
         TestHouseTrapTiming(dt);
     }
