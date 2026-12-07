@@ -1,4 +1,5 @@
 #include "levels/level.h"
+#include "levels/progression.h"
 #include "engine/graphics/layout.h"
 #include "engine/graphics/placeholder_art.h"
 #include "ui/text/text.h"
@@ -123,7 +124,7 @@ namespace rage {
             if (!deathEffect.Slamming()) crushingObject.clear();
             OnDeathUpdate(dt);
             events.Update(true);
-            if (deathEffect.Finished()) {
+            if (deathEffect.Finished() && !OutOfLives(config)) {
                 deathEffect.Clear();
                 crushingObject.clear();
                 OnRespawn();
@@ -316,6 +317,7 @@ namespace rage {
 
     void Level::BeginDeath(Vector2 impulse) {
         if (IsDying()) return;
+        ++deathCount;
         const auto kind = player.LastCollision().crushed ? DeathKind::Crush
             : DeathEffect::FromSource(player.LastDamageSource());
         const auto *attacker = objects.Get(player.LastDamageSource());
@@ -585,7 +587,8 @@ namespace rage {
 
     void Level::DrawUi(const Resources &resources, const GameConfig &config) const {
         DrawRectangleRec({0, worldViewport.height, canvasWidth, canvasHeight - worldViewport.height}, theme::background);
-        DrawPlayerCard(resources, player, config, RecoveringStamina());
+        DrawPlayerCard(resources, player, config, RecoveringStamina(),
+                       HasInfiniteLives(config, static_cast<int>(definition.id)));
         DrawHud(resources);
         if (!currentCue.text.empty())
             dialogue.Draw(resources, {40, 714, 1520, 162}, currentCue.speaker.c_str(), currentCue.fontSize,

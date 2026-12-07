@@ -459,7 +459,7 @@ namespace rage {
             }
             const char *action = nullptr;
             if ((FocusedDoor() == Door::GarageTrap || FocusedDoor() == Door::TrapDoor)) action = hasKey ? "E  Open door" : "E  Door";
-            else if (FocusedDoor() == Door::SideExit) action = exitQueued ? "Leaving..." : garageUnlocked ? "W  Exit" : hasKey ? "E  Unlock door" : "E  Door";
+            else if (FocusedDoor() == Door::SideExit) action = exitQueued ? "Leaving..." : garageUnlocked ? "E  Exit" : hasKey ? "E  Unlock door" : "E  Door";
             if (action) {
                 const Rectangle panel{1192, toast ? 96.0f : 24.0f, 384, 60};
                 DrawHudPanel(panel, brass, ink);

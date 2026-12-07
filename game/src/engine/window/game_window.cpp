@@ -90,9 +90,10 @@ namespace rage {
         game.Update(delta, input);
         if (previousFullscreen != config.values.fullscreen) ApplyFullscreenPreference();
         if (!smokeTest && previousFps != config.values.EffectiveTargetFps()) SetTargetFPS(config.values.EffectiveTargetFps());
-        if (IsAudioDeviceReady()) SetMasterVolume(config.values.muted ? 0.0f : config.values.masterVolume);
+        if (IsAudioDeviceReady()) SetMasterVolume(1.0f);
         // Audio: volumes, pause ducking, the screen's music, then the sounds requested this frame.
         auto &audio = resources.Audio();
+        audio.SetMasterGain(config.values.muted ? 0.0f : config.values.masterVolume);
         audio.SetVolumes(config.values.musicVolume, config.values.sfxVolume);
         audio.SetPaused(game.IsLevelPaused()); // Before the click, so pausing doesn't cut its own click.
         const auto music = game.MusicTrack();
@@ -101,8 +102,14 @@ namespace rage {
         audio.SetSceneSounds(game.HasVisibleWorld() && !game.ActiveLevel()->IsDying()
             ? game.ActiveLevel()->SceneSounds() : std::vector<SceneSound>{});
         for (const auto &request: game.TakeSoundRequests())
-            audio.Play(request.id, request.fadeInSeconds, request.fadeOutSeconds, request.maxSeconds);
+            audio.Play(request.id, request.fadeInSeconds, request.fadeOutSeconds, request.maxSeconds, request.fullVolume);
         audio.Update(delta);
+        if (game.TakeSaveDirty() && !smokeTest) gameSavePending = true;
+        if (gameSavePending) {
+            // A held mouse button must never delay recording a death. Retry failures next frame.
+            gameSavePending = !config.SaveFile(settingsPath.parent_path() / "game.yaml", ConfigFile::SaveData);
+            if (gameSavePending) TraceLog(LOG_WARNING, "%s", config.diagnostics.back().c_str());
+        }
         if (game.TakeSettingsDirty() && !smokeTest) {
             preferencesPending = true;
         }

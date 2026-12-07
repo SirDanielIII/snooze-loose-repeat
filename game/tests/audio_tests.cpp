@@ -149,6 +149,8 @@ void TestSoundRequests()
     Check(game.MusicTrack() == menuMusic && game.TakeSoundRequests().empty() && !game.IsLevelPaused(),
           "Menus should play the menu theme and request no sounds");
     game.Update(0, ClickAction(game, ActionKind::StartLevel, static_cast<int>(LevelId::Level0)));
+    if (game.Screen() == ScreenId::ModeSelect)
+        game.Update(0, ClickAction(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Regular)));
     Check(game.MusicTrack().empty() && !game.IsLevelPaused(), "Level 0 music must wait for stamina recovery");
     game.Update(0, {.pause = true});
     Check(game.IsLevelPaused() && game.MusicTrack() == "pause_theme", "Pause should switch to its looping theme");
@@ -194,7 +196,8 @@ void TestPackagedAudio()
     Check(data.LoadFile(directory / audioDataPath), "Packaged audio registry has invalid rows");
     std::unordered_set<std::string> registered;
     for (const auto *sound : data.All()) {
-        if (sound->IsMusic()) Check(sound->loops, "A packaged music track does not loop");
+        if (sound->IsMusic()) Check(sound->loops == (sound->soundId != "you_lose"),
+                                   "Packaged themes should loop; the loss cue should play once");
         for (const auto &name : VariantFileNames(*sound)) {
             Check(std::filesystem::exists(directory / "audio" / name), "A registered audio file does not exist");
             registered.insert(name);
@@ -340,6 +343,7 @@ void TestMovementAudio()
 void TestMenuAudio()
 {
     GameConfig config;
+    config.gameStarted = true;
     config.unlockAllLevels = true;
     Game game(config);
     auto input = ClickAction(game, ActionKind::OpenLevels);
@@ -354,6 +358,8 @@ void TestMenuAudio()
     game.Update(0, input);
     Check(Contains(game.TakeSoundRequests(), "ui_click") && game.MusicTrack() == "level_select_theme", "Level selection click/music missing");
     game.Update(0, ClickAction(game, ActionKind::StartLevel, 2));
+    if (game.Screen() == ScreenId::ModeSelect)
+        game.Update(0, ClickAction(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Regular)));
     Check(Contains(game.TakeSoundRequests(), "ui_start_game"), "Starting a level did not request its cue");
     const auto *exit = game.ActiveLevel()->Objects().Get("exit-level2");
     Check(exit != nullptr, "Test level exit missing");
@@ -445,9 +451,12 @@ void TestMusicLifecycle()
     Check(tutorial.MusicTrack() == "level_0_theme", "A tutorial checkpoint incorrectly repeated the music delay");
 
     config.unlockAllLevels = true;
+    config.gameStarted = true;
     Game game(config);
     game.Update(0, ClickAction(game, ActionKind::OpenLevels));
     game.Update(0, ClickAction(game, ActionKind::StartLevel, 1));
+    if (game.Screen() == ScreenId::ModeSelect)
+        game.Update(0, ClickAction(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Regular)));
     auto &player = const_cast<Player &>(game.ActiveLevel()->GetPlayer());
     player.RecordDamageSource("traffic-0");
     player.Kill();

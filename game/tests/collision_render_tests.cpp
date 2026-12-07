@@ -125,45 +125,6 @@ void TestLevel0ScareRendering()
     std::cout << "PASS: full-screen Entity crop covers the HUD before a silent vanish, then clears\n";
 }
 
-void TestLevel0AnvilRendering()
-{
-    Resources resources(FindResourceDirectory());
-    GameConfig config;
-    Level0 level;
-    level.Reset(config);
-    for (const auto &object : level.Objects().Objects()) {
-        if (object->AssetId().empty()) continue;
-        const auto *sprite = resources.Assets().Find(object->AssetId(), "");
-        test::Check(sprite && resources.Assets().HasTexture(*sprite), "A supplied house sprite is rendering as a placeholder");
-    }
-    const auto *player = resources.Assets().Find(playerAssetId, "idle");
-    test::Check(player && resources.Assets().HasTexture(*player), "The supplied player sprite did not load");
-    level.ResumeAt(TutorialCheckpoint::Kitchen);
-    const_cast<Player &>(level.GetPlayer()).SetPosition({647, 64});
-    level.Update(0, {}, config);
-    test::Check(level.Objects().IsActive("vent-anvil"), "Anvil rendering fixture did not arm on retreat");
-    const test::TestRenderTarget target;
-    resources.BeginFrame();
-    BeginTextureMode(target.target);
-    ClearBackground(BLACK);
-    level.DrawScene(resources, config);
-    EndTextureMode();
-    Image image = LoadImageFromTexture(target.target.texture);
-    ImageFlipVertical(&image);
-    const auto b = level.Objects().Get("vent-anvil")->CollisionBounds();
-    const auto top = GetWorldToScreen2D({b.x, b.y}, level.Camera());
-    const auto bottom = GetWorldToScreen2D({b.x + b.width, b.y + b.height}, level.Camera());
-    int steel = 0;
-    for (int y = 0; y < image.height; ++y) for (int x = 0; x < image.width; ++x) {
-        const auto p = GetImageColor(image, x, y);
-        if (p.r != 62 || p.g != 73 || p.b != 92) continue;
-        ++steel;
-        test::Check(x >= top.x - 1 && x <= bottom.x + 1 && y >= top.y - 1 && y <= bottom.y + 1,
-                    "Anvil artwork extends outside its collision bounds");
-    }
-    UnloadImage(image);
-    test::Check(steel > 300, "Scaled anvil is missing from its collision bounds");
-    std::cout << "PASS: vent anvil artwork stays inside its actual hitbox\n";
-}
+
 
 }

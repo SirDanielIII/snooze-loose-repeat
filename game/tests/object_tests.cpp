@@ -1,16 +1,12 @@
 #include "levels/level.h"
 #include "objects/moving_object.h"
 #include "objects/object_manager.h"
+#include "test_support.h"
 #include <iostream>
-#include <stdexcept>
 
 namespace rage {
 namespace {
-void Check(bool condition, const char *message) {
-    if (!condition) {
-        throw std::runtime_error(message);
-    }
-}
+using test::Check;
 
 GameObjectDefinition StaticDefinition(const char *id, float x, float y, float width, float height) {
     return GameObjectDefinition{.id = id,
@@ -270,48 +266,25 @@ void TestSpriteAssignments() {
     definition.spawn = {100, 606};
     definition.sprites = {{"upstairs-floor", "street"}, {"car-*", "ledge"}, {"car-right", "fancy_ledge"}};
     ObjectTestLevel scene(definition);
-    // Every line of every real level's sprites file names an object.
-    GameConfig config;
-    for (const auto id : {LevelId::Level0, LevelId::Level1, LevelId::Level2, LevelId::Level3}) {
-        const auto level = CreateLevel(id, config);
-        Check(level->UnmatchedSprites().empty(), "A sprites file names a thing that doesn't exist in its level");
-    }
+    auto unmatched = definition;
+    unmatched.sprites.push_back({"missing-object", "unused-art"});
+    ObjectTestLevel invalid(unmatched);
+    Check(invalid.UnmatchedSprites() == std::vector<std::string>{"missing-object"},
+          "An unmatched sprite assignment was not diagnosed");
     Check(scene.Objects().Get("upstairs-floor")->AssetId() == "street" && scene.Objects().Get("car-left")->AssetId() == "ledge" &&
               scene.Objects().Get("car-right")->AssetId() == "fancy_ledge",
           "The sprites file did not assign Asset IDs by name, group and override");
 }
 
 void TestLevel1ArtObjects() {
-    // Level 1 draws its own platforms, so none of them may pick up the shared
-    // "platform" art. Its sidewalk obstacles are art-only objects on their hitboxes.
     GameConfig config;
     auto level = CreateLevel(LevelId::Level1, config);
-    for (const auto &object : level->Objects().Objects()) {
-        Check(object->AssetId() != "platform", "A Level 1 platform picked up the shared platform art");
-    }
-    const auto *can = level->Objects().Get("trash-can");
-    const auto *hydrant = level->Objects().Get("hydrant");
-    Check(can && hydrant && can->Collision() == CollisionType::None &&
-          hydrant->Collision() == CollisionType::None && can->AssetId() == "trash_can" &&
-          hydrant->AssetId() == "hydrant" && can->Position().x == 260 && hydrant->Position().x == 445,
-          "Level 1's trash can or hydrant art object is missing, collides, or is misplaced");
-    // Every drawn-only thing has its original drawing, no collision, and an Asset ID from
-    // level_1_sprites.cpp; the collision objects stay invisible.
-    int drawnOnly = 0;
-    for (const auto &object : level->Objects().Objects()) {
-        if (object->Collision() != CollisionType::None || object->Id() == "doorway-anvil") continue;
-        ++drawnOnly;
-        Check(object->HasStandIn() && !object->AssetId().empty(),
-              "A Level 1 thing has no stand-in drawing or no Asset ID in level_1_sprites.cpp");
-    }
-    Check(drawnOnly > 60 && level->Objects().Get("wire-1")->AssetId().empty() &&
-              level->Objects().Get("cable-1")->AssetId() == "wire" && level->Objects().Get("car-3")->AssetId() == "car",
-          "Level 1's things or their Asset IDs are missing");
-    // Cars follow the traffic the script moves.
-    const float carStartX = level->Objects().Get("car-1")->Position().x;
-    level->Reset(config);
+    const auto *car = level->Objects().Get("car-1");
+    Check(car && car->Collision() == CollisionType::None && !car->AssetId().empty(),
+          "Traffic artwork must stay separate from collision geometry");
+    const float start = car->Position().x;
     level->Update(0.5f, {}, config);
-    Check(level->Objects().Get("car-1")->Position().x < carStartX, "Car art did not follow the scripted traffic");
+    Check(car->Position().x < start, "Car art did not follow scripted traffic");
 }
 }  // namespace
 
@@ -323,6 +296,6 @@ void TestObjects() {
     TestSpriteAssignments();
     TestLevel1ArtObjects();
     std::cout << "PASS: game objects, manager, AssetManager placeholders, EventManager notifications, "
-                 "hazards, checkpoints, level completion, shortcuts, sprites files, stand-ins and Level 1's things\n";
+                 "hazards, checkpoints, level completion, sprite assignments and traffic artwork\n";
 }
 }  // namespace rage

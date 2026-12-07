@@ -13,15 +13,17 @@ namespace rage {
     std::vector<MenuItem> LevelSelectItems(const GameConfig &config = GameConfig{});
 
     std::vector<MenuItem> PauseMenuItems();
+    std::vector<MenuItem> ModeMenuItems(const GameConfig &config);
 
     // Cancel is first, so it is selected by default.
     std::vector<MenuItem> ConfirmItems(ConfirmKind kind);
 
-    void DrawMainMenu(const Resources &resources);
+    void DrawMainMenu(const Resources &resources, const GameConfig &config = GameConfig{});
+    void DrawModeMenu(const Resources &resources, const GameConfig &config);
 
     void DrawSettingsMenu(const Resources &resources, const GameConfig &config);
 
-    void DrawLevelSelect(const Resources &resources, int selected, bool saveExists = false);
+    void DrawLevelSelect(const Resources &resources, int selected, const GameConfig &config = GameConfig{});
 
     void DrawPauseMenu(const Resources &resources, const LevelDefinition &level);
 

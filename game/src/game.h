@@ -8,7 +8,7 @@
 #include <vector>
 
 namespace rage {
-    enum class ScreenId { MainMenu, LevelSelect, Settings, Playing, Paused };
+    enum class ScreenId { MainMenu, LevelSelect, Settings, Playing, Paused, ModeSelect, GameOver, Jumpscare };
 
     // The level handler, implemented in main.cpp. Owns navigation and the active level.
     // Can also run without a window so navigation and gameplay can be tested.
@@ -39,7 +39,10 @@ namespace rage {
         // Settings retain the track of the screen they were opened from.
         std::string MusicTrack() const;
         // True while a level is loaded but not being played (paused, or Settings from pause).
-        bool IsLevelPaused() const { return activeLevel && screen != ScreenId::Playing; }
+        bool IsLevelPaused() const { return activeLevel && (screen == ScreenId::Paused || screen == ScreenId::Settings); }
+
+        // Separate from preferences: life losses must reach disk even during a mouse drag.
+        bool TakeSaveDirty();
 
     private:
         void Enter(ScreenId next);
@@ -62,6 +65,10 @@ namespace rage {
         std::vector<SoundRequest> soundRequests;
         bool quit = false;
         bool settingsDirty = false;
+        bool saveDirty = false;
+        float gameOverTime = 0;
+        int pendingLevel = 0;
+        ScreenId modeReturn = ScreenId::MainMenu;
         // Confirmation keeps the current screen and run alive until accepted.
         bool confirmOpen = false;
         ConfirmKind confirmKind = ConfirmKind::NewGame;

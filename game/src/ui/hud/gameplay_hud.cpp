@@ -2,6 +2,7 @@
 
 #include "engine/resources/resources.h"
 #include "player/player.h"
+#include "levels/progression.h"
 #include "ui/text/text.h"
 #include "ui/theme.h"
 
@@ -9,6 +10,18 @@
 #include <cmath>
 
 namespace rage {
+    void DrawLivesHeart(Vector2 position, Color color)
+    {
+        const int x = static_cast<int>(std::round(position.x));
+        const int y = static_cast<int>(std::round(position.y));
+        DrawRectangle(x + 4, y, 8, 4, color);
+        DrawRectangle(x + 20, y, 8, 4, color);
+        DrawRectangle(x, y + 4, 32, 8, color);
+        DrawRectangle(x + 4, y + 12, 24, 4, color);
+        DrawRectangle(x + 8, y + 16, 16, 4, color);
+        DrawRectangle(x + 12, y + 20, 8, 4, color);
+    }
+
     void DrawHudPanel(Rectangle bounds, Color border, Color fill)
     {
         const int x = static_cast<int>(std::round(bounds.x));
@@ -22,7 +35,8 @@ namespace rage {
         DrawRectangle(x + 4, y + 4, w - 8, h - 8, fill);
     }
 
-    void DrawPlayerCard(const Resources &resources, const Player &player, const GameConfig &config, bool recoveringStamina)
+    void DrawPlayerCard(const Resources &resources, const Player &player, const GameConfig &config, bool recoveringStamina,
+                        bool infiniteLives)
     {
         DrawHudPanel({24, 24, 324, 140}, theme::border, theme::paper);
         DrawRectangle(28, 28, 316, 28, theme::mint);
@@ -32,8 +46,7 @@ namespace rage {
         DrawRectangle(40, 68, 60, 80, theme::border);
         DrawRectangle(44, 72, 52, 72, theme::panel);
         const auto &assets = resources.Assets();
-        const auto *portrait = assets.Find("player_character", "idle");
-        if (!portrait) portrait = assets.Find("player_character", "");
+        const auto *portrait = assets.Find("student_portrait", "");
         if (portrait && assets.HasTexture(*portrait)) {
             assets.DrawFitted(*portrait, 0, {44, 76, 52, 64});
         } else {
@@ -48,15 +61,10 @@ namespace rage {
             DrawRectangle(64, 116, 8, 12, theme::paper);
         }
 
-        // This is the existing health count; respawn rules stay with gameplay.
-        const Color heart = player.IsDead() ? theme::border : theme::danger;
-        DrawRectangle(116, 72, 8, 4, heart);
-        DrawRectangle(132, 72, 8, 4, heart);
-        DrawRectangle(112, 76, 32, 8, heart);
-        DrawRectangle(116, 84, 24, 4, heart);
-        DrawRectangle(120, 88, 16, 4, heart);
-        DrawRectangle(124, 92, 8, 4, heart);
-        DrawTextFit(resources, TextFormat("LIVES %d", player.GetHealth()), {156, 72, 176, 24}, 24, theme::background);
+        DrawLivesHeart({112, 72}, player.IsDead() ? theme::border : theme::danger);
+        const int lives = LivesRemaining(config);
+        DrawTextFit(resources, infiniteLives ? "INF Lives" : TextFormat("%d %s", lives, lives == 1 ? "Life" : "Lives"),
+                    {156, 72, 176, 24}, 24, theme::background);
         resources.DrawText("STAMINA", {116, 108}, 16, 1, theme::border);
 
         const float stamina = std::clamp(player.StaminaPercent(), 0.0f, 1.0f);

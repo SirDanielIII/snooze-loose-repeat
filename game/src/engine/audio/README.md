@@ -124,7 +124,11 @@ fades as they become electrified or switch off. Scene loops stop on pause, fade 
 on death, and resume when the scene requests them.
 One-shot gameplay cues include bird collisions, pig gas emission, fire eruptions,
 fireball launches, anvil deaths, breaking lights, key collection and door opening.
-`you_lose` and `you_win` are registered for future menus and have no gameplay hooks.
+`you_lose` streams once after the final death animation and fade to black.
+The loss message fades in over one second, holds for two seconds, then the return
+prompt fades in. Enter shows the Entity and plays
+`death_entity_jumpscare` at full volume for 0.75 seconds, then cuts to the main menu.
+`you_win` remains reserved for a future hook.
 `ui_fade_to_menu` is registered but currently has no playback hook.
 
 **Different music for a level:** override `MusicTrack` in the level's class. Return `""` for silence:
@@ -142,7 +146,7 @@ beginning. Level 0 also stays silent through sleep, the alarm and stamina recove
 
 ## Volume and pause
 
-- The final volume is **Master × (Music or Sound Effects slider) × the row's Volume**. Mute silences everything; the volumes are kept.
+- The final volume is **Master × (Music or Sound Effects slider) × the row's Volume**. Mute keeps the volumes but silences ordinary audio. The game-over Entity scare bypasses all three gains and mute; ordinary Entity deaths still follow preferences.
 - The sliders are in **Settings → Audio** and saved in preferences (`audio.music_volume`, `audio.sfx_volume`).
 - **Pausing** stops sound effects that are playing and lowers the music to 35%. Menu clicks still play.
 - Each sound effect can overlap itself up to 4 times, so rapid repeats don't cut each other off.

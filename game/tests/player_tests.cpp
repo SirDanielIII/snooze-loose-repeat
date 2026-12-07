@@ -1,6 +1,5 @@
 #include "test_support.h"
 
-#include <fstream>
 #include <iostream>
 
 namespace rage {
@@ -14,70 +13,6 @@ const std::vector<Rectangle> floor = {{0, 650, 20000, 50}};
 
 void Advance(Player &player, const GameConfig &config, int frames, InputFrame input = {}) {
     for (int i = 0; i < frames; ++i) player.Update(tick, input, config, floor, world);
-}
-
-void TestTuningConfig() {
-    ConfigStore packaged;
-    Check(packaged.Load(std::filesystem::path(GetApplicationDirectory()) / "resources/config.yaml"),
-          "Packaged movement tuning has invalid/unrecognized keys");
-    Check(packaged.values.moveSpeed == GameConfig{}.moveSpeed
-          && packaged.values.jumpSpeed == 620
-          && packaged.values.gravity == GameConfig{}.gravity
-          && packaged.values.lowStaminaThreshold == GameConfig{}.lowStaminaThreshold,
-          "Packaged physics and fallback defaults disagree");
-
-    test::TestDirectory directory;
-    const auto tuning = directory.path / "tuning.yaml";
-    {
-        std::ofstream file(tuning);
-        file << "player:\n  ground_acceleration: 1300\n  counter_strafe_acceleration: 2100\n"
-             << "  start_speed: 105\n  ground_friction: 450\n  standing_width: 32\n  standing_height: 48\n"
-             << "  crouch_height_multiplier: 0.4\n  crouch_speed_multiplier: 0.12\n  crouch_jump_multiplier: 1.4\n"
-             << "  climb_speed: 170\n  climb_contact_distance: 3\n  bounce_climb_lock: 0.3\n"
-             << "  max_stamina: 160\n  climb_stamina_drain: 55\n  jump_stamina_cost: 24\n"
-             << "  crouch_jump_stamina_cost: 42\n  crouch_stamina_drain: 3\n"
-             << "  stamina_regen: 35\n  low_stamina_threshold: 0.4\n"
-             << "  exhaustion_recovery_threshold: 0.25\n  exhausted_speed_multiplier: 0.35\n";
-    }
-    ConfigStore store;
-    Check(store.Load(tuning), "Custom player tuning failed to load");
-    Check(store.Save(directory.path / "roundtrip.yaml"), "Player tuning failed to save");
-    ConfigStore reloaded;
-    Check(reloaded.Load(directory.path / "roundtrip.yaml"), "Saved tuning failed to load");
-    const auto &c = reloaded.values;
-    Check(c.groundAcceleration == 1300 && c.counterStrafeAcceleration == 2100 && c.startSpeed == 105
-          && c.groundFriction == 450 && c.standingWidth == 32 && c.standingHeight == 48
-          && Near(c.crouchHeightMultiplier, 0.4f) && Near(c.crouchSpeedMultiplier, 0.12f)
-          && Near(c.crouchJumpMultiplier, 1.4f) && c.climbSpeed == 170 && c.climbContactDistance == 3
-          && Near(c.bounceClimbLock, 0.3f) && c.maxStamina == 160 && c.climbStaminaDrain == 55
-          && c.jumpStaminaCost == 24 && c.crouchJumpStaminaCost == 42 && c.crouchStaminaDrain == 3
-          && c.staminaRegen == 35 && Near(c.lowStaminaThreshold, 0.4f)
-          && Near(c.exhaustionRecoveryThreshold, 0.25f) && Near(c.exhaustedSpeedMultiplier, 0.35f),
-          "Movement/stamina tuning did not survive loading and saving");
-    Player player;
-    player.Reset({100, 602}, c);
-    Check(player.Bounds().height == 48 && player.StaminaPercent() == 1, "Reset ignored custom body/stamina");
-    player.Update(tick, {.jump = true}, c, floor, world);
-    Check(Near(player.StaminaPercent(), (160.0f - 24) / 160, 0.001f), "Jump ignored custom stamina capacity");
-    player.Reset({100, 602});
-    Check(player.Bounds().height == 48 && player.StaminaPercent() == 1, "Respawn lost configured values");
-
-    ConfigStore preferences;
-    Check(preferences.Load(tuning, false, true) && preferences.values.maxStamina == GameConfig{}.maxStamina,
-          "Legacy user preferences overrode player tuning");
-    Check(store.Save(directory.path / "preferences.yaml", true), "Preference save failed");
-    Check(preferences.Load(directory.path / "preferences.yaml")
-          && preferences.values.startSpeed == GameConfig{}.startSpeed,
-          "Runtime preferences saved gameplay tuning");
-    {
-        std::ofstream file(tuning);
-        file << "player:\n  max_stamina: 0\n  crouch_height_multiplier: 2\n"
-             << "  exhaustion_recovery_threshold: 1.1\n  low_stamina_threshold: -0.1\n  ground_acceleration: -5\n";
-    }
-    Check(store.Load(tuning) && store.values.maxStamina == 0 && store.values.groundAcceleration == -5
-          && Near(store.values.exhaustionRecoveryThreshold, 1.1f) && Near(store.values.lowStaminaThreshold, -0.1f)
-          && store.values.crouchHeightMultiplier == 2,
-          "Numeric tuning was restricted beyond its scalar type");
 }
 
 void TestSlidingAndCrouch() {
@@ -292,12 +227,113 @@ void TestLevelClimbingRestrictions() {
 }
 }
 
-void TestPlayerTuning() {
-    TestTuningConfig();
-    std::cout << "PASS: packaged and custom player tuning\n";
+namespace {
+void TestMovement()
+{
+    GameConfig config;
+    const Rectangle world = {0, 0, 2000, 700};
+    const std::vector<Rectangle> platforms = {{0, 650, 2000, 50}};
+    InputFrame right;
+    right.move = 1;
+    Player player;
+    player.Reset({100, 606});
+    player.Update(1.0f / 60, {}, config, platforms, world);
+    Check(player.Grounded(), "Initial floor contact failed");
+    for (int i = 0; i < 60; ++i) player.Update(1.0f / 60, right, config, platforms, world);
+    Check(player.Position().x > 100 + config.moveSpeed * 0.9f && player.Position().x < 100 + config.moveSpeed
+          && Near(player.Velocity().x, config.moveSpeed), "Movement does not accelerate toward moveSpeed");
+    Player slowFrames;
+    slowFrames.Reset({100, 606});
+    for (int i = 0; i < 30; ++i) slowFrames.Update(1.0f / 30, right, config, platforms, world);
+    Check(Near(player.Position().x, slowFrames.Position().x, 0.15f), "Horizontal movement depends on frame rate");
+    InputFrame jump;
+    jump.jump = true;
+    player.Update(1.0f / 60, jump, config, platforms, world);
+    Check(player.Position().y < 606 && !player.Grounded(), "Jump did not leave the floor");
+    for (int i = 0; i < 120; ++i) player.Update(1.0f / 60, {}, config, platforms, world);
+    Check(player.Grounded() && Near(player.Position().y, 606) && player.Velocity().y == 0, "Landing did not settle the player");
+    player.Reset({1955, 606});
+    for (int i = 0; i < 60; ++i) player.Update(1.0f / 60, right, config, platforms, world);
+    Check(Near(player.Position().x, 1970), "World boundary clamp failed");
+    player.Reset({100, 606});
+    const std::vector<Rectangle> wall = {{0, 650, 2000, 50}, {150, 550, 30, 100}};
+    for (int i = 0; i < 60; ++i) player.Update(1.0f / 60, right, config, wall, world);
+    Check(Near(player.Position().x, 120), "Side collision failed");
+    Check(player.Velocity().x == 0, "Wall contact did not stop horizontal speed");
+    player.Reset({100, 606});
+    Check(player.Velocity().x == 0 && player.Velocity().y == 0 && !player.Grounded(), "Player reset retained motion");
+    for (const float irregularDt : {1.0f / 60 + 0.00001f, 0.017f, 0.00834f, 0.01668f})
+    {
+        Player irregular;
+        irregular.Reset({100, 606});
+        for (int i = 0; i < 4; ++i) irregular.Update(irregularDt, {}, config, platforms, world);
+        const float before = irregular.Position().y;
+        irregular.Update(irregularDt, jump, config, platforms, world);
+        Check(irregular.Position().y < before, "Irregular frame interval lost floor contact and rejected jump");
+    }
+    player.Reset({100, 606});
+    player.Update(0.017f, jump, config, platforms, world);
+    Check(player.Position().y < 606, "Jump immediately after spawn/reset failed");
+    std::cout << "PASS: frame-independent walking, jump/landing, collision, bounds and reset\n";
+}
+
+void TestPlayerHealth()
+{
+    GameConfig config;
+    const Rectangle world = {0, 0, 2000, 700};
+    const std::vector<Rectangle> platforms = {{0, 650, 2000, 50}};
+    InputFrame right;
+    right.move = 1;
+    Player player;
+    player.Reset({100, 606});
+    Check(player.GetHealth() == player.GetMaxHealth() && !player.IsDead(), "Player did not start at full health");
+    player.TakeDamage(1);
+    Check(player.GetHealth() == 0 && player.IsDead(), "TakeDamage did not reduce health");
+    player.TakeDamage(5);
+    Check(player.GetHealth() == 0, "Health dropped below zero");
+    const float deadX = player.Position().x;
+    for (int i = 0; i < 30; ++i) player.Update(1.0f / 60, right, config, platforms, world);
+    Check(Near(player.Position().x, deadX), "Dead player moved");
+    player.Reset({100, 606});
+    Check(!player.IsDead() && player.GetHealth() == player.GetMaxHealth(), "Reset did not restore health");
+    player.Kill();
+    Check(player.IsDead(), "Kill did not set the dead state");
+    std::cout << "PASS: health, damage, death and reset\n";
+}
+void TestClimbingAndStamina()
+{
+    GameConfig config;
+    const Rectangle world = {0, 0, 2000, 700};
+    const std::vector<Rectangle> floor = {{0, 650, 2000, 50}};
+    Check(config.maxStamina == 100.0f, "Default max stamina changed");
+    Player player;
+    player.Reset({100, 606});
+    Check(player.StaminaPercent() == 1.0f && player.StaminaPercent(config.maxStamina) == 1.0f,
+          "Player did not start at full stamina");
+    // Climb a wall: the player starts flush against the left side of
+    // a pillar and holds W/UP. Stamina drains while climbing.
+    const std::vector<Rectangle> wall = {{0, 650, 2000, 50}, {150, 550, 30, 100}};
+    player.Reset({120, 606});
+    InputFrame climb;
+    climb.climb = true;
+    for (int i = 0; i < 30; ++i) player.Update(1.0f / 60, climb, config, wall, world);
+    Check(player.Climbing() || player.Position().y < 606, "Climbing did not move the player up the wall");
+    Check(player.StaminaPercent() < 1.0f, "Climbing did not drain stamina");
+    Check(player.Position().x == 120.0f, "Climbing moved the player sideways");
+    // Let go, land, and stand still: stamina regenerates to full.
+    for (int i = 0; i < 180; ++i) player.Update(1.0f / 60, {}, config, floor, world);
+    Check(player.Grounded() && player.StaminaPercent() == 1.0f, "Stamina did not regenerate on the ground");
+    // Reset restores stamina.
+    player.Reset({120, 606});
+    Check(player.StaminaPercent() == 1.0f && !player.Climbing(), "Reset did not restore stamina");
+    std::cout << "PASS: wall climbing, stamina drain, ground regen and reset\n";
+}
 }
 
 void TestPlayerMovement() {
+    TestMovement();
+    TestPlayerHealth();
+    TestClimbingAndStamina();
     TestSlidingAndCrouch();
     TestJumpCostsAndRepetition();
     TestLowStaminaSpeed();

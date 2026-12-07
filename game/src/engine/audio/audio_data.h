@@ -37,7 +37,7 @@ namespace rage {
     std::vector<std::string> VariantFileNames(const SoundData &sound);
 
     // Final volume for one sound before the master volume: row volume x its category's
-    // slider, clamped to 0-1. (Master volume and mute are applied globally by GameWindow.)
+    // slider, clamped to 0-1. AudioManager also applies the master/mute gain.
     float EffectiveVolume(const SoundData &sound, float categoryVolume);
 
     // All imported rows, with lookups. Importing never throws: bad rows are skipped, bad

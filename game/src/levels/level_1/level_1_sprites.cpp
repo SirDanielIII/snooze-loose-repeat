@@ -54,7 +54,7 @@ namespace rage {
             {"scrap-car-7", "scrap_car_7"},
             {"scrap-car-8", "scrap_car_8"},
             {"scrap-car-9", "scrap_car_9"},// 132 x 50, stacked under the roofs
-            {"crash-blast", "crash_blast"},           // up to 280 x 280, plays once; "CRASH!" stays text
+            {"crash-blast", "crash_blast"},           // up to 280 x 280, plays once
 
             // --- Telephone poles and wires ---
             {"utility-pole-*", "utility_pole"},       // box is the 52 x 18 crossarm (the last is 100 wide); the pole hangs below (Pivot top-left)
@@ -77,7 +77,7 @@ namespace rage {
             {"rainbow-gate", "rainbow_gate"},         // 12 x 88
             {"sign-rainbow", "sign_rainbow"},         // 132 x 24; "RAINBOW SLIDE >" stays text
             {"campus-path", "campus_sidewalk"},       // 670 x 120
-            {"lecture-hall", "lecture_hall"},         // 360 x 235; "LECTURE HALL" stays text
+            {"lecture-hall", "lecture_hall"},         // 360 x 235
             {"anvil", "anvil"},                       // 124 x 44
             {"anvil-poof", "anvil_poof"},             // 184 x 84, plays once when the anvil lands
         };

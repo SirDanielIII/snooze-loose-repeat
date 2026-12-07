@@ -4,8 +4,10 @@
 #include "levels/progression.h"
 #include "ui/theme.h"
 #include "ui/text/text.h"
+#include "ui/hud/gameplay_hud.h"
 
 #include <initializer_list>
+#include <algorithm>
 #include <string_view>
 
 namespace rage {
@@ -13,7 +15,7 @@ namespace rage {
         if (!config.gameStarted) {
             return {
                 Button{"START GAME", {ActionKind::StartLevel, 0}, {84, 438, 540, 82}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 30, theme::menuPlay},
-                Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {84, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels},
+                Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {84, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels, true},
                 Button{"SETTINGS", {ActionKind::OpenSettings}, {366, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 24, theme::menuDisplay},
                 Button{"QUIT", {ActionKind::Quit}, {84, 630, 540, 60}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 22, theme::danger}
             };
@@ -22,7 +24,7 @@ namespace rage {
         // primary action, and New Game shares a row with Level Select
         // (35% / 65% of the 540 px row).
         return {
-            Button{"CONTINUE GAME", {ActionKind::ContinueGame}, {84, 438, 540, 82}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 30, theme::menuPlay},
+            Button{"CONTINUE GAME", {ActionKind::ContinueGame}, {84, 438, 540, 82}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 30, theme::menuPlay, OutOfLives(config)},
             Button{"NEW GAME", {ActionKind::NewGame}, {84, 542, 189, 66}, theme::panel, ButtonStyle::Filled, false, 20, theme::danger},
             Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {273, 542, 351, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels},
             Button{"SETTINGS", {ActionKind::OpenSettings}, {84, 630, 540, 60}, theme::panel, ButtonStyle::Filled, false, 24, theme::menuDisplay},
@@ -42,19 +44,19 @@ namespace rage {
             switch (kind) {
                 case ConfirmKind::NewGame:
                     return {"START A NEW GAME?",
-                        "Your unlocked levels will be lost and you will start over at Level 0. Your audio, display and other settings will be kept.",
+                        "Choose a mode, then start over at Level 0 with fresh lives. Your unlocked levels will be lost.",
                         "NEW GAME", ActionKind::ConfirmNewGame};
                 case ConfirmKind::ResetProgress:
                     return {"RESET PROGRESS?",
-                        "Your unlocked levels will be lost. Levels 1-3 will lock again. Your audio, display and other settings will be kept.",
+                        "Your lives will reset and levels 1-3 will lock again. Your settings will be kept.",
                         "RESET", ActionKind::ConfirmReset};
                 case ConfirmKind::LeaveRun:
                     return {"LEAVE CURRENT RUN?",
-                        "Opening level select will end your current run and lose all progress in this run. Your unlocked levels will be kept.",
+                        "Your current run and checkpoints will be lost! Spent lives will not be restored.",
                         "LEAVE RUN", ActionKind::ConfirmLeaveRun};
                 case ConfirmKind::MainMenu:
                     return {"RETURN TO MAIN MENU?",
-                        "Are you sure? Your current run and its checkpoints will be lost. Continue Game restarts this level. Unlocked levels are kept.",
+                        "Your current run and checkpoints will be lost! Spent lives will not be restored.",
                         "MAIN MENU", ActionKind::ConfirmMainMenu};
             }
             return {};
@@ -84,7 +86,7 @@ namespace rage {
                       {panel.x + 40, panel.y + 84, panel.width - 80, 80}, 20, paper, FontRole::Typewriter);
     }
 
-    void DrawMainMenu(const Resources &resources) {
+    void DrawMainMenu(const Resources &resources, const GameConfig &config) {
         using namespace theme;
         art::MenuBackdrop(resources, "menu_main");
         // Cover art on the right, at a whole-number scale (144 x 192 at 4x).
@@ -93,6 +95,28 @@ namespace rage {
         DrawTextFit(resources, "LOSE.", {80, 227, 555, 78}, 68, danger, FontRole::Heading);
         DrawTextFit(resources, "REPEAT", {84, 307, 540, 57}, 50, paper, FontRole::Heading);
         DrawParagraph(resources, "University simulator ahhh.", {86, 378, 530, 52}, 22, muted);
+        if (OutOfLives(config))
+            DrawParagraph(resources, "Out of lives. Start a new game.", {84, 790, 590, 64}, 20, danger);
+    }
+
+    std::vector<MenuItem> ModeMenuItems(const GameConfig &config) {
+        return {
+            Button{TextFormat("REGULAR - %d LIVES", std::max(1, config.regularLives)),
+                   {ActionKind::ChooseMode, static_cast<int>(GameMode::Regular)}, {400, 330, 800, 90},
+                   theme::panel, ButtonStyle::Filled, false, 32, theme::mint},
+            Button{TextFormat("HARDCORE - %d %s", std::max(1, config.hardcoreLives), config.hardcoreLives == 1 ? "LIFE" : "LIVES"),
+                   {ActionKind::ChooseMode, static_cast<int>(GameMode::Hardcore)}, {400, 450, 800, 90},
+                   theme::panel, ButtonStyle::Filled, false, 32, theme::danger},
+            Button{"BACK", {ActionKind::Back}, {600, 690, 400, 64},
+                   theme::panel, ButtonStyle::Filled, false, 24, theme::muted}
+        };
+    }
+
+    void DrawModeMenu(const Resources &resources, const GameConfig &) {
+        art::MenuBackdrop(resources, "menu_main");
+        resources.DrawCenteredText("CHOOSE YOUR MODE", {0, 180, canvasWidth, 64}, 48, 1, theme::paper, FontRole::Heading);
+        DrawParagraph(resources, "Lives are shared across unbeaten levels. Beaten levels have infinite lives.\nOut of lives? Start a new game.",
+                      {400, 570, 800, 90}, 22, theme::paper);
     }
 
     std::vector<MenuItem> LevelSelectItems(const GameConfig &config) {
@@ -106,7 +130,7 @@ namespace rage {
             };
             // Level 0 is always available. Locked levels stay selectable
             // (description and preview remain visible) but cannot launch.
-            button.disabled = !IsLevelUnlocked(config, id, static_cast<int>(levels.size()));
+            button.disabled = OutOfLives(config) || !IsLevelUnlocked(config, id, static_cast<int>(levels.size()));
             items.emplace_back(button);
         }
         // Reset Progress lives in the top-right corner and only appears
@@ -136,10 +160,15 @@ namespace rage {
         }
     }
 
-    void DrawLevelSelect(const Resources &resources, int selected, bool saveExists) {
+    void DrawLevelSelect(const Resources &resources, int selected, const GameConfig &config) {
         using namespace theme;
         art::MenuBackdrop(resources, "menu_level_select");
         DrawTextFit(resources, "LEVEL SELECT", {84, 70, 1380, 60}, 48, paper, FontRole::Heading);
+        resources.DrawText("LIVES LEFT", {84, 144}, 20, 1, muted);
+        DrawLivesHeart({84, 178}, config.gameStarted ? danger : muted);
+        const int lives = LivesRemaining(config);
+        DrawTextFit(resources, !config.gameStarted ? "N/A" : config.gameCompleted ? "INF Lives"
+                    : TextFormat("%d %s", lives, lives == 1 ? "Life" : "Lives"), {128, 174, 240, 32}, 28, paper);
         constexpr Rectangle detailPanel{790, 220, 730, 560};
         // Keep the 16:9 artwork and description in one fixed content column.
         constexpr float verticalPadding = 56;
@@ -171,7 +200,7 @@ namespace rage {
             };
             art::DrawMenuArt(resources, previewId(level.id), preview);
             DrawRectangleLinesEx(preview, 1, border);
-        } else if (saveExists && selected == static_cast<int>(LevelCatalog().size())) {
+        } else if (config.gameStarted && selected == static_cast<int>(LevelCatalog().size())) {
             DrawParagraph(resources, "Reset your progression. Levels 1-3 will lock again and you will start over at Level 0. Your settings will be kept.",
                           description, descriptionSize, paper, FontRole::Typewriter);
         } else {

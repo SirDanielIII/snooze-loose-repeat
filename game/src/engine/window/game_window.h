@@ -37,6 +37,7 @@ namespace rage {
         void Draw();
 
         void SavePreferences();
+        void TestLifePersistence();
 
         void ApplyFullscreenPreference();
 
@@ -51,6 +52,7 @@ namespace rage {
         Resources resources;
         Game game;
         bool preferencesPending = false;
+        bool gameSavePending = false;
         bool restoreMaximized = false;
     };
 
