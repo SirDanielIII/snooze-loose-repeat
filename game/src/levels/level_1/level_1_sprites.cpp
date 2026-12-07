@@ -72,7 +72,7 @@ namespace rage {
             {"rainbow-slide", "rainbow_slide"},       // 403 x 703
             {"campus-sidewalk", "campus_sidewalk"},       // 670 x 120
             {"lecture-hall", "lecture_hall"},         // 360 x 235
-            {"anvil", "anvil"},                       // 124 x 44
+            {"anvil", "anvil"},                       // 72 x 32
         };
     }
 }

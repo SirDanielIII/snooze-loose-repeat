@@ -71,3 +71,5 @@ debug:
   unlock_all_levels: false
   # Prevent hazard and fall deaths without disabling progression tracking.
   invincible: false
+  # Enable number-key checkpoint jumps while playing; 1 restarts the level.
+  checkpoint_shortcuts: false

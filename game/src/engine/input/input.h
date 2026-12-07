@@ -25,6 +25,7 @@ namespace rage {
         bool interact = false; // E, pressed once.
         bool toggleFullscreen = false; // Pressed once, not held.
         float face = 0.0f; // A directional press can turn even while both directions are held.
+        int checkpointShortcut = 0; // 1-9, pressed once; ignored unless enabled in config.
     };
 
     // Keep shortcut detection testable without a window.
@@ -59,6 +60,9 @@ namespace rage {
         input.increase = IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D);
         input.minimum = IsKeyPressed(KEY_HOME);
         input.maximum = IsKeyPressed(KEY_END);
+        for (int key = 1; key <= 9; ++key) {
+            if (IsKeyPressed(KEY_ZERO + key)) { input.checkpointShortcut = key; break; }
+        }
         input.mouse = mouse;
         const Vector2 delta = GetMouseDelta();
         input.mouseMoved = delta.x != 0.0f || delta.y != 0.0f;

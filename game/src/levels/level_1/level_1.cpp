@@ -21,6 +21,7 @@ namespace rage {
         constexpr float campusEdgeWait = 5.0f;
         constexpr float collisionGraceSeconds = 0.35f;
         constexpr float roadStart = 580.0f;
+        constexpr float roadChickenRetreatDistance = 480.0f;
         // Traffic enters the visible road at the right portal and descends
         // beneath the sidewalk at the left. The player's floor stays flat.
         constexpr float tunnelEntranceX = 2640.0f;
@@ -49,9 +50,11 @@ namespace rage {
         constexpr float starFallSpeed = 720.0f;
         constexpr float starHitWidth = 28.0f;
         constexpr char anvilId[] = "doorway-anvil";
-        constexpr Rectangle doorwayAnvil{7140, 1200, 124, 44};
+        // falling_anvil.png is 36x16, rendered at the native 2x world scale.
+        // Match its visible extent and position the trap just before the doorway.
+        // Start higher to leave time to reverse after actually entering the footprint.
+        constexpr Rectangle doorwayAnvil{7154, 1108, 72, 32};
         constexpr float doorwayAnvilFallSpeed = 1050.0f;
-        constexpr float doorwayAnvilTriggerLead = 20.0f;
         constexpr char exitId[] = "exit-level1";
         constexpr Rectangle lectureDoor{7260, 1375, 84, 105};
         // Native sign sprites are drawn at 2x; their poles are outside these faces.
@@ -1096,13 +1099,39 @@ namespace rage {
         Say({.text = line}, DialoguePolicy::Interrupt);
     }
 
+    bool Level1::DebugJumpToCheckpoint(int number) {
+        if (number == 1) return Level::DebugJumpToCheckpoint(number);
+        if (number < 2 || number > 6) return false;
+        Restart();
+        // Restore the completed road sequence, not just the player position.
+        roadCheckpointReached = pileupStarted = crashImpact = pileupSettled = true;
+        pileupSeconds = pileupDuration;
+        for (const auto* id : wreckIds) ActivateObject(id);
+        skyCheckpointReached = number >= 3;
+        if (number == 2) checkpoint = {2700, 1436};
+        else if (number == 3) checkpoint = {3720, 784};
+        else checkpoint = {firstCloud.x, firstCloud.y - GetPlayer().StandingBounds().height};
+        SetRespawnPoint(checkpoint);
+        RestartCheckpoint();
+        // These last two positions are debug test locations, NOT respawn checkpoints.
+        if (number == 5) {
+            StartRainbowSlide();
+        } else if (number == 6) {
+            MutablePlayer().Reset(slideEnd);
+            slideFinished = true;
+            SayCheckpointHint();
+        }
+        SyncObjects();
+        return true;
+    }
+
     void Level1::OnRespawn() {
         const bool replayCrash = roadCheckpointReached && !crashImpact;
         replayingCrash = replayCrash;
         if (pileupStarted && !crashImpact) ResetTraffic();
         crashView = CrashView::None;
         catchingRainbow = sliding = false;
-        slideFinished = checkpoint.x >= slideEnd.x;
+        slideFinished = false;
         Objects().Get(anvilId)->Reset();
         Objects().Get(exitId)->Reset();
         MutablePlayer().Reset(checkpoint);
@@ -1207,10 +1236,12 @@ namespace rage {
         if (IsDying()) return;
         const Rectangle body = GetPlayer().Bounds();
         auto* anvil = Objects().Get(anvilId);
-        // Trigger just ahead of the drop so a quick reversal can bait the faster anvil.
-        // Continuing forward at normal or half speed still enters its fall path.
-        if (!anvil->IsActive() && !anvil->IsTriggered() &&
-            body.x + body.width >= anvil->Position().x - doorwayAnvilTriggerLead) {
+        // The bait zone is the vertical projection of the actual anvil footprint.
+        // No approach lead: trigger only when the player overlaps it horizontally.
+        const Rectangle dropBounds = anvil->CollisionBounds();
+        const bool underAnvil = body.x + body.width > dropBounds.x &&
+                                body.x < dropBounds.x + dropBounds.width;
+        if (!anvil->IsActive() && !anvil->IsTriggered() && underAnvil) {
             ActivateObject(anvilId);
             StartObjectFall(anvilId);
         }
@@ -1355,8 +1386,6 @@ namespace rage {
             if (slideProgress >= 1.0f) {
                 sliding = false;
                 slideFinished = true;
-                checkpoint = slideEnd;
-                SetRespawnPoint(checkpoint);
                 SayCheckpointHint();
             }
             return;
@@ -1632,7 +1661,7 @@ namespace rage {
             furthestRoadX = std::max(furthestRoadX, std::min(player.x, tunnelEntranceX));
             const bool onRoad = player.x >= roadStart && player.x < tunnelEntranceX - 160
                 && player.y + player.height > floorY - 180 && player.y < floorY + 60;
-            if (roadCheckpointReached && !chickenAttackUsed && onRoad && furthestRoadX - player.x >= 320) {
+            if (roadCheckpointReached && !chickenAttackUsed && onRoad && furthestRoadX - player.x >= roadChickenRetreatDistance) {
                 chickenAttackUsed = chickenRamming = true;
                 const float halfView = worldViewport.width / (2 * Camera().zoom);
                 chickenRam = {std::min(Camera().target.x, player.x) - halfView - 80,

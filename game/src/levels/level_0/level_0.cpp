@@ -6,6 +6,8 @@
 namespace rage {
     namespace {
         using CP = TutorialCheckpoint;
+        constexpr float kitchenRetreatX = 720.0f;
+        constexpr float ventAnvilFallSpeed = 1600.0f;
 
         bool OnScreen(Rectangle bounds, const Camera2D &camera)
         {
@@ -87,7 +89,6 @@ namespace rage {
                 Fixture("laundry-blue", {136, 176, 16, 16}, {0, 7, 16, 9}),
                 Fixture("laundry-red", {188, 160, 32, 32}, {0, 7, 25, 25}), // storage shelf; hitbox is the shelf itself
                 ArtObject("entity", {0, 0, 32, 48}, ""),
-                Trigger("enter-hall", {224, 80, 16, 112}),
                 // Walls above the doorways; the 48px gap below fits the 32px player.
                 SolidPlatform("door-wall-bedroom", {220, 40, 8, 104}, ""),
                 SolidPlatform("door-wall-bathroom", {396, 40, 8, 104}, ""),
@@ -110,7 +111,7 @@ namespace rage {
                 Trigger("enter-kitchen", {800, 32, 32, 48}),
                 // Drop through the ceiling from above the camera onto the upstairs floor.
                 {.id = "vent-anvil", .type = ObjectType::Hazard, .collision = CollisionType::Hazard,
-                 .position = {610, -80}, .size = {36, 16}, .velocity = {0, 480}, .range = {0, 256},
+                 .position = {610, -80}, .size = {36, 16}, .velocity = {0, ventAnvilFallSpeed}, .range = {0, 256},
                  .falls = true, .active = false},
                 SolidPlatform("downstairs-floor", {-240, 416, 1136, 32}, ""),
                 Hazard("water-kitchen", {576, 410, 320, 6}),
@@ -322,6 +323,12 @@ namespace rage {
         }
     }
 
+    bool Level0::DebugJumpToCheckpoint(int number) {
+        if (number < 1 || number > 6) return false;
+        ResumeAt(static_cast<CP>(number - 1));
+        return true;
+    }
+
     void Level0::OnReset()
     {
         phase = Phase::Sleeping;
@@ -340,7 +347,7 @@ namespace rage {
         microwaveBlastAge = -1;
         deathQuip.reset();
         hasKey = garageUnlocked = exitQueued = stoodOnCar = lightDropped = roofBroken = false;
-        hallEntered = ventTrapDropped = false;
+        ventTrapDropped = false;
         enteredVent = restartAt == CP::Kitchen;
         phaseStart = entityUntil = 0;
         wakePrompt.Reset();
@@ -409,8 +416,7 @@ namespace rage {
     {
         if (phase != Phase::Exploring) return;
         const auto &id = object.Id();
-        if (id == "enter-hall" && checkpoint == CP::Refreshed) { hallEntered = true; }
-        else if (id == "enter-bathroom" && checkpoint == CP::Refreshed) SetCheckpoint(CP::Bathroom);
+        if (id == "enter-bathroom" && checkpoint == CP::Refreshed) SetCheckpoint(CP::Bathroom);
         else if (id == "enter-kitchen" && checkpoint == CP::Bathroom) SetCheckpoint(CP::Kitchen);
         else if (id == "key-pocket" && roofBroken && !hasKey) {
             hasKey = true;
@@ -587,12 +593,6 @@ namespace rage {
         return SimulatePlayer() ? input : InputFrame{};
     }
 
-    bool Level0::VentTrapActive() const
-    {
-        const auto* anvil = Objects().Get("vent-anvil");
-        return ventTrapDropped && !IsInvincible() && anvil->IsActive() && anvil->State() == "fall";
-    }
-
     void Level0::Notify(const char *text)
     {
         notification = text;
@@ -711,24 +711,26 @@ namespace rage {
             exitRoomRevealed = true;
         if (exitRoomRevealed) exitRevealProgress = std::min(1.0f, exitRevealProgress + dt / 0.35f);
         if (body.x >= 680 && body.y + body.height <= 81) enteredVent = true;
-        if (enteredVent && !ventTrapDropped && !IsInvincible() && body.x < 648 && body.y + body.height <= 112) {
+        const bool ventCheckpoint = checkpoint == CP::Bathroom || checkpoint == CP::Kitchen;
+        auto* ventAnvil = Objects().Get("vent-anvil");
+        if (ventCheckpoint && enteredVent && !ventTrapDropped && !IsInvincible() &&
+            body.x < 648 && body.y + body.height <= 192.01f) {
             ventTrapDropped = true;
-            auto* anvil = Objects().Get("vent-anvil");
-            anvil->SetPosition({body.x + body.width / 2 - anvil->Size().x / 2, anvil->Position().y});
-            MutablePlayer().Stop();
             ActivateObject("vent-anvil");
             StartObjectFall("vent-anvil");
         }
-        if (VentTrapActive()) return;
+        // Follow the player while falling, like the shared punishment anvil.
+        // Never freeze movement or force a death merely for retreating inside the vent.
+        if (ventTrapDropped && ventAnvil->IsActive() && ventAnvil->State() == "fall")
+            ventAnvil->SetPosition({body.x + body.width / 2 - ventAnvil->Size().x / 2,
+                                    ventAnvil->Position().y});
         if (GetPlayer().IsDead()) return;
 
         UpdateRoomCheckpoints();
 
-        // Repositioning is allowed up to the boundary; crossing it triggers the Entity immediately.
-        const bool farBack = (checkpoint == CP::Refreshed && hallEntered && body.x < 96) ||
-            (checkpoint == CP::Bathroom && body.x < 300) ||
-            (checkpoint == CP::Kitchen && body.x < 720 && body.y + body.height <= 112) ||
-            (checkpoint == CP::LivingRoom && body.x > 648) ||
+        // Upstairs retreats are not punished by the Entity; the vent has its own anvil.
+        // Allow a deeper retreat into the kitchen from the living-room checkpoint.
+        const bool farBack = (checkpoint == CP::LivingRoom && body.x > kitchenRetreatX) ||
             (checkpoint == CP::Garage && body.x > 440);
         if (farBack) {
             StartEntityScare();

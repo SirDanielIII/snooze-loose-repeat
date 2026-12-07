@@ -155,6 +155,7 @@ namespace rage {
             else if (fullKey == "debug.show_hitboxes") accepted = Boolean(value, values.showHitboxes);
             else if (fullKey == "debug.unlock_all_levels") accepted = Boolean(value, values.unlockAllLevels);
             else if (fullKey == "debug.invincible") accepted = Boolean(value, values.invincible);
+            else if (fullKey == "debug.checkpoint_shortcuts") accepted = Boolean(value, values.checkpointShortcuts);
             else if (fullKey == "progress.tutorial_checkpoint") {
                 int checkpoint = 0;
                 accepted = Number(value, checkpoint) && checkpoint >= 0 &&
@@ -244,6 +245,7 @@ namespace rage {
             entry("show_hitboxes", values.showHitboxes ? "true" : "false", "Draw collision boxes and debug labels during gameplay.");
             entry("unlock_all_levels", values.unlockAllLevels ? "true" : "false", "Allow selecting every level; entering and completing levels still saves progression.");
             entry("invincible", values.invincible ? "true" : "false", "Prevent hazard and fall deaths without disabling progression tracking.");
+            entry("checkpoint_shortcuts", values.checkpointShortcuts ? "true" : "false", "Enable number-key checkpoint jumps while playing; 1 restarts the level.");
         }
         if (kind == ConfigFile::All || kind == ConfigFile::SaveData) {
             file << "session:\n";

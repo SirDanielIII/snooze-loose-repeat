@@ -408,13 +408,22 @@ void TestKitchenBacktracking(float dt)
         place(point == CP::Kitchen ? 736 : 632);
         Wait(level, config, 0.5f, dt);
         Check(!level.IsDying(), "Kitchen backtracking still punished the newly allowed space");
-        place(point == CP::Kitchen ? 720 : 648);
+        place(720);
         level.Update(0, {}, config);
         Check(!level.IsDying(), "Standing exactly on the kitchen retreat boundary triggered the Entity");
-        place(point == CP::Kitchen ? 719 : 649);
+        place(point == CP::Kitchen ? 704 : 721);
         level.Update(0, {}, config);
-        Check(level.IsDying() && player.LastDamageSource() == "entity-backtrack",
-              "Crossing the kitchen retreat boundary still required elapsed time");
+        if (point == CP::Kitchen) {
+            Check(!level.IsDying() && !level.Objects().IsActive("vent-anvil"),
+                  "Retreating inside the vent triggered a punishment");
+            player.Reset({620, 64});
+            level.Update(0, {}, config);
+            Check(!level.IsDying() && level.Objects().IsActive("vent-anvil"),
+                  "Leaving the vent did not launch the punishment anvil");
+        } else {
+            Check(level.IsDying() && player.LastDamageSource() == "entity-backtrack",
+                  "Crossing the living-room retreat boundary did not trigger the Entity");
+        }
     }
 }
 

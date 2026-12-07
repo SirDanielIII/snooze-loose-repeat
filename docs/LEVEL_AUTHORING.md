@@ -274,3 +274,16 @@ Moving platforms carry riders, including downward motion, and release them on ju
 Scripted hazards publish their geometry through `Level::ScriptContact`. Shared detection and entry tracking provide named contact events and debug outlines while the script retains its response (bounce, slide, restart). Its optional `sensorShape` argument supplies at least three convex polygon vertices in perimeter order relative to the bounds' top-left, plus an optional world-space `clipX` range. Level 1 cars use six-point hitboxes that follow the roof and body shoulders, clipped at the tunnel mouths; both swept contact checks and debug outlines use that shape. Birds in every level use `Bird` for their flight and rendering and `Level::HitByBird` for the common non-solid hit response; only routes and spawn triggers belong in level scripts. Gas uses an AABB around its drawn cloud. New reusable obstacles should use object definitions. Recycled scripted objects must receive new instance IDs; pigs and gas use monotonic spawn IDs.
 
 Use `debug.show_hitboxes: true` in `game/resources/config.yaml` to inspect obstacle boxes and IDs. Solid geometry is green, one-way platforms sky blue, hazards red and explicitly marked contact obstacles yellow. Ordinary trigger zones (including exits and checkpoints), decorative objects, disabled scripted shapes and the player box are not drawn. World boundaries and fall hazards remain included. For non-blocking scripted obstacles that use `CollisionType::Trigger` (such as bird knockback), set the `obstacleSensor` argument of `ScriptContact` to `true`; this only affects debug drawing and does not change contact behavior. The automated collision tests cover all directions, thin fast crossings, one-way surfaces, overlap recovery, moving platforms, pushes/crushes, falling-object landings, filters, damage on entry, kill zones, and controlled level grounding across 30/60/144/240 FPS.
+
+### Debug checkpoint shortcuts
+
+Set `debug.checkpoint_shortcuts: true` in `game/resources/config.yaml` to jump with the top-row number keys during gameplay. Unassigned keys do nothing. Shortcuts reset level scripts without consuming a life; normal progression and tutorial checkpoint saving still apply.
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| 0 | Bed | Refreshed | Bathroom | Kitchen | Living room | Garage |
+| 1 | Start | Chicken (after crash) | Sky ledge | First cloud | Rainbow slide | Campus |
+| 2 | Start | - | - | - | - | - |
+| 3 | Start | Phase 2 | - | - | - | - |
+
+Level 1 keys 5 and 6 are test locations only: deaths still return to the first cloud. Level 2 has no intermediate checkpoints.

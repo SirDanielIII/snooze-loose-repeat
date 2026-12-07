@@ -69,6 +69,7 @@ namespace rage {
         bool unlockAllLevels = false;
         // Debug (config.yaml, `debug.invincible`): hazards and falls can't kill the player.
         bool invincible = false;
+        bool checkpointShortcuts = false; // Debug number-key checkpoint jumps.
         int EffectiveTargetFps() const { return unlimitedFps ? 0 : targetFps; }
     };
 

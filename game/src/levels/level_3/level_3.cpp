@@ -268,6 +268,15 @@ namespace rage {
         MutablePlayer().SetPosition({Definition().spawn.x, 0.0f});
     }
 
+    bool Level3::DebugJumpToCheckpoint(int number) {
+        if (number == 1) return Level::DebugJumpToCheckpoint(number);
+        if (number != 2) return false;
+        Restart();
+        SetRespawnPoint(Objects().Get("checkpoint-1")->Position());
+        RestartCheckpoint();
+        return true;
+    }
+
     void Level3::OnRespawn() {
         roofEntry = false;
         anvilRestSeconds.clear();

@@ -14,6 +14,7 @@ namespace rage {
 
     private:
         std::vector<Event> CreateEvents();
+        bool DebugJumpToCheckpoint(int number) override;
         void OnReset() override;
         void OnUpdate(float dt, const InputFrame &input) override;
         void OnPlayerDeath() override;

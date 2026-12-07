@@ -73,7 +73,8 @@ void TestTuningConfig() {
              << "  max_stamina: 160\n  climb_stamina_drain: 55\n  jump_stamina_cost: 24\n"
              << "  crouch_jump_stamina_cost: 42\n  crouch_stamina_drain: 3\n"
              << "  stamina_regen: 35\n  low_stamina_threshold: 0.4\n"
-             << "  exhaustion_recovery_threshold: 0.25\n  exhausted_speed_multiplier: 0.35\n";
+             << "  exhaustion_recovery_threshold: 0.25\n  exhausted_speed_multiplier: 0.35\n"
+             << "debug:\n  checkpoint_shortcuts: true\n";
     }
     ConfigStore store;
     Check(store.Load(tuning), "Custom player tuning failed to load");
@@ -81,6 +82,7 @@ void TestTuningConfig() {
     ConfigStore reloaded;
     Check(reloaded.Load(directory.path / "roundtrip.yaml"), "Saved tuning failed to load");
     const auto &c = reloaded.values;
+    Check(c.checkpointShortcuts && !GameConfig{}.checkpointShortcuts, "Debug checkpoint shortcut config did not round trip");
     Check(c.groundAcceleration == 1300 && c.counterStrafeAcceleration == 2100 && c.startSpeed == 105
           && c.groundFriction == 450 && c.standingWidth == 32 && c.standingHeight == 48
           && Near(c.crouchHeightMultiplier, 0.4f) && Near(c.crouchSpeedMultiplier, 0.12f)

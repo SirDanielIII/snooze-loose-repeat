@@ -121,9 +121,22 @@ namespace rage {
         RequestSound("respawn");
     }
 
+    bool Level::DebugJumpToCheckpoint(int number) {
+        if (number != 1) return false;
+        Restart();
+        return true;
+    }
+
     void Level::Update(float dt, const InputFrame &input, const GameConfig &config) {
         invincible = config.invincible;
         if (!std::isfinite(dt) || dt < 0) return;
+        if (config.checkpointShortcuts && input.checkpointShortcut > 0 &&
+            DebugJumpToCheckpoint(input.checkpointShortcut)) {
+            RefreshColliders();
+            UpdateCamera();
+            soundRequests.push_back({.action = SoundAction::StopEffects});
+            return;
+        }
         debris.Update(dt);
         elapsedSeconds += dt;
         requestedThisFrame = false;

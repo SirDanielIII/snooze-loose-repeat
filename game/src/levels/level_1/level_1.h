@@ -52,6 +52,7 @@ namespace rage {
             std::uint64_t id = 0;
         };
 
+        bool DebugJumpToCheckpoint(int number) override;
         void OnReset() override;
         void OnRespawn() override;
         void SayCheckpointHint();

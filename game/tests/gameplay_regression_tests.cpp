@@ -152,32 +152,34 @@ void TestLevel3BirdsDuringDeath(float dt) {
 
 void TestHouseBacktracking(float dt) {
     GameConfig config;
+    for (const auto checkpoint : {CP::Refreshed, CP::Bathroom}) {
+        Level0 level;
+        level.Reset(config);
+        level.ResumeAt(checkpoint);
+        auto& player = const_cast<Player&>(level.GetPlayer());
+        player.Reset({232, 160});
+        level.Update(0, {}, config);
+        player.Reset({64, 160});
+        level.Update(dt, {}, config);
+        Check(!level.IsDying(), "Bedroom retreat still triggered the Entity");
+    }
     for (const auto& [checkpoint, retreat] : std::array{
-             std::pair{CP::Bathroom, Vector2{280, 160}},
-             std::pair{CP::Kitchen, Vector2{704, 48}},
-             std::pair{CP::LivingRoom, Vector2{664, 275}},
+             std::pair{CP::LivingRoom, Vector2{724, 297}},
              std::pair{CP::Garage, Vector2{444, 384}}}) {
         Level0 level;
         level.Reset(config);
         level.ResumeAt(checkpoint);
         auto& player = const_cast<Player&>(level.GetPlayer());
+        if (checkpoint == CP::LivingRoom) {
+            player.Reset({700, 297});
+            level.Update(0, {}, config);
+            Check(!level.IsDying(), "Kitchen retreat triggered the Entity too early");
+        }
         player.Reset(retreat);
-        if (checkpoint == CP::Kitchen) player.ResetCrouched(retreat, 16);
-        level.Update(dt, {}, config);
+        level.Update(0, {}, config);
         Check(level.IsDying() && player.LastDamageSource() == "entity-backtrack",
-              ("Retreat missed the Entity at checkpoint " + std::to_string(static_cast<int>(checkpoint)) +
-              ": " + player.LastDamageSource() + " (" + std::to_string(player.Position().x) + ", " +
-              std::to_string(player.Position().y) + ")").c_str());
+              "Deep retreat missed the Entity");
     }
-    Level0 level;
-    level.Reset(config);
-    level.ResumeAt(CP::Refreshed);
-    auto& player = const_cast<Player&>(level.GetPlayer());
-    player.Reset({232, 160});
-    level.Update(0, {}, config);
-    player.Reset({80, 160});
-    level.Update(dt, {}, config);
-    Check(level.IsDying() && player.LastDamageSource() == "entity-backtrack", "Returning to the bedroom missed the Entity");
 }
 
 void TestSchoolRespawn(float dt) {
@@ -217,7 +219,7 @@ void TestChickenRetreat(float dt) {
         Check(!level->Objects().Get("car-" + std::to_string(i))->IsVisible(), "Crash returned traffic to the road");
     auto* chicken = level->Objects().Get("chicken");
     // Road progress is capped at the tunnel entrance, even when the checkpoint is beyond it.
-    const float retreatBoundary = level->Objects().Get("road-edge-wall")->Bounds().x - 320;
+    const float retreatBoundary = level->Objects().Get("road-edge-wall")->Bounds().x - 480;
     player.Reset({retreatBoundary + 1, 1436}, config);
     for (int i = 0; i < static_cast<int>(1 / dt); ++i) level->Update(dt, {}, config);
     Check(!chicken->IsVisible(), "Waiting short of the chicken's retreat distance triggered an attack");
@@ -420,6 +422,10 @@ void TestCrashSequence(float dt) {
 
 void ReachCampus(Level& level, const GameConfig& config, float dt) {
     auto& player = const_cast<Player&>(level.GetPlayer());
+    // Establish the real first-cloud checkpoint before skipping the preceding route.
+    player.Reset({4690, 656}, config);
+    level.Update(dt, {}, config);
+    Check(test::Near(level.RespawnPoint().x, 4690), "First cloud checkpoint was not recorded");
     player.Reset({6490, 556}, config);
     for (int i = 0; i < static_cast<int>(8 / dt); ++i) {
         level.Update(dt, {.move = 1}, config);
@@ -472,6 +478,7 @@ void TestCampusChicken(float dt) {
     for (int i = 0; i < static_cast<int>(2.2f / dt) && level->IsDying(); ++i)
         level->Update(dt, {}, config);
     Check(!level->IsDying(), "Campus chicken death did not respawn");
+    ReachCampus(*level, config, dt);
     CheckCampusChicken(*level, config, dt);
 }
 
@@ -480,7 +487,7 @@ void TestAnvilCheckpoint(float dt) {
     auto level = CreateLevel(LevelId::Level1, config);
     ReachCampus(*level, config, dt);
     const auto checkpoint = level->RespawnPoint();
-    Check(test::Near(checkpoint.x, 6990), "Rainbow exit did not save its checkpoint");
+    Check(test::Near(checkpoint.x, 4690), "Rainbow exit incorrectly replaced the cloud checkpoint");
     auto& player = const_cast<Player&>(level->GetPlayer());
     const auto* anvil = level->Objects().Get("doorway-anvil");
     const auto resetVelocity = anvil->Velocity();
@@ -499,26 +506,31 @@ void TestAnvilCheckpoint(float dt) {
           "Final anvil sent the player to the level start or did not reset its trap on respawn");
 
     level->Reset(config);
-    Check(!anvil->IsActive() && test::Near(anvil->Position().y, 1200) && !level->Objects().IsActive("exit-level1"),
+    Check(!anvil->IsActive() && test::Near(anvil->Position().y, 1108) && !level->Objects().IsActive("exit-level1"),
           "A full level restart did not reset the doorway trap");
     ReachCampus(*level, config, dt);
     player.Reset({anvil->Position().x - player.Bounds().width - 3, 1436}, config);
     level->Update(0, {}, config);
+    Check(!anvil->IsActive(), "Doorway anvil triggered before the player entered its footprint");
+    player.Reset({anvil->Position().x - player.Bounds().width + 1, 1436}, config);
+    level->Update(0, {}, config);
+    Check(anvil->IsActive(), "Doorway anvil did not trigger directly under its footprint");
     float dropSeconds = 0;
     while (!anvil->IsTriggered() && dropSeconds < 0.6f) {
-        level->Update(dt, {}, config);
+        level->Update(dt, {.move = -1}, config);
         dropSeconds += dt;
     }
-    Check(!level->IsDying() && anvil->IsActive() && anvil->IsTriggered() && dropSeconds <= 0.26f,
+    Check(!level->IsDying() && anvil->IsActive() && anvil->IsTriggered() && dropSeconds <= 0.36f,
           "The doorway anvil did not land promptly after being baited");
     for (int i = 0; i < static_cast<int>(5 / dt); ++i) level->Update(dt, {}, config);
     Check(anvil->IsActive() && anvil->State() == "land" && anvil->Velocity().y == 0 &&
           test::Near(anvil->Bounds().y + anvil->Bounds().height, 1480) && level->Objects().Get("anvil")->IsVisible(),
           "A missed doorway anvil disappeared or moved after landing");
     level->RestartCheckpoint();
-    Check(!anvil->IsActive() && test::Near(anvil->Position().y, 1200) && anvil->Velocity().y == resetVelocity.y &&
+    Check(!anvil->IsActive() && test::Near(anvil->Position().y, 1108) && anvil->Velocity().y == resetVelocity.y &&
           !level->Objects().Get("anvil")->IsVisible() && !level->Objects().IsActive("exit-level1"),
           "Restarting the checkpoint did not rearm the doorway anvil and close the exit");
+    ReachCampus(*level, config, dt);
     player.Reset({anvil->Position().x + 10, 1436}, config);
     for (int i = 0; i < static_cast<int>(0.5f / dt) && !level->IsDying(); ++i) level->Update(dt, {}, config);
     Check(level->IsDying() && player.LastDamageSource() == "doorway-anvil",
@@ -537,8 +549,9 @@ void TestAnvilWalkAndBait(float dt) {
                 level->Update(dt, {.move = speed}, config);
             Check(anvil->IsActive() && !level->IsDying(), "Doorway anvil did not trigger on approach");
             const auto body = level->GetPlayer().Bounds();
-            Check(body.x + body.width < level->Objects().Get("exit-level1")->Bounds().x - 80,
-                  "The anvil waited until the player reached the doorway");
+            const auto footprint = anvil->CollisionBounds();
+            Check(body.x + body.width > footprint.x && body.x < footprint.x + footprint.width,
+                  "The anvil triggered outside its visible horizontal footprint");
             if (bait) {
                 for (int i = 0; i < static_cast<int>(0.5f / dt); ++i) level->Update(dt, {.move = -1}, config);
                 Check(!level->IsDying() && anvil->IsTriggered() && level->Objects().IsActive("exit-level1"),
@@ -574,12 +587,37 @@ void TestAboveRainbow(float dt) {
                       "Horizontal input escaped the rainbow catch");
                 descended |= player.Position().y > catchY + 20;
             }
-            if (test::Near(level->RespawnPoint().x, 6990)) { arrived = true; break; }
+            if (test::Near(player.Position().x, 6990) && player.Position().y >= 1435) { arrived = true; break; }
         }
         Check(caught && descended && arrived, "Overshooting the pole did not catch, descend and enter the slide");
         level->Update(dt, {.move = 1}, config);
         Check(player.Velocity().x > 0 && player.Position().x > 6990, "Rainbow catch did not restore horizontal controls");
     }
+}
+
+void TestDebugCheckpointShortcuts() {
+    GameConfig config;
+    auto level = CreateLevel(LevelId::Level1, config);
+    const auto start = level->RespawnPoint();
+    level->Update(0, {.checkpointShortcut = 4}, config);
+    Check(test::Near(level->RespawnPoint().x, start.x), "Disabled checkpoint shortcuts changed progression");
+    config.checkpointShortcuts = true;
+    for (const auto [key, x] : std::array<std::pair<int, float>, 3>{{{2, 2700}, {3, 3720}, {4, 4690}}}) {
+        level->Update(0, {.checkpointShortcut = key}, config);
+        Check(test::Near(level->RespawnPoint().x, x) && test::Near(level->GetPlayer().Position().x, x) &&
+              level->Objects().IsActive("pileup-step-1"), "Debug checkpoint did not restore the Level 1 state");
+    }
+    level->Update(0, {.checkpointShortcut = 6}, config);
+    Check(test::Near(level->GetPlayer().Position().x, 6990) && test::Near(level->RespawnPoint().x, 4690),
+          "Campus debug shortcut created a real checkpoint");
+    level->RestartCheckpoint();
+    Check(test::Near(level->GetPlayer().Position().x, 4690), "Campus debug shortcut did not respawn at the cloud");
+    level = CreateLevel(LevelId::Level3, config);
+    level->Update(0, {.checkpointShortcut = 2}, config);
+    Check(test::Near(level->RespawnPoint().x, 1515), "Level 3 debug checkpoint did not restore its respawn point");
+    level = CreateLevel(LevelId::Level0, config);
+    level->Update(0, {.checkpointShortcut = 6}, config);
+    Check(static_cast<const Level0&>(*level).Checkpoint() == CP::Garage, "Tutorial debug checkpoint did not restore room state");
 }
 
 void TestCheckpointDuringScripts() {
@@ -634,9 +672,16 @@ void TestHouseTrapTiming(float dt) {
     auto* anvil = level.Objects().Get("vent-anvil");
     Check(anvil->IsActive() && anvil->Bounds().y + anvil->Bounds().height < player.Bounds().y - 80 && !level.IsDying(),
           "Vent anvil spawned on the player instead of above them");
-    for (int i = 0; i < static_cast<int>(0.8f / dt) && !level.IsDying(); ++i)
-        level.Update(dt, {.move = 1, .jump = true, .climb = true}, config);
-    Check(level.IsDying() && player.LastDamageSource() == "vent-anvil", "Descending vent anvil did not crush the player");
+    const float startX = player.Position().x;
+    level.Update(dt, {.move = -1}, config);
+    Check(!level.IsDying() && player.Position().x < startX,
+          "Vent anvil froze the retreating player before impact");
+    float elapsed = dt;
+    while (elapsed < 0.25f && !level.IsDying()) {
+        level.Update(dt, {.move = -1}, config);
+        elapsed += dt;
+    }
+    Check(level.IsDying() && player.LastDamageSource() == "vent-anvil", "Fast vent anvil did not crush the moving player");
     level.Update(0.2f, {}, config);
     const float restingY = anvil->Bounds().y;
     for (int i = 0; i < static_cast<int>(1.4f / dt); ++i) level.Update(dt, {}, config);
@@ -649,6 +694,7 @@ void TestGameplayRegressions() {
     TestTrafficCorners();
     TestPauseRestarts();
     TestCheckpointDuringScripts();
+    TestDebugCheckpointShortcuts();
     for (const int fps : {30, 60, 144}) {
         const float dt = 1.0f / fps;
         TestHouseHazards(dt);

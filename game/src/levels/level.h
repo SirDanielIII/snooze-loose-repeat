@@ -204,6 +204,9 @@ namespace rage {
         // camera/viewport transform. Gameplay and camera follow positions stay exact.
         Vector2 SnapToPixels(Vector2 point) const;
 
+        // Number keys are routed only during gameplay and only when debug is enabled.
+        virtual bool DebugJumpToCheckpoint(int number);
+
         virtual void OnReset() {
         }
 
