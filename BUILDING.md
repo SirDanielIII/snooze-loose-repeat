@@ -26,7 +26,8 @@ The game uses **C++20**, **CMake 3.24 or newer**, and **raylib**. This guide cov
     - [Set the Toolchain](#set-the-toolchain)
     - [Set the Build Directory](#set-the-build-directory)
     - [Build and Run](#build-and-run)
-- [5. Troubleshooting](#5-troubleshooting)
+- [5. Windows standalone builds](#5-windows-standalone-builds)
+- [6. Troubleshooting](#6-troubleshooting)
     - [`raylib.h` is not found](#raylibh-is-not-found)
     - [CMake cannot download raylib](#cmake-cannot-download-raylib)
     - [VS Code is using the wrong CMake](#vs-code-is-using-the-wrong-cmake)
@@ -413,7 +414,59 @@ build/clion/
 
 ---
 
-# 5. Troubleshooting
+# 5. Windows standalone builds
+
+Use a separate Release build folder. From the repository root, with CMake,
+Ninja and one MinGW toolchain's `bin` directory on `PATH`, run:
+
+```powershell
+cmake -S game -B build/windows-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_PORTABLE_BUILD=ON
+cmake --build build/windows-release --parallel 4
+ctest --test-dir build/windows-release --output-on-failure
+cmake --build build/windows-release --target package
+```
+
+The distributable ZIP is:
+
+```text
+build/windows-release/dist/snooze-lose-repeat-windows.zip
+```
+
+Extract the entire ZIP to a writable folder, then run `snooze-lose-repeat.exe`
+inside it. Share the ZIP, including `resources/`, `config.yaml` and
+`settings.yaml`; the executable alone does not contain the assets. No CMake,
+compiler, CLion or MinGW runtime DLLs are needed on the player's computer.
+The game still uses Windows system DLLs and requires working OpenGL drivers.
+
+`GAME_PORTABLE_BUILD` supports Windows desktop builds with MinGW. It builds
+static raylib and GLFW from source with the selected compiler and links the
+MinGW C++/GCC/thread runtimes into the executable using GCC's `-static` option.
+It defaults to `OFF` for normal development builds. The package includes source
+configuration defaults; it excludes your local settings and saved `game.yaml`.
+The game writes preferences and saves beside the executable, so extract it
+somewhere writable, such as Downloads or a folder under your user account.
+
+To create an unpacked distribution folder instead of a ZIP, run after building:
+
+```powershell
+cmake --install build/windows-release --prefix build/standalone --component GameRuntime
+```
+
+For CLion, create a separate CMake profile with build type `Release`, build
+directory `build/windows-release` (use an absolute path as above), and CMake
+option `-DGAME_PORTABLE_BUILD=ON`. Build the `package` target to create the ZIP.
+
+An **Entry Point Not Found** error mentioning a C++ symbol such as
+`_ZNKSt25__codecvt_utf8_utf16_base...` indicates an incompatible C++ runtime DLL.
+A normal development build may work in CLion because it supplies its own MinGW
+directory on `PATH`, while Explorer finds a different toolchain's
+`libstdc++-6.dll`. Use the portable build above for distribution. For a dynamic
+development build, use runtime DLLs from the exact compiler installation shown
+by `CMAKE_CXX_COMPILER` in that build's `CMakeCache.txt`.
+
+---
+
+# 6. Troubleshooting
 
 ## `raylib.h` is not found
 

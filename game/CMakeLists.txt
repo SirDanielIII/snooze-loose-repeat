@@ -6,6 +6,17 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
+option(GAME_PORTABLE_BUILD "Build a standalone Windows package with MinGW" OFF)
+if (GAME_PORTABLE_BUILD)
+    if (NOT MINGW OR NOT "${PLATFORM}" MATCHES "^(|Desktop)$")
+        message(FATAL_ERROR "GAME_PORTABLE_BUILD requires a Windows MinGW desktop toolchain")
+    endif()
+    # Build dependencies with this compiler instead of using installed DLLs.
+    set(BUILD_SHARED_LIBS OFF)
+    set(USE_EXTERNAL_GLFW OFF)
+    set(FETCHCONTENT_TRY_FIND_PACKAGE_MODE NEVER)
+endif()
+
 include(FetchContent)
 
 # Generate compile_commands.json with Makefile and Ninja generators.
@@ -26,6 +37,11 @@ FetchContent_MakeAvailable(raylib)
 # Create the executable; src/CMakeLists.txt discovers sources, headers and tests.
 add_executable(${PROJECT_NAME})
 add_subdirectory(src)
+
+if (GAME_PORTABLE_BUILD)
+    # Include libstdc++, libgcc and winpthread in the executable.
+    target_link_options(${PROJECT_NAME} PRIVATE -static)
+endif()
 
 # Register window-free desktop self-tests when BUILD_TESTING is enabled.
 include(CTest)
@@ -80,4 +96,8 @@ if (APPLE)
     target_link_libraries(${PROJECT_NAME} "-framework IOKit")
     target_link_libraries(${PROJECT_NAME} "-framework Cocoa")
     target_link_libraries(${PROJECT_NAME} "-framework OpenGL")
+endif()
+
+if (GAME_PORTABLE_BUILD)
+    include(cmake/windows_portable.cmake)
 endif()
