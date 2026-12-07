@@ -290,10 +290,10 @@ void TestCampusAndRooftopProgression(float dt)
         }
     }
     Check(landed, "Rainbow failed to deliver the player to the campus sidewalk");
-    Reach(game, 7100, false, false, dt);
-    Reach(game, 7200, false, false, dt);
-    Reach(game, 7110, false, false, dt);
-    game.Update(0.6f, {});
+    Reach(game, 7060, false, false, dt);
+    for (int i = 0; i < static_cast<int>(2 / dt) && !game.ActiveLevel()->Objects().IsActive("doorway-anvil"); ++i)
+        game.Update(dt, {.move = 1});
+    for (int i = 0; i < static_cast<int>(0.5f / dt); ++i) game.Update(dt, {.move = -1});
     Check(game.ActiveLevel()->Objects().IsActive("exit-level1"), "Baiting the surprise anvil did not open the lecture hall");
     for (int i = 0; i < static_cast<int>(5 / dt) && game.ActiveLevel()->Definition().id == LevelId::Level1; ++i)
         game.Update(dt, {.move = 1});

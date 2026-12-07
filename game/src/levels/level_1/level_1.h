@@ -28,8 +28,8 @@ namespace rage {
             float x;
             float triggerX;
             float y = 0;
-            float fallDelay = 0;
-            bool triggered = false;
+            float warningSeconds = 0;
+            bool warned = false;
             bool falling = false;
             bool finished = false;
         };
