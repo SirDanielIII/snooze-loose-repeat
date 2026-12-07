@@ -58,7 +58,9 @@ namespace rage {
 
             // --- Telephone poles and wires ---
             {"utility-pole-*", "utility_pole"},       // box is the 52 x 18 crossarm (the last is 100 wide); the pole hangs below (Pivot top-left)
-            {"wire-mast-*", "wire_mast"},             // about 38-60 wide, from the wires down to the ground
+            {"wire-mast-1", "wire_mast_1"},
+            {"wire-mast-2", "wire_mast_2"},
+            {"wire-mast-3", "wire_mast_3"},// about 38-60 wide, from the wires down to the ground
             {"cable-idle", "cable_idle"},
             {"cable-warning", "cable_warning"},
             {"cable-live", "cable_live"},             // 220-240 x 12 cable; insulators hang below (Pivot top-left); states: idle, warning, live
