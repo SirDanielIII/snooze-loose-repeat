@@ -95,14 +95,6 @@ namespace rage {
         return definition;
     }
 
-    Level3::Level3() : Level(Level3Definition()) {
-        for (auto &event : CreateEvents()) {
-            Events().RegisterEvent(std::move(event));
-        }
-        SetUpStandIns();
-    }
-
-
     namespace {
         constexpr float entityWidth = 100.0f;
         constexpr float entityHeight = 130.0f;
@@ -134,9 +126,6 @@ namespace rage {
         std::string DropId(int i) { return "drop-" + std::to_string(i + 1); }
 
         constexpr int birdCount = 3;
-        constexpr int birdMinSpeed = 170;
-        constexpr int birdMaxSpeed = 230;
-        constexpr int birdWobble = 15;
         constexpr float birdStartAhead = 650.0f;
         const std::vector<Vector2> birdPaths[birdCount] = {
             // bird-1: up from the bottom left, along the ceiling, loop at the top right
@@ -151,6 +140,17 @@ namespace rage {
         };
         constexpr int birdWakeBook[birdCount] = {6, 7, 7};
         std::string BirdId(int i) { return "bird-" + std::to_string(i + 1); }
+    }
+
+    Level3::Level3() : Level(Level3Definition()), birds{
+        Bird(PathFlight{birdPaths[0]}),
+        Bird(PathFlight{birdPaths[1]}),
+        Bird(PathFlight{birdPaths[2]})
+    } {
+        for (auto &event : CreateEvents()) {
+            Events().RegisterEvent(std::move(event));
+        }
+        SetUpStandIns();
     }
 
     void Level3::OnReset() {
@@ -512,37 +512,15 @@ namespace rage {
         const float playerX = player.x + player.width / 2;
         for (int i = 0; i < birdCount; ++i) {
 
-            if (!birdFlying[i] && bookTimers[birdWakeBook[i] - 1] > 0.0f) {
-                birdFlying[i] = true;
-                birdPosition[i] = {playerX + birdStartAhead, birdPaths[i][0].y};
-                AimBird(i, 0);
+            auto &bird = birds[i];
+            if (!bird.IsActive() && bookTimers[birdWakeBook[i] - 1] > 0.0f) {
+                bird.Wake({playerX + birdStartAhead, birdPaths[i][0].y});
                 ActivateObject(BirdId(i));
             }
-            if (!birdFlying[i]) continue;
-
-            const Vector2 target = birdTarget[i];
-            const float dx = target.x - birdPosition[i].x;
-            const float dy = target.y - birdPosition[i].y;
-            const float distance = std::hypot(dx, dy);
-            const float step = birdSpeedNow[i] * dt;
-            if (dx != 0.0f) birdFacingRight[i] = dx > 0.0f;
-            if (distance <= step) {
-                birdPosition[i] = target;
-                AimBird(i, (birdNextPoint[i] + 1) % static_cast<int>(birdPaths[i].size()));
-            } else {
-                birdPosition[i].x += dx / distance * step;
-                birdPosition[i].y += dy / distance * step;
-            }
-
-
-            const Rectangle box = {birdPosition[i].x - 19, birdPosition[i].y - 11, 38, 22};
-            PlaceObject(BirdId(i), box);
-
-
-            if (ScriptContact(BirdId(i) + "-hit", box, CollisionType::Trigger, true, true) && !IsInvincible()) {
-                RequestSound("goose_honk");
-                const float direction = playerX < birdPosition[i].x ? -1.0f : 1.0f;
-                MutablePlayer().ApplyKnockback({direction * 320.0f, -180.0f});
+            if (!bird.IsActive()) continue;
+            bird.Update(dt, ElapsedSeconds(), player);
+            PlaceObject(BirdId(i), bird.Bounds());
+            if (HitByBird(bird, BirdId(i) + "-hit")) {
                 birdHasPushed = true;
                 secondsSinceBirdPush = 0.0f;
             }
@@ -553,43 +531,18 @@ namespace rage {
     void Level3::SubmitSprites(RenderQueue &queue, const Resources &resources) const {
         Level::SubmitSprites(queue, resources);
 
-        const AnimationData *animation = resources.Assets().Find("bird", "fly");
-        const float seconds = ElapsedSeconds();
-        for (int i = 0; i < birdCount; ++i) {
-            if (!birdFlying[i]) continue;
-            const Rectangle box = {birdPosition[i].x - 19, birdPosition[i].y - 11, 38, 22};
-            const bool facingRight = birdFacingRight[i];
-            const auto birdDrawing = [seconds, facingRight](Rectangle target, bool) {
-                art::Bird(target, facingRight, seconds);
-            };
-            if (!animation) {
-                queue.Submit(Layer::Middle, [box, birdDrawing] { birdDrawing(box, false); });
-                continue;
-            }
-            const int frame = animation->IsAnimated() ? static_cast<int>(seconds * animation->fps) % animation->frames : 0;
-            const Vector2 middle = {box.x + box.width / 2, box.y + box.height / 2};
-            queue.Submit(resources.Assets(), *animation, frame, middle, facingRight ? Facing::Right : Facing::Left, birdDrawing);
-        }
+        for (const auto &bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
     }
 
     bool Level3::BirdOnScreen(int i) const {
-        if (!birdFlying[i]) return false;
+        if (!birds[i].IsActive()) return false;
         const float playerX = GetPlayer().Bounds().x + GetPlayer().Bounds().width / 2;
-        return std::abs(birdPosition[i].x - playerX) < 350.0f;
-    }
-
-
-    // Picks the bird's next point, a little off at random.
-    void Level3::AimBird(int i, int point) {
-        birdNextPoint[i] = point;
-        birdTarget[i] = {birdPaths[i][point].x + GetRandomValue(-birdWobble, birdWobble),
-                         birdPaths[i][point].y + GetRandomValue(-birdWobble, birdWobble)};
-        birdSpeedNow[i] = static_cast<float>(GetRandomValue(birdMinSpeed, birdMaxSpeed));
+        return std::abs(birds[i].Bounds().x + birds[i].Bounds().width / 2 - playerX) < 350.0f;
     }
 
     void Level3::ResetBirds() {
         for (int i = 0; i < birdCount; ++i) {
-            birdFlying[i] = false;
+            birds[i].Reset();
             if (GameObject *bird = Objects().Get(BirdId(i))) {
                 bird->Reset();
                 bird->SetActive(false);

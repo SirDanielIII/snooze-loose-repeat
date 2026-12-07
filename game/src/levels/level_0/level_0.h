@@ -28,7 +28,7 @@ namespace rage {
         void OnTrigger(GameObject &object) override;
         void OnPlayerDeath() override;
         void OnRespawn() override { ResumeAt(checkpoint); }
-        bool SimulatePlayer() const override { return phase == Phase::Exploring; }
+        bool SimulatePlayer() const override { return phase == Phase::Exploring && !VentTrapActive(); }
         bool TrackIdle() const override { return phase != Phase::Jumpscare; }
         bool ShowPlayer() const override { return phase != Phase::Sleeping && phase != Phase::Alarm; }
         bool RecoveringStamina() const override { return phase == Phase::Recovering; }
@@ -49,6 +49,7 @@ namespace rage {
         Door FocusedDoor() const;
         void Notify(const char *text);
         void UpdateFireplace(float dt);
+        bool VentTrapActive() const;
         void StartEntityScare();
 
         static constexpr int wakePresses = 8;

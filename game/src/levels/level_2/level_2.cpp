@@ -140,15 +140,7 @@ namespace rage {
             DropPunishmentAnvil("I don't think you're supposed to be there.");
         for (auto& bird : birds) {
             bird.Update(dt, ElapsedSeconds(), playerBounds);
-            const Rectangle bounds = bird.Bounds();
-            if (ScriptContact("patrol-bird-" + std::to_string(&bird - birds.data()), bounds, CollisionType::Trigger, true, true)
-                && !IsInvincible() && !IsDying() && bird.OnContact()) {
-                RequestSound("goose_honk");
-                const float playerCenter = playerBounds.x + playerBounds.width / 2.0f;
-                const float birdCenter = bounds.x + bounds.width / 2.0f;
-                const float direction = playerCenter < birdCenter ? -1.0f : 1.0f;
-                MutablePlayer().ApplyKnockback({direction * 420.0f, -280.0f});
-            }
+            HitByBird(bird, "patrol-bird-" + std::to_string(&bird - birds.data()));
         }
     }
 

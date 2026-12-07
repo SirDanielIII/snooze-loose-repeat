@@ -339,7 +339,8 @@ void TestHouseTrapTiming(float dt) {
     auto* anvil = level.Objects().Get("vent-anvil");
     Check(anvil->IsActive() && anvil->Bounds().y + anvil->Bounds().height < player.Bounds().y - 80 && !level.IsDying(),
           "Vent anvil spawned on the player instead of above them");
-    for (int i = 0; i < static_cast<int>(0.8f / dt) && !level.IsDying(); ++i) level.Update(dt, {}, config);
+    for (int i = 0; i < static_cast<int>(0.8f / dt) && !level.IsDying(); ++i)
+        level.Update(dt, {.move = 1, .jump = true, .climb = true}, config);
     Check(level.IsDying() && player.LastDamageSource() == "vent-anvil", "Descending vent anvil did not crush the player");
     level.Update(0.2f, {}, config);
     const float restingY = anvil->Bounds().y;

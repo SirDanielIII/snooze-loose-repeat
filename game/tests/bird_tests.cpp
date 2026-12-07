@@ -162,7 +162,7 @@ void TestBirdImmunity() {
                 Check(player.Velocity().x == 0 && player.Velocity().y >= 0,
                       "Invincibility did not block a bird smack");
             else
-                Check(std::abs(player.Velocity().x) >= 390 && player.Velocity().y <= -280,
+                Check(Near(std::abs(player.Velocity().x), 320.0f) && Near(player.Velocity().y, -180.0f),
                       "A live bird hit lost its full force at zero stamina");
         }
     }

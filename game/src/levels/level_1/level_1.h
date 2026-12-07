@@ -85,7 +85,7 @@ namespace rage {
         void ResetTraffic();
         void UpdateSpeederSound();
         void UpdateChicken(float dt);
-        void CheckHazards(float dt);
+        void CheckHazards();
         void ResetStars();
         void UpdatePigs(float dt);
         void UpdateCampus();
@@ -98,7 +98,6 @@ namespace rage {
         std::array<Bird, 3> birds;
         std::uint64_t nextHazardId = 1;
         float pigSpawnSeconds = 0;
-        float birdCooldown = 0;
         bool crashImpact = false;
         std::array<FallingStar, 9> stars = {};
         FakeTimer timer;

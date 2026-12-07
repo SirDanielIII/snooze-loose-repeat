@@ -222,7 +222,7 @@ namespace rage {
                 Hazard("fire-pillar-b", {448, 336, 12, 80}, false),
                 Hazard("fire-pillar-c", {392, 336, 12, 80}, false),
                 Fireball("fireball-0"), Fireball("fireball-1"), Fireball("fireball-2"), Fireball("fireball-3"),
-                Trigger("enter-garage", {280, 368, 8, 48}), // just past the doorway; saves the checkpoint
+                Trigger("enter-garage", {280, 368, 8, 48}), // checkpoint is saved after the whole player crosses this gate
                 ArtObject("gas-line", {240, 312, 48, 16}, ""), // pipe along the garage ceiling, ending at the wall
                 Hazard("gas", {64, 410, 204, 6}),
                 Hazard("leaking-gas", {268, 318, 14, 10}),
@@ -375,8 +375,6 @@ namespace rage {
         if (id == "enter-hall" && checkpoint == CP::Refreshed) { hallEntered = true; Tell("Bathroom's leaking. Mind the ceiling."); }
         else if (id == "enter-bathroom" && checkpoint == CP::Refreshed) SetCheckpoint(CP::Bathroom);
         else if (id == "enter-kitchen" && checkpoint == CP::Bathroom) SetCheckpoint(CP::Kitchen);
-        else if (id == "enter-living" && checkpoint == CP::Kitchen) SetCheckpoint(CP::LivingRoom);
-        else if (id == "enter-garage" && checkpoint == CP::LivingRoom) SetCheckpoint(CP::Garage);
         else if (id == "key-pocket" && roofBroken && !hasKey) {
             hasKey = true;
             DeactivateObject("key-pocket");
@@ -446,7 +444,13 @@ namespace rage {
 
     InputFrame Level0::PlayerControls(const InputFrame &input) const
     {
-        return phase == Phase::Exploring ? input : InputFrame{};
+        return SimulatePlayer() ? input : InputFrame{};
+    }
+
+    bool Level0::VentTrapActive() const
+    {
+        const auto* anvil = Objects().Get("vent-anvil");
+        return ventTrapDropped && !IsInvincible() && anvil->IsActive() && anvil->State() == "fall";
     }
 
     void Level0::Notify(const char *text)
@@ -554,11 +558,27 @@ namespace rage {
             exitRoomRevealed = true;
         if (exitRoomRevealed) exitRevealProgress = std::min(1.0f, exitRevealProgress + dt / 0.35f);
         if (body.x >= 680 && body.y + body.height <= 81) enteredVent = true;
-        if (enteredVent && !ventTrapDropped && body.x < 648 && body.y + body.height <= 112) {
+        if (enteredVent && !ventTrapDropped && !IsInvincible() && body.x < 648 && body.y + body.height <= 112) {
             ventTrapDropped = true;
+            auto* anvil = Objects().Get("vent-anvil");
+            anvil->SetPosition({body.x + body.width / 2 - anvil->Size().x / 2, anvil->Position().y});
+            MutablePlayer().Stop();
             ActivateObject("vent-anvil");
             StartObjectFall("vent-anvil");
         }
+        if (VentTrapActive()) return;
+        if (GetPlayer().IsDead()) return;
+
+        // This runs after physics and fatal contacts. A doorway overlap alone cannot save a checkpoint.
+        const float right = body.x + body.width;
+        const float feet = body.y + body.height;
+        if (checkpoint == CP::Kitchen && right <= Objects().Get("enter-living")->Bounds().x
+            && body.x >= 296 && body.y >= 272 && feet <= 416)
+            SetCheckpoint(CP::LivingRoom);
+        else if (checkpoint == CP::LivingRoom && right <= Objects().Get("enter-garage")->Bounds().x
+                 && body.x >= -104 && body.y >= 312 && feet <= 416)
+            SetCheckpoint(CP::Garage);
+
         // Allow room to line up jumps, then punish retreat into the previous section.
         const bool farBack = (checkpoint == CP::Refreshed && hallEntered && body.x < 96) ||
             (checkpoint == CP::Bathroom && body.x < 344) ||

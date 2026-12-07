@@ -865,7 +865,6 @@ namespace rage {
         nextHazardId = 1;
         ResetTraffic();
         for (auto& bird : birds) bird.Reset();
-        birdCooldown = 0;
         ResetStars();
         pigs.clear();
         gasPuffs.clear();
@@ -1242,7 +1241,7 @@ namespace rage {
             StartRainbowSlide();
             return;
         }
-        if (collisionCooldown == 0.0f) CheckHazards(dt);
+        if (collisionCooldown == 0.0f) CheckHazards();
     }
 
     void Level1::StartRainbowSlide() {
@@ -1337,20 +1336,9 @@ namespace rage {
         if (chickenRam.x > tunnelEndX + 500) chickenRamming = false;
     }
 
-    void Level1::CheckHazards(float dt) {
-        Rectangle player = GetPlayer().Bounds();
-        birdCooldown = std::max(0.0f, birdCooldown - dt);
-        for (const auto& bird : birds) {
-            const Rectangle b = bird.Bounds();
-            if (ScriptContact("pole-bird-" + std::to_string(&bird - birds.data()), b, CollisionType::Trigger, birdCooldown == 0, true)
-                && !IsInvincible()) {
-                RequestSound("goose_honk");
-                const bool left = player.x + player.width / 2 < b.x + b.width / 2;
-                MutablePlayer().ApplyKnockback({left ? -390.0f : 390.0f, -315.0f});
-                birdCooldown = 0.6f;
-                break;
-            }
-        }
+    void Level1::CheckHazards() {
+        for (auto& bird : birds)
+            HitByBird(bird, "pole-bird-" + std::to_string(&bird - birds.data()));
         // Sidewalk: two stationary objects to jump over.
         const bool trashHit = ScriptContact("trash-can", trashCan);
         const bool hydrantHit = ScriptContact("hydrant", hydrant);

@@ -1,5 +1,6 @@
 #include "levels/level.h"
 #include "levels/progression.h"
+#include "objects/bird.h"
 #include "engine/graphics/layout.h"
 #include "engine/graphics/placeholder_art.h"
 #include "ui/text/text.h"
@@ -263,6 +264,18 @@ namespace rage {
             events.Notify({objectEvents::hazardHit, ObjectNotificationId(id), DialogueRevealMethod::None, id});
         }
         return entered;
+    }
+
+    bool Level::HitByBird(Bird &bird, const std::string &id) {
+        if (!bird.IsActive()) return false;
+        const Rectangle bounds = bird.Bounds();
+        if (!ScriptContact(id, bounds, CollisionType::Trigger, true, true)
+            || IsInvincible() || player.IsDead() || !bird.OnContact()) return false;
+        const float direction = player.Bounds().x + player.Bounds().width / 2 < bounds.x + bounds.width / 2
+            ? -1.0f : 1.0f;
+        player.ApplyKnockback({direction * 320.0f, -180.0f});
+        RequestSound("goose_honk");
+        return true;
     }
 
     bool Level::ActivateObject(const std::string &id) {

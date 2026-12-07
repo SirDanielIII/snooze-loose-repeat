@@ -20,6 +20,7 @@
 #include <memory>
 
 namespace rage {
+    class Bird;
     // Game Data Asset ID for the player. Its animations are <name>_idle, _walk, _jump and _fall
     // (e.g. player_walk); see docs/ART_ASSETS.md.
     inline constexpr const char *playerAssetId = "player_character";
@@ -161,6 +162,8 @@ namespace rage {
         // obstacleSensor marks a non-blocking obstacle for the debug overlay only.
         bool ScriptContact(const std::string &id, Rectangle bounds, CollisionType type = CollisionType::Hazard,
                            bool enabled = true, bool obstacleSensor = false);
+        // Shared non-solid contact, immunity, cooldown, sound and knockback for all birds.
+        bool HitByBird(Bird &bird, const std::string &id);
 
         EventManager &Events() { return events; }
         Player &MutablePlayer() { return player; }
