@@ -72,7 +72,7 @@ namespace rage {
     const LevelDefinition &Level0Definition()
     {
         static const LevelDefinition definition{
-            .id = LevelId::Level0, .title = "Level 0",
+            .id = LevelId::Level0, .title = "Tutorial",
             .intro = {.text = ""},
             .accent = {108, 181, 170, 255}, .backdrop = ArtId::Level0,
             .world = {-240, -96, 1136, 544}, .spawn = SafeSpawn(CP::Bed),
