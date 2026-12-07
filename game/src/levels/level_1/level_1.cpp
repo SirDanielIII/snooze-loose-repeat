@@ -928,7 +928,7 @@ namespace rage {
     void Level1::OnPlayerDeath() {
         crashView = CrashView::None;
         const auto kind = DeathEffect::FromSource(GetPlayer().LastDamageSource());
-        const char *line = "gg.";
+        std::string line = "gg.";
         switch (kind) {
             case DeathKind::Crush: line = "bonk."; break;
             case DeathKind::Impact: line = "Bro got launched."; break;

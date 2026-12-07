@@ -13,6 +13,11 @@
 #include <utility>
 
 namespace rage {
+    std::string RandomDialogue(const std::vector<std::string> &options) {
+        if (options.empty()) return {};
+        return options[GetRandomValue(0, static_cast<int>(options.size()) - 1)];
+    }
+
     Level::Level(const LevelDefinition &definition) : definition(definition) {
         camera.offset = {worldViewport.width / 2, worldViewport.y + worldViewport.height / 2};
         camera.zoom = definition.cameraZoom;
@@ -78,7 +83,9 @@ namespace rage {
         playerFacing = Facing::Right;
         elapsedSeconds = 0;
         currentCue.id = 0;
-        Say(definition.intro);
+        auto intro = definition.intro;
+        if (!definition.introOptions.empty()) intro.text = RandomDialogue(definition.introOptions);
+        Say(std::move(intro));
         OnReset();
         RefreshColliders();
         UpdateCamera();

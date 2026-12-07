@@ -3,6 +3,7 @@
 #include "levels/level.h"
 #include "ui/hud/hud_entrance.h"
 #include <array>
+#include <optional>
 
 namespace rage {
     std::vector<SpriteAssignment> Level0Sprites();
@@ -42,8 +43,8 @@ namespace rage {
         void SubmitSprites(RenderQueue &queue, const Resources &resources) const override;
         void SetCheckpoint(TutorialCheckpoint point);
         void UpdateRoomCheckpoints();
-        void Fail(const char *source, const char *quip);
-        void Tell(const char *text);
+        void Fail(const char *source, const std::string &quip);
+        void Tell(const std::string &text);
         void UpdateEnvironment(float dt);
         void UpdateFragileFurniture(float dt);
         bool MicrowaveInReach() const;
@@ -105,6 +106,6 @@ namespace rage {
         int fireballVolley = 0;
         float hallLightDropsAt = 0;
         float kitchenLightDropsAt = 0;
-        const char *deathQuip = nullptr;
+        std::optional<std::string> deathQuip;
     };
 }

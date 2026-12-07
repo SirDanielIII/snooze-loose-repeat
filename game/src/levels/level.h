@@ -58,6 +58,9 @@ namespace rage {
 
     enum class DialoguePolicy { WhenAvailable, Interrupt };
 
+    // Selects a dialogue option by value; an empty list returns an empty string.
+    std::string RandomDialogue(const std::vector<std::string> &options);
+
     // Content is data; behavior belongs in the corresponding Level subclass.
     // One line of a level's sprites file: the object named `thing` is drawn with the
     // Game Data sprite whose Asset ID is `assetId`. A `thing` ending in '*' names every
@@ -73,6 +76,7 @@ namespace rage {
         const char *description;
         const char *plannedContent;
         DialogueCue intro;
+        std::vector<std::string> introOptions = {}; // Optional alternatives, selected on Restart().
         Color accent;
         ArtId backdrop;
         Rectangle world;
