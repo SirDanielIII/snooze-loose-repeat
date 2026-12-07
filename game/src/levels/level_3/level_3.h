@@ -10,6 +10,7 @@ namespace rage {
     public:
         Level3();
         void EnterFromRoof();
+        std::string MusicTrack() const override;
 
     private:
         std::vector<Event> CreateEvents();

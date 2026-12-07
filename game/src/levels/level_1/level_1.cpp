@@ -40,6 +40,7 @@ namespace rage {
         constexpr Rectangle roadSpringArt{tunnelEndX - roadSpringWidth, floorY - roadSpringLift,
                                            roadSpringWidth, roadSpringLift + roadPlateDepth};
         constexpr float blastDuration = 1.05f;
+        constexpr float crashClimaxSeconds = 2.25f; // Impact in car_crash.mp3, after the braking intro.
         constexpr float wreckFlightSeconds = 1.25f;
         constexpr float wreckStagger = 0.16f;
         constexpr float foundationY = 1572.0f;
@@ -863,7 +864,7 @@ namespace rage {
                 CloudPlatform("rainbow-entrance", rainbowEntrance),
                 SolidPlatform("campus-sidewalk", campusSidewalk, ""),
                 {.id = anvilId, .type = ObjectType::Moving, .collision = CollisionType::None,
-                 .position = {7240, 1200}, .size = {124, 44}, .velocity = {0, 660},
+                 .position = {7240, 1200}, .size = {124, 44}, .velocity = {0, 3000},
                  .range = {0, floorY - 44 - 1200}, .falls = true, .active = false},
                 {.id = exitId, .type = ObjectType::Trigger, .collision = CollisionType::Trigger,
                  .position = {lectureDoor.x, lectureDoor.y}, .size = {lectureDoor.width, lectureDoor.height},
@@ -887,6 +888,7 @@ namespace rage {
     void Level1::OnTrigger(GameObject& object) {
         if (object.Id() == roadSpringId) {
             roadSpringEndsAt = ElapsedSeconds() + roadSpringDuration;
+            RequestSound("spring");
             MutablePlayer().Bounce({760.0f, -400.0f});
             return;
         }
@@ -907,6 +909,7 @@ namespace rage {
         furthestRoadX = roadStart;
         chickenRamming = chickenAttackUsed = false;
         pileupSeconds = 0.0f;
+        crashSoundSeconds = -1.0f;
         pileupStarted = false;
         pileupSettled = false;
         crashImpact = false;
@@ -1208,7 +1211,6 @@ namespace rage {
                 return;
             }
             if (anvil->IsTriggered()) {
-                ShatterObject(anvilId, {197, 204, 216, 255}, floorY);
                 ActivateObject(exitId);
             }
         }
@@ -1393,12 +1395,25 @@ namespace rage {
             auto& follower = traffic[2].bounds;
             if (!crashImpact) {
                 if (crashView != CrashView::PanToChicken) {
-                    const float brakingSpeed = std::clamp((lead.x - brakeX) * 2.8f, 42.0f, 230.0f);
-                    lead.x = std::max(brakeX, lead.x - brakingSpeed * dt);
-                    // Release the follower from the tunnel as the lead car finishes braking.
-                    if (lead.x - brakeX < 32)
-                        follower.x = std::max(lead.x + lead.width, follower.x - 345.0f * dt);
-                    carsMet = lead.x <= brakeX + 1.0f && follower.x <= lead.x + lead.width + 1.0f;
+                    const float emergenceX = tunnelEntranceX - 1;
+                    if (crashSoundSeconds < 0) {
+                        lead.x = std::max(emergenceX, lead.x - 360.0f * dt);
+                        if (lead.x <= emergenceX) {
+                            RequestSound("car_crash");
+                            crashSoundSeconds = 0;
+                        }
+                    } else {
+                        crashSoundSeconds += dt;
+                        // Brake the lead car, then drive the follower into it at the cue's climax.
+                        constexpr float brakingSeconds = 1.5f;
+                        constexpr float followerStartsAt = 0.75f;
+                        const float brakeT = std::clamp(crashSoundSeconds / brakingSeconds, 0.0f, 1.0f);
+                        lead.x = std::lerp(emergenceX, brakeX, 1 - (1 - brakeT) * (1 - brakeT));
+                        const float followT = std::clamp((crashSoundSeconds - followerStartsAt) /
+                            (crashClimaxSeconds - followerStartsAt), 0.0f, 1.0f);
+                        follower.x = std::lerp(tunnelSpawnX, lead.x + lead.width, followT * followT);
+                        carsMet = crashSoundSeconds + 0.0001f >= crashClimaxSeconds;
+                    }
                 }
             } else {
                 pileupSeconds += dt;
@@ -1411,7 +1426,6 @@ namespace rage {
         UpdateSpeederSound();
         if (carsMet) {
             crashImpact = true;
-            RequestSound("car_crash");
             pileupSeconds = 0;
         }
         // Scripted traffic cannot hurt the held player while the camera watches the crash.
@@ -1425,6 +1439,7 @@ namespace rage {
                 && position.y < 1000.0f) {
                 star.warned = true;
                 star.warningSeconds = InCloudSection(star.x) ? cloudStarWarning : starWarning;
+                RequestSound("star_warning");
                 continue;
             }
             if (star.warned && !star.falling) {
@@ -1513,6 +1528,7 @@ namespace rage {
             if (pileupSettled) {
                 crashView = CrashView::ChickenFlyingAway;
                 crashViewSeconds = 0;
+                RequestSound("chicken_scream");
             }
             return;
         }
@@ -1579,7 +1595,7 @@ namespace rage {
                     const float halfView = worldViewport.width / (2 * Camera().zoom);
                     chickenRam = {std::max(Camera().target.x + halfView, player.x + player.width) + 80,
                                   player.y + player.height / 2 - 26, 64, 52};
-                    RequestSound("goose_honk");
+                    RequestSound("chicken_scream");
                 }
             }
             if (!campusChickenAttack || !chickenRamming) return;
@@ -1604,7 +1620,7 @@ namespace rage {
                 const float halfView = worldViewport.width / (2 * Camera().zoom);
                 chickenRam = {std::min(Camera().target.x, player.x) - halfView - 80,
                               player.y + player.height / 2 - 26, 64, 52};
-                RequestSound("goose_honk");
+                RequestSound("chicken_scream");
             }
         }
         if (!chickenRamming) return;
@@ -1696,6 +1712,8 @@ namespace rage {
         if (IsDying()) return {};
         const auto player = GetPlayer().Bounds();
         std::vector<SceneSound> sounds;
+        if (crashView == CrashView::Approaching || crashView == CrashView::PanToChicken || crashView == CrashView::Watching)
+            sounds.push_back({"chicken_clucking", 1, 0});
         float electricVolume = 0;
         for (std::size_t i = 0; i < wires.size(); ++i) {
             if (!WireLive(static_cast<int>(i), ElapsedSeconds())) continue;

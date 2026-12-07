@@ -5,6 +5,7 @@
 #include "levels/level_1/level_1.h"
 #include "levels/level_0/level_0.h"
 #include "levels/level_2/level_2.h"
+#include "levels/level_3/level_3.h"
 #include "test_support.h"
 
 #include <algorithm>
@@ -140,6 +141,7 @@ public:
     using Level::RequestSound;
     using Level::Die;
     using Level::StartObjectFall;
+    using Level::Say;
 };
 
 void TestSoundRequests()
@@ -196,8 +198,8 @@ void TestPackagedAudio()
     Check(data.LoadFile(directory / audioDataPath), "Packaged audio registry has invalid rows");
     std::unordered_set<std::string> registered;
     for (const auto *sound : data.All()) {
-        if (sound->IsMusic()) Check(sound->loops == (sound->soundId != "you_lose"),
-                                   "Packaged themes should loop; the loss cue should play once");
+        if (sound->IsMusic()) Check(sound->loops == (sound->soundId != "you_lose" && sound->soundId != "you_win"),
+                                   "Packaged themes should loop; victory and loss cues should play once");
         for (const auto &name : VariantFileNames(*sound)) {
             Check(std::filesystem::exists(directory / "audio" / name), "A registered audio file does not exist");
             registered.insert(name);
@@ -237,7 +239,7 @@ void TestDeathCues()
     for (const auto &[source, cue] : {std::pair{"bedroom-trip", "death_trip"}, {"entity-backtrack", "death_entity_jumpscare"},
                                     {"fireball-0", "death_fire"}, {"hearth-embers", "death_fire"},
                                     {"traffic-0", "player_death"}, {"live-wire-0", "death_electric"}, {"fall", "player_death"},
-                                    {"vent-anvil", "death_anvil"}, {"hall-light", "player_death"}}) {
+                                    {"vent-anvil", "death_anvil"}, {"hall-light", "player_death"}, {"star-0", "death_star"}}) {
         level.Reset(config);
         level.TakeSoundRequests();
         level.Die(source);
@@ -507,6 +509,107 @@ void TestWireAndBirdAudio()
     stairs.Update(1.0f / 60, {}, config);
     Check(Contains(stairs.TakeSoundRequests(), "goose_honk"), "Level 2 bird contact did not honk");
 }
+
+void TestDialogueAudio()
+{
+    GameConfig config;
+    config.invincible = true;
+    auto definition = Level0Definition();
+    definition.intro = {};
+    definition.introOptions.clear();
+    SoundTestLevel level(definition);
+    for (const int fps : {30, 60, 144}) {
+        for (const float speed : {40.0f, 120.0f}) {
+            config.charactersPerSecond = speed;
+            level.Reset(config);
+            level.Say({.text = std::string(200, 'a')}, DialoguePolicy::Interrupt);
+            int blips = 0;
+            for (int i = 0; i < fps; ++i) {
+                level.Update(1.0f / fps, {}, config);
+                const auto sounds = level.TakeSoundRequests();
+                blips += std::ranges::count_if(sounds, [](const auto &s) { return s.id == "blip_entity"; });
+                Check(!Contains(sounds, "blip_player"), "Entity dialogue used the player voice");
+            }
+            Check(blips >= 8 && blips <= 10, "Dialogue blips did not keep a restrained cadence across frame rates");
+        }
+    }
+    config.charactersPerSecond = 40;
+    level.Reset(config);
+    level.Say({.text = "Player speaking", .speaker = "You", .startDelay = 0.5f}, DialoguePolicy::Interrupt);
+    level.Update(0.49f, {}, config);
+    Check(level.TakeSoundRequests().empty(), "Delayed dialogue blipped before printing");
+    level.Update(0.1f, {}, config);
+    const auto playerLine = level.TakeSoundRequests();
+    Check(Contains(playerLine, "blip_player") && !Contains(playerLine, "blip_entity"), "Player dialogue used the wrong voice");
+    level.Say({.text = "Entity speaking"}, DialoguePolicy::Interrupt);
+    level.Update(0.2f, {}, config);
+    Check(level.TakeSoundRequests().empty(), "Outgoing speaker fade printed a blip");
+    level.Update(0.1f, {}, config);
+    Check(Contains(level.TakeSoundRequests(), "blip_entity"), "New speaker failed to resume its voice after fading");
+    level.Say({.text = " \n\t "}, DialoguePolicy::Interrupt);
+    level.Update(1, {}, config);
+    Check(level.TakeSoundRequests().empty(), "Whitespace printed dialogue blips");
+    level.Say({.text = "Instant text", .speedMultiplier = 0}, DialoguePolicy::Interrupt);
+    level.Update(0.1f, {}, config);
+    Check(level.TakeSoundRequests().empty(), "Instant dialogue played a blip burst");
+    level.Say({.text = "Changing preference to instant"}, DialoguePolicy::Interrupt);
+    config.charactersPerSecond = 0;
+    level.Update(0.1f, {}, config);
+    Check(level.TakeSoundRequests().empty(), "Switching to instant text printed a blip burst");
+}
+
+void TestRemainingLevelAudio()
+{
+    GameConfig config;
+    config.invincible = true;
+    config.charactersPerSecond = 0;
+    Level3 school;
+    school.Reset(config);
+    auto &student = const_cast<Player &>(school.GetPlayer());
+    const auto book = school.Objects().Get("book-1")->CollisionBounds();
+    student.Reset({book.x, book.y - student.StandingBounds().height}, config);
+    for (int i = 0; i < 10; ++i) school.Update(0.1f, {}, config);
+    const auto bookSounds = school.TakeSoundRequests();
+    Check(std::ranges::count_if(bookSounds, [](const auto &s) { return s.id == "book_break"; }) == 1,
+          "A book did not request exactly one break when it fell");
+
+    Level1 road;
+    road.Reset(config);
+    auto &player = const_cast<Player &>(road.GetPlayer());
+    const auto spring = road.Objects().Get("road-edge-spring")->Bounds();
+    player.Reset({spring.x + 5, spring.y - player.StandingBounds().height}, config);
+    road.Update(0.1f, {}, config);
+    Check(Contains(road.TakeSoundRequests(), "spring"), "The road spring bounce was silent");
+    road.Reset(config);
+    player.Reset({3850, 650}, config);
+    road.Update(0, {}, config);
+    Check(Contains(road.TakeSoundRequests(), "star_warning"), "A falling star warning was silent");
+    road.Update(0, {}, config);
+    Check(!Contains(road.TakeSoundRequests(), "star_warning"), "A visible star warning repeated its cue");
+}
+
+void TestVictoryAudio()
+{
+    for (const bool skip : {false, true}) {
+        GameConfig config;
+        config.gameStarted = true;
+        config.highestUnlockedLevel = 3;
+        config.charactersPerSecond = 0;
+        Game game(config);
+        game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+        game.Update(0, ClickAction(game, ActionKind::StartLevel, 3));
+        auto &player = const_cast<Player &>(game.ActiveLevel()->GetPlayer());
+        const auto seat = game.ActiveLevel()->Objects().Get("exit-lecture-hall")->Bounds();
+        player.Reset({4120, seat.y + seat.height - player.Bounds().height}, config);
+        for (int i = 0; i < 1500 && game.MusicTrack() != "you_win"; ++i)
+            game.Update(0.1f, {.confirm = skip});
+        Check(game.Screen() == ScreenId::Playing && game.MusicTrack() == "you_win",
+              "Natural or skipped credits failed to switch from Level 3 music to victory");
+        game.Update(1.1f, {});
+        test::FinishCredits(game);
+        Check(game.MusicTrack() == menuMusic, "The menu did not request its theme after credits");
+    }
+}
 }
 
 void TestAudioData()
@@ -522,6 +625,9 @@ void TestAudioData()
     TestTrafficAudio();
     TestMusicLifecycle();
     TestWireAndBirdAudio();
+    TestDialogueAudio();
+    TestRemainingLevelAudio();
+    TestVictoryAudio();
     std::cout << "PASS: Audio Data import/validation, variants, volumes, settings and level sound requests\n";
 }
 
@@ -543,6 +649,7 @@ void TestAudioPlayback()
                "beep,beep.wav,SFX,1,,,\r\n"
                "multi,multi.wav,SFX,1,,2,\r\n"
                "theme,loop.wav,Music,1,Yes,,\r\n"
+               "victory,beep.wav,Music,1,No,,\r\n"
                "silent,,SFX,,,,\r\n"
                "missing,nope.wav,SFX,,,,\r\n";
     }
@@ -560,17 +667,19 @@ void TestAudioPlayback()
           "Could not create audio fixtures");
 
     AudioManager incremental;
-    incremental.BeginLoad(fixture.path);
-    Check(incremental.RowsLoaded() == 0 && incremental.RowsToLoad() == 5 && !incremental.IsLoaded("beep"),
+    incremental.BeginLoad(fixture.path, "multi");
+    Check(incremental.RowsLoaded() == 0 && incremental.RowsToLoad() == 6 && !incremental.IsLoaded("beep"),
           "Incremental audio startup loaded all sounds eagerly");
+    incremental.LoadNext();
+    Check(incremental.IsLoaded("multi") && !incremental.IsLoaded("beep"), "Startup sound was not prioritized");
     for (int i = 0; i < 5; ++i) incremental.LoadNext();
-    Check(incremental.RowsLoaded() == 5 && incremental.IsLoaded("beep") && incremental.IsLoaded("multi"),
+    Check(incremental.RowsLoaded() == 6 && incremental.IsLoaded("beep") && incremental.IsLoaded("multi"),
           "Incremental audio startup failed to load the fixture sounds");
     incremental.Unload();
 
     Resources resources(fixture.path);
     auto& audio = resources.Audio();
-    Check(audio.Data().Size() == 5 && audio.Data().Problems().empty(), "Fixture Audio Data did not load cleanly");
+    Check(audio.Data().Size() == 6 && audio.Data().Problems().empty(), "Fixture Audio Data did not load cleanly");
     Check(audio.IsLoaded("beep") && audio.IsLoaded("multi") && !audio.IsLoaded("silent") && !audio.IsLoaded("missing"),
           "Audio files were not loaded, or missing files were not left silent");
 
@@ -634,7 +743,31 @@ void TestAudioPlayback()
     Check(audio.IsPlaying("beep"), "Limited cue stopped before its cutoff");
     audio.Update(0.051f);
     Check(!audio.IsPlaying("beep"), "Limited cue played past its cutoff");
+    audio.SetSceneSounds({{"beep", 1, 0}});
+    audio.Update(0);
+    Check(audio.IsPlaying("beep"), "Immediate clucking-style loop did not start");
+    audio.SetSceneSounds({});
+    audio.Update(0);
+    Check(!audio.IsPlaying("beep"), "Released clucking-style loop continued after takeoff");
+
+    audio.PlayMusic("theme", 0);
+    // Keep this short fixture's stream buffers small even on 192 kHz audio devices.
+    SetAudioStreamBufferSizeDefault(1024);
+    audio.PlayMusic("victory", 0.1f);
+    SetAudioStreamBufferSizeDefault(0);
+    Check(audio.CurrentMusic() == "victory" && audio.IsMusicPlaying(), "Victory cue did not crossfade in");
+    audio.PlayMusic("theme", 0, "victory");
+    Check(audio.CurrentMusic() == "victory", "Menu music interrupted the victory cue");
+    for (int i = 0; i < 150 && audio.CurrentMusic() == "victory"; ++i) {
+        WaitTime(0.01);
+        audio.Update(0.01f);
+        audio.PlayMusic("theme", 0, "victory");
+    }
+    Check(audio.CurrentMusic() == "theme" && audio.IsMusicPlaying(), "Menu music did not resume after the victory cue ended");
     {
+        Resources startup(FindResourceDirectory(), true);
+        Check(!startup.Ready() && startup.Audio().RowsLoaded() == 1 && startup.Audio().IsLoaded("chicken_clucking"),
+              "Loading-screen clucking was not ready before the remaining resources");
         AudioManager packaged;
         const auto directory = FindResourceDirectory();
         packaged.Load(directory);

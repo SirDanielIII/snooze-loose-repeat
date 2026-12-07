@@ -217,9 +217,13 @@ void TestChickenRetreat(float dt) {
     player.Reset({retreatBoundary + 1, 1436}, config);
     for (int i = 0; i < static_cast<int>(1 / dt); ++i) level->Update(dt, {}, config);
     Check(!chicken->IsVisible(), "Waiting short of the chicken's retreat distance triggered an attack");
+    level->TakeSoundRequests();
     player.Reset({retreatBoundary - 1, 1436}, config);
     level->Update(0, {}, config);
     Check(chicken->IsVisible() && chicken->Bounds().x < player.Bounds().x, "Retreat did not launch a chicken from the left");
+    const auto attackSounds = level->TakeSoundRequests();
+    Check(std::ranges::count_if(attackSounds, [](const auto &s) { return s.id == "chicken_scream"; }) == 1 &&
+          std::ranges::none_of(attackSounds, [](const auto &s) { return s.id == "goose_honk"; }), "Retreat ambush used the wrong chicken cue");
     const float startX = chicken->Position().x;
     config.invincible = false;
     level->Update(dt, {}, config);
@@ -310,6 +314,13 @@ void TestCrashCamera(float dt) {
     const auto held = player.Position();
     bool panned = false, crashed = false, returned = false;
     bool flewLeft = false, leftScreen = false;
+    bool heardClucking = false;
+    int screams = 0;
+    int crashCues = 0;
+    float crashCueAt = -1;
+    float impactAt = -1;
+    float previousLeadX = level->Objects().Get("car-2")->Position().x;
+    const float tunnelEntrance = level->Objects().Get("road-edge-wall")->Position().x;
     const auto* chicken = level->Objects().Get("chicken");
     auto previousChicken = chicken->Bounds();
     bool wasVisible = chicken->IsVisible();
@@ -317,7 +328,30 @@ void TestCrashCamera(float dt) {
     for (int i = 0; i < static_cast<int>(15 / dt); ++i) {
         level->Update(dt, {.move = 1, .jump = true}, config);
         Check(!level->IsDying(), "Crash camera sequence let traffic kill the held player");
-        for (const auto& sound : level->TakeSoundRequests()) if (sound.id == "car_crash") crashed = true;
+        for (const auto& sound : level->TakeSoundRequests()) {
+            if (sound.id == "car_crash") {
+                ++crashCues;
+                crashCueAt = level->ElapsedSeconds();
+                Check(previousLeadX >= tunnelEntrance && level->Objects().Get("car-2")->Position().x < tunnelEntrance,
+                      "Crash audio did not start as the first car emerged from the tunnel");
+            }
+            if (sound.id == "chicken_scream") ++screams;
+        }
+        previousLeadX = level->Objects().Get("car-2")->Position().x;
+        if (!crashed && level->Objects().Get("crash-blast")->IsVisible()) {
+            crashed = true;
+            impactAt = level->ElapsedSeconds();
+            Check(crashCueAt >= 0 && impactAt - crashCueAt >= 2.25f - 0.0002f &&
+                  impactAt - crashCueAt <= 2.25f + dt + 0.0002f,
+                  "Pile-up impact did not line up with the crash cue's 2.25-second climax");
+            const auto lead = level->Objects().Get("car-2")->Bounds();
+            Check(test::Near(level->Objects().Get("car-3")->Position().x, lead.x + lead.width),
+                  "The crash climax fired before the cars met");
+        }
+        const auto sceneSounds = level->SceneSounds();
+        const bool clucking = std::ranges::any_of(sceneSounds, [](const auto &s) { return s.id == "chicken_clucking"; });
+        heardClucking |= clucking;
+        if (screams > 0) Check(!clucking, "Chicken kept clucking after taking off");
         furthestCameraX = std::min(furthestCameraX, level->Camera().target.x);
         panned |= level->Camera().target.x < cameraBefore.x - 150;
         const auto chickenBounds = chicken->Bounds();
@@ -344,6 +378,8 @@ void TestCrashCamera(float dt) {
     }
     Check(panned && crashed && returned, "Crash sequence did not pan, crash, return and resume gameplay");
     Check(flewLeft && leftScreen, "Chicken did not fly away to the left after the crash");
+    Check(heardClucking && screams == 1, "Crash cutscene did not cluck then scream exactly once at takeoff");
+    Check(crashCues == 1 && impactAt > crashCueAt, "Crash audio repeated at impact or never led into the pile-up");
 }
 
 void ReachCampus(Level& level, const GameConfig& config, float dt) {
@@ -373,10 +409,14 @@ void CheckCampusChicken(Level& level, const GameConfig& config, float dt, bool p
     player.Reset(edgeSpawn, config);
     for (int i = 0; i < static_cast<int>(4.8f / dt); ++i) level.Update(dt, {}, config);
     Check(!chicken->IsVisible() && !level.IsDying(), "Campus chicken did not reset its wait when leaving the edge");
+    level.TakeSoundRequests();
     for (int i = 0; i < static_cast<int>(0.5f / dt) && !chicken->IsVisible(); ++i)
         level.Update(dt, {}, config);
     Check(chicken->IsVisible() && chicken->Bounds().x > player.Bounds().x,
           "Campus chicken did not arrive from the right");
+    const auto attackSounds = level.TakeSoundRequests();
+    Check(std::ranges::count_if(attackSounds, [](const auto &s) { return s.id == "chicken_scream"; }) == 1 &&
+          std::ranges::none_of(attackSounds, [](const auto &s) { return s.id == "goose_honk"; }), "Campus ambush used the wrong chicken cue");
     bool knockedLeft = false, fell = false;
     for (int i = 0; i < static_cast<int>(2 / dt) && !level.IsDying(); ++i) {
         level.Update(dt, {}, config);
@@ -417,9 +457,36 @@ void TestAnvilCheckpoint(float dt) {
               "Crushing doorway anvil did not stay grounded throughout the death");
     }
     for (int i = 0; i < static_cast<int>(2.1f / dt) && level->IsDying(); ++i) level->Update(dt, {}, config);
+    const auto* anvil = level->Objects().Get("doorway-anvil");
     Check(!level->IsDying() && test::Near(player.Position().x, checkpoint.x) && test::Near(player.Position().y, checkpoint.y)
-          && !level->Objects().IsActive("doorway-anvil") && !level->Objects().IsActive("exit-level1"),
-          "Final anvil sent the player to the level start or did not reset its trap");
+          && !anvil->IsActive() && !level->Objects().IsActive("exit-level1"),
+          "Final anvil sent the player to the level start or did not reset its trap on respawn");
+
+    level->Reset(config);
+    Check(!anvil->IsActive() && test::Near(anvil->Position().y, 1200) && !level->Objects().IsActive("exit-level1"),
+          "A full level restart did not reset the doorway trap");
+    ReachCampus(*level, config, dt);
+    player.Reset({7170, 1436}, config); // Bait the drop while standing just left of the anvil.
+    level->Update(0, {}, config);
+    float dropSeconds = 0;
+    while (!anvil->IsTriggered() && dropSeconds < 0.15f) {
+        level->Update(dt, {}, config);
+        dropSeconds += dt;
+    }
+    Check(!level->IsDying() && anvil->IsActive() && anvil->IsTriggered() && dropSeconds <= 0.12f,
+          "The doorway anvil did not slam down quickly after being baited");
+    for (int i = 0; i < static_cast<int>(5 / dt); ++i) level->Update(dt, {}, config);
+    Check(anvil->IsActive() && anvil->State() == "land" && anvil->Velocity().y == 0 &&
+          test::Near(anvil->Bounds().y + anvil->Bounds().height, 1480) && level->Objects().Get("anvil")->IsVisible(),
+          "A missed doorway anvil disappeared or moved after landing");
+    level->RestartCheckpoint();
+    Check(!anvil->IsActive() && test::Near(anvil->Position().y, 1200) && anvil->Velocity().y == 3000 &&
+          !level->Objects().Get("anvil")->IsVisible() && !level->Objects().IsActive("exit-level1"),
+          "Restarting the checkpoint did not rearm the fast doorway anvil and close the exit");
+    player.Reset({7250, 1436}, config);
+    for (int i = 0; i < static_cast<int>(0.2f / dt) && !level->IsDying(); ++i) level->Update(dt, {}, config);
+    Check(level->IsDying() && player.LastDamageSource() == "doorway-anvil",
+          "The doorway anvil did not drop again after restarting the checkpoint");
 }
 
 void TestAboveRainbow(float dt) {

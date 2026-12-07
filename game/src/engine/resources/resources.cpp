@@ -32,6 +32,8 @@ namespace rage {
         assets.BeginLoad(directory);
         // Load just the prioritized chicken row for the first loading frame.
         assets.LoadNext();
+        audio.BeginLoad(directory, "chicken_clucking");
+        audio.LoadNext(); // The loading-screen chicken can cluck while the remaining assets load.
         if (!deferred) while (!LoadNext()) {}
     }
 
@@ -47,7 +49,6 @@ namespace rage {
                     if (IsTextureValid(artwork[i])) SetTextureFilter(artwork[i], TEXTURE_FILTER_POINT);
                 }
             } else {
-                audio.BeginLoad(loadingDirectory);
                 loadingStage = 2;
             }
         } else if (loadingStage == 2) {

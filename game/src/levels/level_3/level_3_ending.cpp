@@ -81,6 +81,10 @@ namespace rage {
         else Level::OnTrigger(object);
     }
 
+    std::string Level3::MusicTrack() const {
+        return creditsTime >= RollSeconds() ? "you_win" : Level::MusicTrack();
+    }
+
     void Level3::StartEnding() {
         if (ending) return;
         ending = true;

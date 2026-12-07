@@ -32,7 +32,7 @@ namespace rage {
         while (!LoadNext()) {}
     }
 
-    void AudioManager::BeginLoad(const std::filesystem::path &resourceDirectory) {
+    void AudioManager::BeginLoad(const std::filesystem::path &resourceDirectory, std::string_view firstSound) {
         Unload();
         directory = resourceDirectory;
         data.LoadFile(directory / audioDataPath);
@@ -42,6 +42,9 @@ namespace rage {
             return;
         }
         loadRows = data.All();
+        const auto first = std::find_if(loadRows.begin(), loadRows.end(),
+            [&](const SoundData *row) { return row->soundId == firstSound; });
+        if (first != loadRows.end()) std::rotate(loadRows.begin(), first, first + 1);
     }
 
     bool AudioManager::LoadNext() {
@@ -167,7 +170,8 @@ namespace rage {
         }
     }
 
-    void AudioManager::PlayMusic(std::string_view soundId, float fadeSeconds) {
+    void AudioManager::PlayMusic(std::string_view soundId, float fadeSeconds, std::string_view finishFirst) {
+        if (current.valid && current.id == finishFirst && IsMusicStreamPlaying(current.music)) return;
         if (soundId == requestedMusic) return; // Already playing (or already known to be missing).
         requestedMusic = std::string(soundId);
         if (soundId.empty()) {

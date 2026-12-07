@@ -455,10 +455,12 @@ void TestFinalLevelTransition(float dt, float roomX)
     // No directional input: the player walks to the seat, then Enter skips credits.
     float lastX = player.Position().x;
     bool reachedSeat = false;
+    bool victoryMusic = false;
     for (int i = 0; i < static_cast<int>(60 / dt) && game.Screen() == ScreenId::Playing; ++i) {
         Check(game.ActiveLevel()->Definition().id == LevelId::Level3 && !game.ActiveLevel()->IsDying(),
               "The ending left Level 3 or killed the player");
         game.Update(dt, {.confirm = true});
+        victoryMusic |= game.MusicTrack() == "you_win";
         if (game.ActiveLevel()) {
             const auto x = game.ActiveLevel()->GetPlayer().Position().x;
             Check(std::abs(x - lastX) <= config.moveSpeed * dt + 2.0f, "The ending teleported the player to the seat");
@@ -470,6 +472,7 @@ void TestFinalLevelTransition(float dt, float roomX)
         }), "The final cutscene requested a door sound");
     }
     Check(reachedSeat, "The player did not walk automatically to the seat");
+    Check(victoryMusic, "Finishing or skipping credits did not request the victory track");
     Check(game.Screen() == ScreenId::MainMenu && !game.ActiveLevel() && config.gameCompleted &&
           config.highestUnlockedLevel == 3 && config.lastLevel == 3 && game.TakeSettingsDirty(),
           "The final encounter and credits did not save completion and return to the main menu");

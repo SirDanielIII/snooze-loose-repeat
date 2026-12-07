@@ -101,7 +101,11 @@ namespace rage {
 
     void GameWindow::Frame(float dt, const InputFrame &input) {
         const float delta = std::isfinite(dt) ? std::clamp(dt, 0.0f, 0.1f) : 0.0f;
+        auto &audio = resources.Audio();
+        if (IsAudioDeviceReady()) SetMasterVolume(1.0f);
         if (!startupComplete) {
+            audio.SetMasterGain(config.values.muted ? 0.0f : config.values.masterVolume);
+            audio.SetVolumes(config.values.musicVolume, config.values.sfxVolume);
             const double now = GetTime();
             if (loadingStartedAt < 0) loadingStartedAt = now;
             // Render before bulk loading. Bound work per frame, keeping all GPU/audio
@@ -115,7 +119,11 @@ namespace rage {
             }
             if (resources.Ready() && now - loadingStartedAt >= 1.2) {
                 startupComplete = true;
+                audio.SetSceneSounds({});
+                audio.Update(delta);
             } else {
+                audio.SetSceneSounds({{"chicken_clucking", 1, 0}});
+                audio.Update(delta);
                 Draw();
                 loadingFrameDrawn = true;
                 return; // Ignore game/menu input while resources are incomplete.
@@ -128,15 +136,13 @@ namespace rage {
         game.Update(delta, input);
         if (previousFullscreen != config.values.fullscreen) ApplyFullscreenPreference();
         if (!smokeTest && previousFps != config.values.EffectiveTargetFps()) SetTargetFPS(config.values.EffectiveTargetFps());
-        if (IsAudioDeviceReady()) SetMasterVolume(1.0f);
         // Audio: volumes, pause ducking, the screen's music, then the sounds requested this frame.
-        auto &audio = resources.Audio();
         audio.SetMasterGain(config.values.muted ? 0.0f : config.values.masterVolume);
         audio.SetVolumes(config.values.musicVolume, config.values.sfxVolume);
         audio.SetPaused(game.IsLevelPaused()); // Before the click, so pausing doesn't cut its own click.
         const auto music = game.MusicTrack();
         if (music.empty()) audio.StopMusic(0);
-        else audio.PlayMusic(music);
+        else audio.PlayMusic(music, 1, music == menuMusic ? "you_win" : "");
         for (const auto &request: game.TakeSoundRequests()) {
             if (request.action == SoundAction::StopEffects) audio.StopEffects();
             else audio.Play(request.id, request.fadeInSeconds, request.fadeOutSeconds, request.maxSeconds, request.fullVolume);

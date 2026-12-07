@@ -9,6 +9,7 @@
 #include "rlgl.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <utility>
 
@@ -135,7 +136,16 @@ namespace rage {
         const float dialogueDt = dt - transitionTime;
         const float revealTime = std::max(0.0f, dialogueDt - dialogueDelay);
         dialogueDelay = std::max(0.0f, dialogueDelay - dialogueDt);
+        const auto previousBytes = dialogue.writer.VisibleBytes();
+        dialogueBlipCooldown = std::max(0.0f, dialogueBlipCooldown - dt);
         dialogue.writer.Update(revealTime);
+        const auto printed = dialogue.writer.VisibleText().substr(previousBytes);
+        if (!instant && dialogueBlipCooldown <= 0.0001f &&
+            std::any_of(printed.begin(), printed.end(), [](unsigned char c) { return !std::isspace(c); })) {
+            if (currentCue.speaker == "The Entity") RequestSound("blip_entity");
+            else if (currentCue.speaker == "You") RequestSound("blip_player");
+            dialogueBlipCooldown = 0.1f; // At most one cue per update; never catch up with a burst.
+        }
         PublishDialogueMilestones(revealMethod);
         if (deathEffect.Active()) {
             float remaining = dt;
@@ -415,6 +425,7 @@ namespace rage {
             : DeathEffect::FromSource(player.LastDamageSource());
         // One death cue per death, regardless of which collision/script caused it.
         if (anvil) RequestSound("death_anvil");
+        else if (player.LastDamageSource().starts_with("star-")) RequestSound("death_star");
         else switch (DeathEffect::FromSource(player.LastDamageSource())) {
             case DeathKind::Vanish: RequestSound("death_entity_jumpscare"); break;
             case DeathKind::Trip: RequestSound("death_trip"); break;
@@ -501,6 +512,7 @@ namespace rage {
         currentCue.startDelay = std::isfinite(currentCue.startDelay) ? std::max(0.0f, currentCue.startDelay) : 0.0f;
         currentCue.fontSize = std::isfinite(currentCue.fontSize) ? std::clamp(currentCue.fontSize, 12.0f, 48.0f) : 24.0f;
         dialogueDelay = currentCue.startDelay;
+        dialogueBlipCooldown = 0;
         const bool instant = ApplyDialogueSpeed();
         dialogue.writer.Replace(currentCue.text);
         dialogue.writer.SetEffects(currentCue.effects);

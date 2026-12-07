@@ -1,5 +1,13 @@
 Sound ID,File Name,Category,Volume,Loops,Variants,Notes
 morning_alarm,sfx/level/morning_alarm.mp3,SFX,0.8,Yes,,Bedroom alarm until the student wakes
+chicken_clucking,sfx/level/chicken_clucking.mp3,SFX,0.8,Yes,,Loading screen and chicken crash cutscene until takeoff
+chicken_scream,sfx/level/chicken_scream.mp3,SFX,1,No,,Chicken takeoff and both ambushes
+book_break,sfx/level/book_break.wav,SFX,1,No,4,Random book break when a Level 3 book starts falling
+spring,sfx/level/spring.mp3,SFX,1,No,2,Random bounce at the Level 1 chicken checkpoint
+star_warning,sfx/level/star_warning.wav,SFX,1,No,,Falling star warning appears
+death_star,sfx/player/death_star.mp3,SFX,1,No,,Player killed by a falling star
+blip_entity,sfx/blip_entity.wav,Voice,0.3,No,,Entity typewriter blip - at most ten per second
+blip_player,sfx/blip_player.wav,Voice,0.3,No,,Player typewriter blip - at most ten per second
 ui_click,sfx/ui/click.wav,UI,1,No,,Enabled menu buttons
 ui_highlight,sfx/ui/highlight.wav,UI,0.8,No,,Pointer enters an enabled control
 ui_start_game,sfx/ui/start_game.wav,UI,1,No,,Start or continue a level
@@ -20,7 +28,7 @@ respawn,sfx/player/respawn.wav,SFX,1,No,,Player returns after a death
 key_get,sfx/player/key_get.wav,SFX,1,No,,Collect the garage key
 death_anvil,sfx/player/death_anvil.mp3,SFX,1,No,,Player killed by an anvil
 death_electric,sfx/level/electric_wire.mp3,SFX,1,No,,Electric death - 1.5 second limit with a quick fade
-car_crash,sfx/level/car_crash.mp3,SFX,1,No,,Traffic pile-up impact
+car_crash,sfx/level/car_crash.mp3,SFX,1,No,,Start as the first car emerges and brakes - pile-up at the 2.25 second climax
 car_near_player,sfx/level/car_near_player.wav,SFX,0.8,Yes,,Regular traffic - distance gain with smoothed fades
 spawn_speedy_car,sfx/level/spawn_speedy_car.mp3,SFX,1,No,,Start 1.75 seconds before the green car passes with a short fade-in
 door_open,sfx/level/door_open.wav,SFX,1,No,,Open a regular door
@@ -32,7 +40,7 @@ goose_honk,sfx/level/goose_honk.mp3,SFX,1,No,,Player hits a bird
 light_break,sfx/level/light_break.mp3,SFX,1,No,,A falling light shatters
 pig_fart,sfx/level/pig_fart.mp3,SFX,1,No,,A flying pig releases a gas puff
 you_lose,sfx/you lose.mp3,Music,1,No,,Game-over screen after the final death
-you_win,sfx/you_win.mp3,UI,1,No,,Reserved for the future game-complete menu
+you_win,sfx/you_win.mp3,Music,1,No,,Credits finish - let the full cue play before main menu music
 menu_theme,music/main_menu.mp3,Music,0.8,Yes,,Main menu and its settings
 level_select_theme,music/level_select.wav,Music,0.8,Yes,,Level selection
 pause_theme,music/pause.wav,Music,0.8,Yes,,Pause menu and its settings

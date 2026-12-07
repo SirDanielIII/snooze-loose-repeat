@@ -279,6 +279,7 @@ namespace rage {
         bool revealStarted = false;
         bool revealCompleted = false;
         float dialogueDelay = 0;
+        float dialogueBlipCooldown = 0;
         float preferredTextSpeed = 40;
         float elapsedSeconds = 0;
         float inactivitySeconds = 0;

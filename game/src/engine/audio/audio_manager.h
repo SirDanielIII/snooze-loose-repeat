@@ -58,7 +58,7 @@ namespace rage {
         // when played. Without an audio device only the rows are read.
         void Load(const std::filesystem::path &resourceDirectory);
         // Startup can spread resource loading over multiple rendered frames.
-        void BeginLoad(const std::filesystem::path &resourceDirectory);
+        void BeginLoad(const std::filesystem::path &resourceDirectory, std::string_view firstSound = {});
         bool LoadNext(); // True when all rows have been processed.
         std::size_t RowsLoaded() const { return loadIndex; }
         std::size_t RowsToLoad() const { return loadRows.size(); }
@@ -82,7 +82,8 @@ namespace rage {
         // Switches to a music track, crossfading over `fadeSeconds`. Asking for the track that
         // is already playing does nothing, so it is safe to call every frame. An empty ID or
         // an unknown/missing track fades the music out.
-        void PlayMusic(std::string_view soundId, float fadeSeconds = 1);
+        // finishFirst defers the switch while that current track is still playing.
+        void PlayMusic(std::string_view soundId, float fadeSeconds = 1, std::string_view finishFirst = {});
 
         // Fades the music out over `fadeSeconds` (0 immediately stops every music stream).
         void StopMusic(float fadeSeconds = 1);

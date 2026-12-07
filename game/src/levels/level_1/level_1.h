@@ -110,6 +110,7 @@ namespace rage {
         float collisionCooldown = 0.0f;
         float roadSpringEndsAt = 0.0f;
         float pileupSeconds = 0.0f;
+        float crashSoundSeconds = -1.0f; // Starts as the lead car emerges; impact is 2.25 seconds later.
         float slideProgress = 0.0f;
         float chickenX = 0.0f;
         float furthestRoadX = 0.0f;

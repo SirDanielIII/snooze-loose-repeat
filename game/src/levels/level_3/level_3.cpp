@@ -480,7 +480,7 @@ namespace rage {
             if (bookTimers[i] > 0.0f && bookTimers[i] < bookFallDelay) {
                 bookTimers[i] += dt;
                 if (bookTimers[i] >= bookFallDelay) {
-                    StartObjectFall(id);
+                    if (StartObjectFall(id)) RequestSound("book_break");
                     secondsSinceBookFell = 0.0f;
                     if (standing) lastBookDropUnderPlayerAt = ElapsedSeconds();
                 }
