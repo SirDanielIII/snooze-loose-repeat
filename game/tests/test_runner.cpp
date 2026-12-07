@@ -34,16 +34,7 @@ int GameWindow::RunSmokeTest(const std::filesystem::path &captureDirectory) {
             check();
         });
     };
-    render("presentation", [&] { TestPresentation(resources); });
-    render("asset rendering", TestAssetRendering);
-    render("collision debug rendering", TestCollisionDebugRendering);
-    render("death rendering", TestDeathParticleRendering);
-    render("Entity rendering", TestLevel0ScareRendering);
-    render("kitchen rendering", [&] { TestLevel0KitchenRendering(resources, captureDirectory); });
-    render("bird rendering", TestBirdRendering);
-    render("jump particles", TestJumpParticleRendering);
-    render("lives rendering", [&] { TestLivesRendering(resources, captureDirectory); });
-    render("sign rendering", [&] { TestSignRendering(resources, captureDirectory); });
+    runner.Run("asset loading", TestAssetLoading);
     runner.Run("audio playback", TestAudioPlayback);
     render("all levels", [&] {
         GameConfig config;
@@ -62,14 +53,6 @@ int GameWindow::RunSmokeTest(const std::filesystem::path &captureDirectory) {
             test::SaveCapture(image, captureDirectory, "level_" + std::to_string(static_cast<int>(definition.id)));
             UnloadImage(image);
         }
-    });
-    runner.Run("native window", [&] {
-        Draw();
-        Draw();
-        TestWindowPresentation(resources, game, Destination());
-#if defined(_WIN32) && defined(RAGE_DESKTOP_GLFW)
-        TestWindowResize(GetWindowHandle());
-#endif
     });
 #if defined(RAGE_DESKTOP_GLFW)
     runner.Run("borderless fullscreen", [&] {

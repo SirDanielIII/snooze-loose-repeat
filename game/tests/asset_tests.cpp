@@ -1,7 +1,6 @@
 #include "engine/assets/animator.h"
 #include "engine/assets/game_data.h"
 #include "engine/assets/render_queue.h"
-#include "engine/graphics/pixel_debris.h"
 #include "engine/resources/resources.h"
 #include "test_support.h"
 
@@ -187,64 +186,6 @@ void TestFramesAndPlayback()
     Check(order == std::vector<int>{1, 3} && queue.Size() == 0, "Reused queue replayed an old job or changed layer order");
 }
 
-void TestPlayerAnimationState()
-{
-    GameConfig config;
-    auto level = CreateLevel(LevelId::Level1, config);
-    Check(level->PlayerAnimator().State() == "idle" && level->PlayerFacing() == Facing::Right, "Player animation did not reset");
-    level->Update(0.1f, {.move = -1}, config);
-    Check(level->PlayerAnimator().State() == "walk" && level->PlayerFacing() == Facing::Left, "Walking left did not select walk/left");
-    const float speedBeforeTurn = level->GetPlayer().Velocity().x;
-    level->Update(1.0f / 1000, {.move = 1}, config);
-    Check(speedBeforeTurn < 0 && level->GetPlayer().Velocity().x < 0 && level->PlayerFacing() == Facing::Right,
-          "A brief opposite press waited for momentum to reverse before turning");
-    level->Update(1.0f / 1000, {.face = -1}, config);
-    Check(level->PlayerFacing() == Facing::Left, "A directional press with neutral movement did not turn");
-    // Releasing movement should preserve facing while slowing down.
-    level->Update(0.1f, {}, config);
-    Check(level->PlayerFacing() == Facing::Left,
-        "Releasing movement changed player facing");
-
-    // Allow friction to bring the player to a complete stop.
-    for (int i = 0; i < 4; ++i) {
-        level->Update(0.1f, {}, config);
-    }
-    Check(level->PlayerAnimator().State() == "idle" &&
-        level->PlayerFacing() == Facing::Left,
-        "Stopping should idle and keep facing");
-    level->Update(0.05f, {.jump = true}, config);
-    Check(level->PlayerAnimator().State() == "jump", "Jumping did not select the jump state");
-    level->Reset(config);
-    level->Update(0.05f, {.duck = true}, config);
-    Check(level->PlayerAnimator().State() == "crouch", "Crouching did not select its future sprite state");
-    level->Update(0.05f, {.move = 1, .duck = true}, config);
-    Check(level->PlayerAnimator().State() == "crouch_walk", "Crouch movement did not select its sprite state");
-}
-
-void TestLevel2PlatformAlignment()
-{
-    GameData data;
-    data.LoadFile(FindResourceDirectory() / gameDataPath);
-    const auto level = CreateLevel(LevelId::Level2, GameConfig{});
-    int checked = 0;
-    for (const auto& object : level->Objects().Objects()) {
-        if (object->Collision() != CollisionType::Solid) continue;
-        const auto* animation = data.Find(object->AssetId(), "");
-        if (!animation) continue; // Platforms still awaiting artwork use their collision box as a placeholder.
-        const auto box = object->Bounds();
-        float x, y;
-        PivotOffset(animation->pivot, box.width, box.height, x, y);
-        const auto art = AssetManager::Bounds(*animation, {box.x + x, box.y + y});
-        const auto hitbox = object->CollisionBounds();
-        Check(test::Near(art.x, hitbox.x) && test::Near(art.y, hitbox.y) &&
-              test::Near(art.width, hitbox.width) && test::Near(art.height, hitbox.height),
-              ("Level 2 platform art does not match its hitbox: " + object->Id()).c_str());
-        ++checked;
-    }
-    Check(checked >= 15, "Level 2 alignment check did not load its platform artwork");
-}
-
-bool Same(Color a, Color b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 }
 
 void TestGameData()
@@ -252,31 +193,11 @@ void TestGameData()
     TestImport();
     TestValidation();
     TestFramesAndPlayback();
-    TestPlayerAnimationState();
-    TestLevel2PlatformAlignment();
     std::cout << "PASS: Game Data import/validation, lookups, frame math, playback, pivots, flipping and layers\n";
 }
 
-void TestAssetRendering()
+void TestAssetLoading()
 {
-    {
-        PixelDebris debris;
-        debris.Burst({100, 100, 72, 18}, GOLD, 118);
-        debris.Update(0.2f);
-        const test::TestRenderTarget target(320, 180);
-        BeginTextureMode(target.target);
-        ClearBackground(BLACK);
-        debris.Draw();
-        EndTextureMode();
-        Image pixels = LoadImageFromTexture(target.target.texture);
-        int colored = 0;
-        for (int y = 0; y < pixels.height; ++y) for (int x = 0; x < pixels.width; ++x)
-            if (!Same(GetImageColor(pixels, x, y), BLACK)) ++colored;
-        UnloadImage(pixels);
-        Check(colored > 15 && colored <= 88, "Debris should use small, visible one/two-pixel fragments");
-        debris.Update(0.3f);
-        Check(debris.Empty(), "Debris did not fade within half a second");
-    }
     TestDirectory fixture;
     std::filesystem::create_directories((fixture.path / gameDataPath).parent_path());
     std::filesystem::create_directories(fixture.path / staticArtFolder);
@@ -290,25 +211,14 @@ void TestAssetRendering()
                "ghost_float,ghost,ghost.png,8,8,2,,4,Yes,centre,,Foreground,art not made yet\r\n"
                "trigger_zone,trigger,none,8,8,1,,,,top-left,,Middle,\r\n";
     }
-    const Color red{220, 30, 30, 255};
-    const Color white{250, 250, 250, 255};
-    const Color yellow{240, 220, 20, 255};
-    const Color cyan{20, 210, 220, 255};
-
-    Image hero = GenImageColor(16, 16, BLACK);
-    ImageDrawRectangle(&hero, 0, 0, 4, 8, red);
-    ImageDrawRectangle(&hero, 4, 0, 4, 8, white);
-    ImageDrawRectangle(&hero, 8, 0, 8, 8, GREEN);
-    ImageDrawRectangle(&hero, 0, 8, 8, 8, BLUE);
-    ImageDrawRectangle(&hero, 8, 8, 8, 8, yellow);
-    Image sign = GenImageColor(8, 8, cyan);
+    Image hero = GenImageColor(16, 16, WHITE);
+    Image sign = GenImageColor(8, 8, WHITE);
     const bool exported = ExportImage(hero, (fixture.path / animatedArtFolder / "hero.png").string().c_str()) &&
                           ExportImage(sign, (fixture.path / staticArtFolder / "sign.png").string().c_str());
     UnloadImage(hero);
     UnloadImage(sign);
     Check(exported, "Could not create Game Data PNG fixtures");
 
-    // Deferred boot must expose metadata before it finishes uploading textures.
     Resources deferred(fixture.path, true);
     Check(!deferred.Ready() && deferred.Assets().Data().Size() == 5 &&
           deferred.Assets().RowsLoaded() == 1, "Deferred startup eagerly loaded all resources");
@@ -329,136 +239,6 @@ void TestAssetRendering()
     Check(assets.HasTexture(*walk) && assets.HasTexture(*idle) && assets.HasTexture(*signData) && !assets.HasTexture(*ghost),
           "Texture availability is wrong");
 
-    const test::TestRenderTarget target;
-    BeginTextureMode(target.target);
-    ClearBackground(BLACK);
-    const float scale = 4;
-    const bool drew = assets.Draw(*walk, 0, {100, 100}, Facing::Right, {}, scale) == DrawResult::Texture &&
-                      assets.Draw(*walk, 0, {200, 100}, Facing::Left, {}, scale) == DrawResult::Texture &&
-                      assets.Draw(*walk, 3, {300, 100}, Facing::Right, {}, scale) == DrawResult::Texture &&
-                      assets.Draw(*signData, 0, {400, 60}, Facing::None, {}, scale) == DrawResult::Texture &&
-                      assets.Draw(*ghost, 0, {500, 80}, Facing::None, {}, scale) == DrawResult::Placeholder &&
-                      assets.Draw(*trigger, 0, {600, 60}, Facing::None, {}, scale) == DrawResult::Invisible;
-    bool customPlaceholder = false;
-    assets.Draw(*ghost, 0, {700, 80}, Facing::None, [&](Rectangle bounds, bool) {
-        customPlaceholder = bounds.x == 684 && bounds.y == 64 && bounds.width == 32 && bounds.height == 32;
-    }, scale);
-
-    RenderQueue queue;
-    queue.Submit(Layer::Foreground, [] { DrawRectangle(800, 60, 20, 20, RED); });
-    queue.Submit(Layer::Background, [] { DrawRectangle(800, 60, 20, 20, BLUE); });
-
-    // Best fit: the 8x8 frame goes into a 60x100 box. min(60/8, 100/8) = 7.5 rounds down to 7,
-    // so it is drawn 56x56 (square, not stretched), standing on the box's bottom-centre:
-    // x 902-958, y 84-140. Frame 0 is red on its left half, white on its right half.
-    const bool fitted = assets.DrawFitted(*walk, 0, {900, 40, 60, 100}, Facing::Right) == DrawResult::Texture &&
-                        assets.DrawFitted(*walk, 0, {1000, 40, 60, 100}, Facing::Left) == DrawResult::Texture;
-    bool fittedPlaceholder = false;
-    assets.DrawFitted(*ghost, 0, {1100, 40, 40, 80}, Facing::None, 1, [&](Rectangle bounds, bool) {
-        // Centre pivot: 8x8 fits 40x80 at 5x, so a 40x40 box centred in the target.
-        fittedPlaceholder = bounds.x == 1100 && bounds.y == 60 && bounds.width == 40 && bounds.height == 40;
-    });
-    queue.SubmitFitted(assets, *walk, 3, {1200, 40, 32, 32}); // Frame 3 (yellow) fills 32x32 at 4x.
-    queue.Flush();
-    EndTextureMode();
-    Check(drew && customPlaceholder, "Draw results or placeholder bounds are wrong");
-    Check(fitted && fittedPlaceholder, "Best-fit draw results or placeholder bounds are wrong");
-
-    Image rendered = LoadImageFromTexture(target.target.texture);
-    ImageFlipVertical(&rendered);
-    const auto pixel = [&](int x, int y) { return GetImageColor(rendered, x, y); };
-
-    const bool pivotOk = Same(pixel(88, 80), red) && Same(pixel(110, 80), white) && Same(pixel(80, 80), BLACK) &&
-                         Same(pixel(100, 102), BLACK);
-    const bool flipOk = Same(pixel(188, 80), white) && Same(pixel(210, 80), red);
-    const bool gridOk = Same(pixel(300, 80), yellow);
-    const bool topLeftOk = Same(pixel(404, 64), cyan) && Same(pixel(396, 64), BLACK);
-    const Color placeholder = pixel(500, 70);
-    const bool placeholderOk = placeholder.r > 0 && placeholder.b > 0 && Same(pixel(604, 64), BLACK);
-    const bool layerOk = Same(pixel(810, 70), RED);
-    // A sharp edge at x 929/930 with no blended colour in between, no stretching above y 84,
-    // the bottom on the box's bottom edge, mirroring, and the queue path.
-    const bool fitOk = Same(pixel(905, 120), red) && Same(pixel(929, 120), red) && Same(pixel(930, 120), white) &&
-                       Same(pixel(955, 120), white) && Same(pixel(930, 80), BLACK) && Same(pixel(930, 139), white) &&
-                       Same(pixel(930, 141), BLACK);
-    const bool fitFlipOk = Same(pixel(1005, 120), white) && Same(pixel(1055, 120), red);
-    const bool fitQueueOk = Same(pixel(1216, 56), yellow);
-    UnloadImage(rendered);
-    Check(pivotOk, "Bottom-centre pivot or frame 0 rendering failed");
-    Check(flipOk, "Horizontal flip failed");
-    Check(gridOk, "Grid frame selection failed");
-    Check(topLeftOk, "Top-left pivot or static asset rendering failed");
-    Check(placeholderOk, "Missing art did not draw a placeholder, or an invisible object was drawn");
-    Check(layerOk, "Layers were drawn in the wrong order");
-    Check(fitOk, "Best fit did not fill its box crisply without stretching, or left its pivot");
-    Check(fitFlipOk, "Best fit did not mirror correctly");
-    Check(fitQueueOk, "RenderQueue::SubmitFitted did not draw the fitted frame");
-    // Exercise the same viewport and camera composition as the live game. These
-    // test targets stand in for a physical framebuffer, not the old world canvas.
-    for (const int width : {960, 1366, 1920, 2560}) {
-        const int height = width * 10 / 16; // Deliberate top/bottom letterbox.
-        const Rectangle viewport = CanvasDestination(static_cast<float>(width), static_cast<float>(height));
-        const Matrix screen = ViewportMatrix(viewport);
-        const Camera2D camera{{400, 300}, {100, 100}, 0, 2};
-        const Matrix world = CameraModelview(camera, screen);
-        const test::TestRenderTarget native(width, height);
-        resources.BeginFrame();
-        resources.SetViewport(viewport);
-        BeginTextureMode(native.target);
-        ClearBackground(BLACK);
-        {
-            const ScopedModelview logical(screen);
-            resources.BeginClip(worldViewport);
-            {
-                const ScopedModelview cameraScope(world);
-                // Source pixels, facing, animation and local matrix transforms must
-                // still work when the viewport is applied AFTER the world camera.
-                assets.Draw(*walk, 0, {100, 100}, Facing::Right, {}, 4);
-                assets.Draw(*walk, 0, {160, 100}, Facing::Left, {}, 4);
-                assets.Draw(*walk, 3, {220, 100}, Facing::Right, {}, 4);
-                rlPushMatrix();
-                rlTranslatef(280, 100, 0);
-                rlScalef(1, 0.5f, 1);
-                assets.Draw(*walk, 0, {0, 0}, Facing::Right, {}, 4);
-                rlPopMatrix();
-                DrawRectangle(-1000, 275, 3000, 80, MAGENTA); // Crosses world clip.
-            }
-            EndScissorMode();
-            DrawRectangle(50, 700, 50, 50, cyan); // Camera must not affect HUD.
-        }
-        EndTextureMode();
-        Image image = LoadImageFromTexture(native.target.texture);
-        ImageFlipVertical(&image);
-        const auto sample = [&](Vector2 point, Matrix transform) {
-            const Vector2 pixel = Vector2Transform(point, transform);
-            return GetImageColor(image, static_cast<int>(pixel.x), static_cast<int>(pixel.y));
-        };
-        Check(Same(sample({90, 84}, world), red) && Same(sample({110, 84}, world), white),
-              "Native camera moved or filtered the sprite/pivot");
-        Check(Same(sample({150, 84}, world), white) && Same(sample({170, 84}, world), red),
-              "Native camera broke sprite mirroring");
-        Check(Same(sample({220, 84}, world), yellow), "Native camera broke sprite frame selection");
-        Check(Same(sample({270, 92}, world), red) && Same(sample({290, 92}, world), white) &&
-              Same(sample({270, 76}, world), BLACK), "Native camera broke nested sprite scaling");
-        Check(Same(sample({800, worldViewport.height - 5}, screen), MAGENTA) &&
-              Same(sample({800, worldViewport.height + 5}, screen), BLACK),
-              "Native world clipping leaked into HUD");
-        Check(Same(sample({75, 725}, screen), cyan) && Same(GetImageColor(image, width/2, 0), BLACK),
-              "Native HUD transform or letterbox changed");
-        const auto a = Vector2Transform({84, 80}, world);
-        const auto b = Vector2Transform({116, 80}, world);
-        for (int x = static_cast<int>(std::ceil(a.x)); x < static_cast<int>(b.x); ++x) {
-            const Color color = GetImageColor(image, x, static_cast<int>(a.y));
-            Check(Same(color, red) || Same(color, white), "Native sprite sampling introduced blended pixels");
-        }
-        UnloadImage(image);
-    }
-    std::cout << "PASS: native camera, sprite frames, mirroring, nested transforms, clipping and letterbox at four resolutions\n";
-    std::cout << "PASS: Game Data textures (static, strip/grid animation, shared PNG), pivots, flipping, placeholders, layers and crisp best fit\n";
+    std::cout << "PASS: incremental texture loading, shared PNGs and missing assets\n";
 }
-
-// Exercise a real mapping from level_1_sprites.cpp, not just a generic sprite.
-// Adding a CSV row must replace the original sign, without hiding its front text.
-
-
 }

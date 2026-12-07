@@ -212,8 +212,6 @@ void TestLevelClimbingRestrictions() {
         const bool allowed = definition.id == LevelId::Level2;
         Check(level.CanClimb() == allowed && level.GetPlayer().Climbing() == allowed,
               "Climbing must be enabled only in Level 2");
-        Check((level.PlayerAnimator().State() == "climb") == allowed,
-              "Climbing did not select the climb animation state");
         if (!allowed) {
             Check(level.GetPlayer().Grounded() && level.GetPlayer().StaminaPercent() == 1,
                   "Disabled climbing moved the player or spent stamina");

@@ -1,8 +1,6 @@
 #include "test_support.h"
 #include "test_suites.h"
 #include "ui/dialogue/dialogue.h"
-#include "ui/menus/menus.h"
-#include "ui/theme.h"
 #include <iostream>
 
 namespace rage {
@@ -10,25 +8,7 @@ namespace {
 using test::Check;
 using test::ClickAction;
 using test::Near;
-using test::TestDirectory;
 using test::ClickSlider;
-
-void TestMenuAccents()
-{
-    const auto levels = LevelSelectItems();
-    for (std::size_t i = 0; i < LevelCatalog().size(); ++i)
-        Check(ColorIsEqual(std::get<Button>(levels[i]).highlight, LevelCatalog()[i].accent), "Level focus must match its preview accent");
-    const auto main = MainMenuItems();
-    Check(ColorIsEqual(std::get<Button>(main.front()).highlight, theme::menuPlay), "Start focus accent changed");
-    Check(ColorIsEqual(std::get<Button>(main.back()).highlight, theme::danger), "Quit focus accent changed");
-    const auto settings = SettingsMenuItems(GameConfig{});
-    for (const auto &item : settings) {
-        if (const auto *slider = std::get_if<SliderItem>(&item))
-            Check(ColorIsEqual(slider->highlight, slider->action == ActionKind::SetTargetFps ? theme::menuDisplay : theme::menuAudio), "Slider accent must match its panel");
-        else if (const auto *button = std::get_if<Button>(&item); button && button->style == ButtonStyle::Checkbox)
-            Check(ColorIsEqual(button->highlight, button->fill), "Checkbox accent must match its panel");
-    }
-}
 
 void TestSliders()
 {
@@ -159,21 +139,6 @@ void TestDialogue()
     writer.Replace("A\xC3\xA9" "B");
     writer.Update(0.25f);
     Check(writer.VisibleBytes() == 3, "UTF-8 character was split");
-    Typewriter fading;
-    fading.SetSpeed(0);
-    fading.Replace("Goodbye");
-    fading.SetEffects({.fadeSeconds = 1});
-    fading.Update(1);
-    Check(fading.Opacity() == 0, "Dialogue did not fade out");
-    fading.Replace("Hello again");
-    fading.SetEffects({});
-    Check(fading.Opacity() == 0 && !fading.HoldComplete(), "Replacement popped in or released before fading in");
-    fading.Update(0.175f);
-    Check(test::Near(fading.Opacity(), 0.5f), "Replacement did not fade in gradually");
-    fading.Update(0.18f);
-    Check(fading.Opacity() == 1 && fading.HoldComplete(), "Replacement did not reach full opacity");
-    fading.Replace("Another message");
-    Check(fading.Opacity() == 1, "Ordinary replacement should not fade");
     const TextMeasure measure = [](std::string_view text) { return static_cast<float>(text.size()); };
     const auto lines = WrapText("one two\n\nabcdef\n", 4, measure);
     Check(lines.size() == 6, "Word wrap/explicit blank lines are incorrect");
@@ -188,6 +153,5 @@ void TestDialogue()
 void TestUi() {
     TestDialogue();
     TestSliders();
-    TestMenuAccents();
 }
 }

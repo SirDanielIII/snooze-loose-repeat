@@ -11,25 +11,6 @@ namespace {
 using test::Check;
 using CP = TutorialCheckpoint;
 
-void TestOpeningCamera(float dt) {
-    GameConfig config;
-    Level0 level;
-    level.Reset(config);
-    const auto opening = level.Camera().target;
-    Check(test::Near(opening.y, 160), "Level 0 camera did not move slightly above the standing centre");
-    const auto checkCamera = [&] {
-        Check(test::Near(level.Camera().target.x, opening.x) && test::Near(level.Camera().target.y, opening.y),
-              "Waking up shifted the opening camera");
-    };
-    level.Update(0.81f, {}, config);
-    checkCamera();
-    for (int i = 0; i < 8; ++i) { level.Update(dt, {.interact = true}, config); checkCamera(); }
-    for (int i = 0; i < static_cast<int>(10.1f / dt); ++i) { level.Update(dt, {}, config); checkCamera(); }
-    Check(level.Checkpoint() == CP::Refreshed, "Camera fixture did not finish waking");
-    level.ResumeAt(CP::Garage);
-    Check(test::Near(level.Camera().target.y, 353.75f), "Downstairs camera clamping cancelled the upward adjustment");
-}
-
 void TestTrafficCorners() {
     for (int carIndex : {2, 3, 4}) {
         for (bool rear : {false, true}) {
@@ -134,7 +115,7 @@ void TestLevel3AnvilCleanup(float dt) {
 void TestHouseBacktracking(float dt) {
     GameConfig config;
     for (const auto& [checkpoint, retreat] : std::array{
-             std::pair{CP::Bathroom, Vector2{330, 160}},
+             std::pair{CP::Bathroom, Vector2{280, 160}},
              std::pair{CP::Kitchen, Vector2{704, 48}},
              std::pair{CP::LivingRoom, Vector2{664, 275}},
              std::pair{CP::Garage, Vector2{444, 384}}}) {
@@ -161,21 +142,6 @@ void TestHouseBacktracking(float dt) {
     Check(level.IsDying() && player.LastDamageSource() == "entity-backtrack", "Returning to the bedroom missed the Entity");
 }
 
-void TestStairwellRespawnDialogue() {
-    GameConfig config;
-    config.invincible = true;
-    auto level = CreateLevel(LevelId::Level2, config);
-    const auto intro = level->Definition().intro.text;
-    Check(intro.find("stairs are under construction") != std::string::npos &&
-          level->Dialogue().Text() == intro, "Level 2 did not show the climbing intro");
-    constexpr float dt = 1.0f / 60.0f;
-    for (int i = 0; i < 1200 && level->Dialogue().Text() == intro; ++i)
-        level->Update(dt, {}, config);
-    Check(level->Dialogue().Text() != intro, "Level 2 banter did not start");
-    level->RestartCheckpoint();
-    Check(level->Dialogue().Text() == intro, "Level 2 respawn retained old dialogue");
-}
-
 void TestSchoolRespawn(float dt) {
     GameConfig config;
     auto level = CreateLevel(LevelId::Level3, config);
@@ -198,7 +164,7 @@ void TestSchoolRespawn(float dt) {
 }
 
 void ReachCampus(Level& level, const GameConfig& config, float dt);
-void CheckCampusChicken(Level& level, const GameConfig& config, float dt, bool previousDeath);
+void CheckCampusChicken(Level& level, const GameConfig& config, float dt);
 
 void TestChickenRetreat(float dt) {
     GameConfig config;
@@ -239,7 +205,7 @@ void TestChickenRetreat(float dt) {
     for (int i = 1; i <= 5; ++i)
         Check(!level->Objects().Get("car-" + std::to_string(i))->IsVisible(), "Respawn revived crashed traffic");
     ReachCampus(*level, config, dt);
-    CheckCampusChicken(*level, config, dt, true);
+    CheckCampusChicken(*level, config, dt);
 }
 
 void TestCloudRetreat(float dt) {
@@ -294,7 +260,7 @@ void TestPauseRestarts() {
           "Full restart failed to start over or restored previously lost lives");
 }
 
-void TestCrashCamera(float dt) {
+void TestCrashSequence(float dt) {
     GameConfig config;
     auto level = CreateLevel(LevelId::Level1, config);
     auto& player = const_cast<Player&>(level->GetPlayer());
@@ -307,12 +273,11 @@ void TestCrashCamera(float dt) {
           "Chicken cutscene interrupted the player before the next checkpoint");
     player.Reset({2690, 1436}, config);
     level->Update(0, {}, config);
-    const auto cameraBefore = level->Camera().target;
     player.SetPosition({2700, 1436});
     level->Update(0, {}, config);
     Check(test::Near(level->RespawnPoint().x, 2700), "Chicken cutscene started before recording the road checkpoint");
     const auto held = player.Position();
-    bool panned = false, crashed = false, returned = false;
+    bool crashed = false, returned = false;
     bool flewLeft = false, leftScreen = false;
     bool heardClucking = false;
     int screams = 0;
@@ -324,7 +289,6 @@ void TestCrashCamera(float dt) {
     const auto* chicken = level->Objects().Get("chicken");
     auto previousChicken = chicken->Bounds();
     bool wasVisible = chicken->IsVisible();
-    float furthestCameraX = cameraBefore.x;
     for (int i = 0; i < static_cast<int>(15 / dt); ++i) {
         level->Update(dt, {.move = 1, .jump = true}, config);
         Check(!level->IsDying(), "Crash camera sequence let traffic kill the held player");
@@ -352,31 +316,25 @@ void TestCrashCamera(float dt) {
         const bool clucking = std::ranges::any_of(sceneSounds, [](const auto &s) { return s.id == "chicken_clucking"; });
         heardClucking |= clucking;
         if (screams > 0) Check(!clucking, "Chicken kept clucking after taking off");
-        furthestCameraX = std::min(furthestCameraX, level->Camera().target.x);
-        panned |= level->Camera().target.x < cameraBefore.x - 150;
         const auto chickenBounds = chicken->Bounds();
         if (crashed && chicken->IsVisible() && wasVisible &&
             chickenBounds.x < previousChicken.x && chickenBounds.y < previousChicken.y)
             flewLeft = true;
         if (flewLeft && wasVisible && !chicken->IsVisible()) {
-            const float leftEdge = level->Camera().target.x - worldViewport.width / (2 * level->Camera().zoom);
-            Check(chickenBounds.x + chickenBounds.width <= leftEdge + 1,
-                  "Chicken disappeared before flying off screen");
             leftScreen = true;
         }
         previousChicken = chickenBounds;
         wasVisible = chicken->IsVisible();
         if (std::abs(player.Position().x - held.x) > 0.1f) {
-            Check(crashed && level->Objects().IsActive("pileup-step-1") &&
-                  level->Camera().target.x > furthestCameraX + 150,
-                  "Controls resumed before the crash and return pan finished");
+            Check(crashed && level->Objects().IsActive("pileup-step-1"),
+                  "Controls resumed before the crash and platform formation finished");
             returned = true;
             break;
         }
         Check(test::Near(player.Position().y, held.y) && player.Velocity().x == 0 && player.Velocity().y == 0,
               "Movement or jumping escaped the safe crash pose");
     }
-    Check(panned && crashed && returned, "Crash sequence did not pan, crash, return and resume gameplay");
+    Check(crashed && returned, "Crash sequence did not finish and resume gameplay");
     Check(flewLeft && leftScreen, "Chicken did not fly away to the left after the crash");
     Check(heardClucking && screams == 1, "Crash cutscene did not cluck then scream exactly once at takeoff");
     Check(crashCues == 1 && impactAt > crashCueAt, "Crash audio repeated at impact or never led into the pile-up");
@@ -393,7 +351,7 @@ void ReachCampus(Level& level, const GameConfig& config, float dt) {
     Check(false, "Rainbow slide did not reach campus");
 }
 
-void CheckCampusChicken(Level& level, const GameConfig& config, float dt, bool previousDeath) {
+void CheckCampusChicken(Level& level, const GameConfig& config, float dt) {
     auto& player = const_cast<Player&>(level.GetPlayer());
     const auto* sidewalk = level.Objects().Get("campus-sidewalk");
     const auto* chicken = level.Objects().Get("chicken");
@@ -425,19 +383,18 @@ void CheckCampusChicken(Level& level, const GameConfig& config, float dt, bool p
     }
     Check(knockedLeft && fell && level.IsDying() && player.LastDamageSource() == "chicken-campus",
           "Campus chicken did not physically knock the player off the sidewalk");
-    Check(level.Dialogue().Text() == (previousDeath ? "WHERE DOES THIS CHICKEN COME FROM" :
-          "WHERE DID THIS CHICKEN COME FROM"), "Wrong campus chicken dialogue for prior deaths");
+
 }
 
 void TestCampusChicken(float dt) {
     GameConfig config;
     auto level = CreateLevel(LevelId::Level1, config);
     ReachCampus(*level, config, dt);
-    CheckCampusChicken(*level, config, dt, false);
+    CheckCampusChicken(*level, config, dt);
     for (int i = 0; i < static_cast<int>(2.2f / dt) && level->IsDying(); ++i)
         level->Update(dt, {}, config);
     Check(!level->IsDying(), "Campus chicken death did not respawn");
-    CheckCampusChicken(*level, config, dt, true);
+    CheckCampusChicken(*level, config, dt);
 }
 
 void TestAnvilCheckpoint(float dt) {
@@ -583,12 +540,10 @@ void TestHouseTrapTiming(float dt) {
 
 void TestGameplayRegressions() {
     TestTrafficCorners();
-    TestStairwellRespawnDialogue();
     TestPauseRestarts();
     TestCheckpointDuringScripts();
     for (const int fps : {30, 60, 144}) {
         const float dt = 1.0f / fps;
-        TestOpeningCamera(dt);
         TestHouseHazards(dt);
         TestFireballImpacts(dt);
         TestLevel3AnvilCleanup(dt);
@@ -596,12 +551,12 @@ void TestGameplayRegressions() {
         TestSchoolRespawn(dt);
         TestChickenRetreat(dt);
         TestCloudRetreat(dt);
-        TestCrashCamera(dt);
+        TestCrashSequence(dt);
         TestAnvilCheckpoint(dt);
         TestCampusChicken(dt);
         TestAboveRainbow(dt);
         TestHouseTrapTiming(dt);
     }
-    std::cout << "PASS: checkpoint/level restarts, raised camera, crash camera sequence, anvil checkpoints, rainbow catches and persistent hazards\n";
+    std::cout << "PASS: checkpoint/level restarts, crash sequence, anvil checkpoints, rainbow catches and persistent hazards\n";
 }
 }

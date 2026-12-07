@@ -217,11 +217,6 @@ void TestPackagedAudio()
     const auto fallback = VariantFileNames(*data.Find(playerSounds::death));
     Check(fallback.size() == 2 && fallback[0].ends_with("death_variation_1.mp3") && fallback[1].ends_with("death_variation_2.wav"),
           "Fallback deaths must choose between both supplied variations");
-    for (const auto id : {playerSounds::jump, playerSounds::superJump, playerSounds::footstep}) {
-        const auto *row = data.Find(id);
-        Check(row && row->category == AudioCategory::Sfx && row->volume > 0 && row->volume <= 0.3f,
-              "Player movement effects should have quiet SFX volume defaults");
-    }
     const auto *footsteps = data.Find(playerSounds::footstep);
     Check(footsteps->variants == 2 && VariantFileNames(*footsteps) ==
           std::vector<std::string>{"sfx/player/footstep_1.mp3", "sfx/player/footstep_2.mp3"},

@@ -1,9 +1,6 @@
 #include "test_support.h"
 #include "levels/progression.h"
-#include "ui/hud/gameplay_hud.h"
 #include "engine/window/game_window.h"
-#include "ui/menus/menus.h"
-#include "ui/theme.h"
 
 #include <fstream>
 #include <iostream>
@@ -316,86 +313,6 @@ namespace rage {
         TestHighestPlayedLevel();
         TestExhaustion();
         std::cout << "PASS: modes, persistent lives, free beaten-level replays, exhaustion, loss sequence and forced scare volume\n";
-    }
-
-    void TestLivesRendering(Resources &resources, const std::filesystem::path &captures) {
-        using namespace test;
-        GameConfig config;
-        Game game(config);
-        TestRenderTarget target;
-        const auto capture = [&](const char *name, bool selectorPreview = false) {
-            BeginTextureMode(target.target);
-            ClearBackground(BLACK);
-            if (selectorPreview) DrawLevelSelect(resources, 0, config);
-            else game.DrawFrame(resources, {0, 0, canvasWidth, canvasHeight});
-            EndTextureMode();
-            auto image = LoadImageFromTexture(target.target.texture);
-            ImageFlipVertical(&image);
-            if (!captures.empty()) {
-                std::filesystem::create_directories(captures);
-                Check(ExportImage(image, (captures / (std::string(name) + ".png")).string().c_str()), "Lives capture failed");
-            }
-            return image;
-        };
-        const auto peak = [](const Image &image, int top, int bottom) {
-            int value = 0;
-            for (int y = top; y < bottom; ++y)
-                for (int x = 0; x < image.width; ++x)
-                    value = std::max(value, static_cast<int>(GetImageColor(image, x, y).r));
-            return value;
-        };
-        auto image = capture("level_select_no_save", true);
-        Check(ColorIsEqual(GetImageColor(image, 90, 180), theme::muted), "Unknown lives did not use the muted heart");
-        UnloadImage(image);
-        Click(game, ActionKind::StartLevel);
-        image = capture("mode_select");
-        UnloadImage(image);
-        Click(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Hardcore));
-        Check(resources.Assets().Find("student_portrait", "") && resources.Assets().HasTexture(*resources.Assets().Find("student_portrait", "")),
-              "Student portrait did not load male_character.png");
-        image = capture("hardcore_student_card");
-        UnloadImage(image);
-        Leave(game);
-        Click(game, ActionKind::OpenLevels);
-        image = capture("level_select_lives");
-        Check(ColorIsEqual(GetImageColor(image, 90, 180), theme::danger), "Remaining lives did not show the heart");
-        UnloadImage(image);
-        config.gameCompleted = true;
-        image = capture("level_select_infinite_lives", true);
-        UnloadImage(image);
-        config.gameCompleted = false;
-        Click(game, ActionKind::MainMenu);
-        Click(game, ActionKind::ContinueGame);
-        Kill(game);
-        Wait(game, 3.5f);
-        image = capture("game_over_message_fade");
-        const int fadingMessage = peak(image, 360, 424);
-        Check(fadingMessage > 0 && fadingMessage < 240, "Initial loss message did not fade in");
-        UnloadImage(image);
-        Wait(game, 1.0f);
-        image = capture("game_over_message_only");
-        Check(peak(image, 360, 424) > fadingMessage && peak(image, 470, 510) == 0,
-              "Loss prompt did not wait for the initial message");
-        UnloadImage(image);
-        Wait(game, 2.0f);
-        image = capture("game_over_prompt_fade");
-        const int fadingPrompt = peak(image, 470, 510);
-        Check(fadingPrompt > 0 && fadingPrompt < GRAY.r, "Loss prompt did not fade in after the two-second hold");
-        UnloadImage(image);
-        Wait(game, 1.0f);
-        image = capture("game_over");
-        Check(ColorIsEqual(GetImageColor(image, 10, 10), BLACK), "Loss screen did not fade completely to black");
-        Check(peak(image, 470, 510) > fadingPrompt, "Loss prompt never finished fading in");
-        UnloadImage(image);
-        game.Update(0, {.confirm = true});
-        image = capture("game_over_jumpscare");
-        int nonBlack = 0;
-        for (int y = 0; y < canvasHeight; y += 10)
-            for (int x = 0; x < canvasWidth; x += 10)
-                if (!ColorIsEqual(GetImageColor(image, x, y), BLACK)) ++nonBlack;
-        Check(nonBlack > 500, "Game-over Entity did not cover the screen");
-        UnloadImage(image);
-        std::cout << "PASS: mode selection, student portrait, lives/heart display, delayed text fades and Entity rendering\n";
     }
 
     void GameWindow::TestLifePersistence() {

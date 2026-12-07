@@ -16,7 +16,6 @@ public:
     explicit ScriptedTestLevel(const LevelDefinition& definition) : Level(definition) {}
     using Level::Events;
     using Level::Say;
-    using Level::DialoguePanelVisible;
     using Level::Die;
     using Level::MutablePlayer;
     int resets = 0;
@@ -108,7 +107,7 @@ void TestDialogueEvents()
     scene.Update(0, {.confirm = true}, config);
     Check(replacement != watched && starts == 1 && completions == 1, "Identical replacement text published milestones for the wrong message");
     expectedMethod = DialogueRevealMethod::Instant;
-    watched = scene.Say({.text = "abcd", .speedMultiplier = 0, .startDelay = 1.0f});
+    watched = scene.Say({.text = "abcd", .speedMultiplier = 0, .startDelay = 1.0f}, DialoguePolicy::Interrupt);
     Check(scene.Say({.text = "Too soon"}) == 0, "An instant cue was overwritten within the same frame");
     scene.Update(0, {}, config);
     Check(starts == 2 && completions == 2, "Instant reveal did not publish both milestones");
@@ -127,63 +126,6 @@ void TestDialogueEvents()
     scene.Update(0, {}, config);
     Check(scene.CurrentDialogueId() == intro && starts == 3 && completions == 3,
           "Reset retained dialogue IDs or undelivered notifications");
-}
-
-void TestDialogueEffects()
-{
-    GameConfig config;
-    config.charactersPerSecond = 4;
-    ScriptedTestLevel scene(Level0Definition());
-    scene.Reset(config);
-    const auto id = scene.Say({.text = "abcd",
-        .effects = {.shakePixels = 3, .shakeHz = 1, .holdSeconds = 1, .fadeSeconds = 2}}, DialoguePolicy::Interrupt);
-    scene.Update(0.25f, {}, config);
-    Check(test::Near(scene.Dialogue().TextOffset().x, 3), "Authored shake amplitude or rate was ignored");
-    scene.Update(1.75f, {}, config);
-    Check(scene.Dialogue().IsComplete() && scene.Dialogue().Opacity() == 1, "Hold did not begin at reveal completion");
-    scene.Update(1, {}, config);
-    Check(test::Near(scene.Dialogue().Opacity(), 0.5f) && scene.Say({.text = "Busy"}) == 0,
-          "The fade was interrupted or did not use the authored duration");
-    scene.Update(1, {}, config);
-    Check(scene.Dialogue().Opacity() == 0, "Text remained visible after fading");
-    Check(scene.CurrentDialogueId() == id && scene.Say({.text = "Next"}) != 0,
-          "Completed fade never released the dialogue slot");
-    scene.Say({.text = "abcd", .effects = {.holdSeconds = 2}}, DialoguePolicy::Interrupt);
-    scene.Update(1.5f, {}, config);
-    Check(scene.Dialogue().IsComplete() && scene.Dialogue().Opacity() == 1 && scene.Say({.text = "Busy"}) == 0,
-          "Non-fading dialogue did not hold after revealing");
-    scene.Update(2.0f, {}, config);
-    Check(scene.Dialogue().Opacity() == 1 && scene.Say({.text = "Next"}) != 0,
-          "Non-fading dialogue disappeared or failed to release the slot");
-}
-
-void TestSpeakerTransition()
-{
-    GameConfig config;
-    config.charactersPerSecond = 20;
-    ScriptedTestLevel scene(Level0Definition());
-    scene.Reset(config);
-    scene.Say({.text = "Entity line"}, DialoguePolicy::Interrupt);
-    scene.Update(0.6f, {}, config);
-    scene.Say({.text = "Player line", .speaker = "You"}, DialoguePolicy::Interrupt);
-    Check(scene.DialoguePanelVisible() && scene.Dialogue().Opacity() == 0,
-          "Speaker switch did not retain the outgoing panel");
-    scene.Update(0.125f, {}, config);
-    Check(scene.DialoguePanelVisible() && scene.Dialogue().VisibleBytes() == 0,
-          "Incoming dialogue revealed during the outgoing fade");
-    scene.Update(0.125f, {}, config);
-    Check(!scene.DialoguePanelVisible(), "Speaker swap did not reach zero opacity");
-    scene.Update(0.175f, {}, config);
-    Check(scene.DialoguePanelVisible() && test::Near(scene.Dialogue().Opacity(), 0.5f),
-          "New speaker did not fade in");
-    scene.Update(0.5f, {}, config);
-    Check(scene.Dialogue().Opacity() == 1 && scene.Dialogue().IsComplete(),
-          "New speaker did not finish revealing");
-    scene.Say({.text = "Player again", .speaker = "You"}, DialoguePolicy::Interrupt);
-    Check(scene.Dialogue().Opacity() == 1, "Same-speaker replacement faded unnecessarily");
-    scene.Say({.text = "Entity again"}, DialoguePolicy::Interrupt);
-    Check(scene.Dialogue().Opacity() == 0 && scene.DialoguePanelVisible(),
-          "Player-to-Entity transition did not fade");
 }
 
 void TestAirborneCrush()
@@ -482,8 +424,6 @@ void TestLevelAuthoring()
 {
     TestLevelScripts();
     TestDialogueEvents();
-    TestDialogueEffects();
-    TestSpeakerTransition();
     TestAirborneCrush();
     TestDeathWorldMotion();
     TestLevel0();

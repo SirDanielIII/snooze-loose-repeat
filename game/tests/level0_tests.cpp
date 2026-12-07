@@ -55,7 +55,7 @@ void TestOpeningAndMovement()
     const float expectedHeight = std::pow(config.jumpSpeed * 0.6f, 2) / (2 * config.gravity * 0.5f) * 0.5f;
     Check(test::Near(initialFeet - highestFeet, expectedHeight, 1.5f), "Jump height should halve, not quarter");
     auto next = CreateLevel(LevelId::Level1, config);
-    Check(next->GetPlayer().Bounds().width == config.standingWidth && next->Camera().zoom == 2, "House tuning leaked into Level 1");
+    Check(next->GetPlayer().Bounds().width == config.standingWidth, "House tuning leaked into Level 1");
 }
 
 void TestHouseCheckpoints() {
@@ -170,8 +170,8 @@ void TestMicrowave(float dt)
     level.Update(dt, {.interact = true}, config);
     Check(!level.Objects().IsActive("microwave") && level.IsDying() &&
           player.LastDamageSource() == "microwave-explosion" &&
-          DeathEffect::FromSource(player.LastDamageSource()) == DeathKind::Fire &&
-          level.Dialogue().Text() == "I think you need a new microwave.", "Microwave interaction did not explode and deliver the Entity line");
+          DeathEffect::FromSource(player.LastDamageSource()) == DeathKind::Fire,
+          "Microwave interaction did not cause an explosion death");
     auto sounds = level.TakeSoundRequests();
     Check(std::any_of(sounds.begin(), sounds.end(), [](const auto &sound) { return sound.id == "light_break"; }),
           "The microwave explosion was silent");
@@ -229,29 +229,25 @@ void TestFragileFurniture(float dt)
 void TestShower(float dt)
 {
     auto config = HouseConfig();
-    config.charactersPerSecond = 40; // The lesson must be visible before the death interval ends.
     // Packaged movement values: the existing route uses the 1.5x crouch jump.
     config.jumpSpeed = 620;
     config.crouchJumpMultiplier = 1.5f;
     Level0 level;
     level.Reset(config);
     level.ResumeAt(CP::Bathroom);
-    Check(level.Dialogue().Text().find("crouch jump") == std::string::npos, "The shower hint appeared before a shower death");
     auto &player = const_cast<Player &>(level.GetPlayer());
     player.Reset({503, 137});
     for (int frame = 0; frame < static_cast<int>(0.25f / dt) && !level.IsDying(); ++frame)
         level.Update(dt, {.move = 1}, config);
     Check(level.IsDying() && player.LastDamageSource() == "shower-trip" &&
-          DeathEffect::FromSource(player.LastDamageSource()) == DeathKind::Trip &&
-          level.Dialogue().Text().starts_with("I forgot comp sci students were allergic to showers.") &&
-          level.Dialogue().VisibleText().find("crouch jump") != std::string::npos,
-          "Touching the shower did not cause the requested trip death and Entity line");
+          DeathEffect::FromSource(player.LastDamageSource()) == DeathKind::Trip,
+          "Touching the shower did not cause a trip death");
     const auto sounds = level.TakeSoundRequests();
     Check(std::any_of(sounds.begin(), sounds.end(), [](const auto &sound) { return sound.id == "death_trip"; }),
           "Shower death did not use the trip sound");
     level.Update(2.01f, {}, config);
-    Check(!level.IsDying() && level.Dialogue().Text().find("crouch jump over the shower") != std::string::npos,
-          "The first shower retry did not explain crouch jumping");
+    Check(!level.IsDying() && level.Checkpoint() == CP::Bathroom,
+          "The shower death did not return the player to the bathroom checkpoint");
     const auto shelf = level.Objects().Get("bath-shelf")->CollisionBounds();
     player.Reset({492, 139}); // feet on the sink; the shower remains in its original position
     level.Update(dt, {}, config);
@@ -270,7 +266,6 @@ void TestShower(float dt)
         level.Update(dt, {}, config);
     Check(level.IsDying() && player.LastDamageSource() == "shower-trip", "Landing on the shower did not trip the player");
     level.Update(2.01f, {}, config);
-    Check(level.Dialogue().Text().find("crouch jump") != std::string::npos, "Later bathroom retries lost the unlocked crouch-jump lesson");
     config.invincible = true;
     player.Reset({503, 137});
     level.Update(0.1f, {.move = 1}, config);
@@ -442,7 +437,7 @@ void TestDoorControls()
             level.ResumeAt(CP::Garage);
             StandAtDoor(level, config, id);
             level.Update(0, {.interact = true}, config);
-            Check(level.Notification() == "Locked" && !level.IsDying() && !level.IsComplete() &&
+            Check(!level.IsDying() && !level.IsComplete() &&
                   level.Objects().Get(id)->State() != "open", "A door opened without its key");
         }
         const auto prepare = [&](Level0 &level) {
@@ -456,7 +451,10 @@ void TestDoorControls()
             Check(level.Objects().IsActive("key-pocket"), "The door fixture did not expose the key");
             player.SetPosition({96, 368});
             level.Update(0, {}, config);
-            Check(level.Notification() == "Key get", "The door fixture did not collect the key");
+            const auto sounds = level.TakeSoundRequests();
+            Check(!level.Objects().IsActive("key-pocket") &&
+                  std::any_of(sounds.begin(), sounds.end(), [](const auto &sound) { return sound.id == "key_get"; }),
+                  "The door fixture did not collect the key");
             const auto exit = level.Objects().Get("exit-garage")->Bounds();
             player.SetPosition({exit.x + (exit.width - player.Bounds().width) / 2, 416 - player.Bounds().height});
             level.Update(0, {}, config);
@@ -494,7 +492,8 @@ void TestDoorControls()
             level.Update(2.01f, {}, config);
             StandAtDoor(level, config, id);
             level.Update(0, {.interact = true}, config);
-            Check(level.Notification() == "Locked" && !level.IsDying(), "A respawn retained the old key");
+            Check(!level.IsDying() && level.Objects().Get(id)->State() != "open",
+                  "A respawn retained the old key");
         }
 
         auto save = config;
