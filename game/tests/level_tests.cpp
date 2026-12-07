@@ -256,7 +256,7 @@ void Reach(Game &game, float x, bool jump = false, bool crouch = false, float dt
                 [&](float seconds, InputFrame input) { game.Update(seconds, input); }, dt);
 }
 
-void TestCampusAndRooftopProgression()
+void TestCampusAndRooftopProgression(float dt)
 {
     GameConfig config;
     // This route requires the authored super-jump, independent of local debug/tuning edits.
@@ -276,8 +276,8 @@ void TestCampusAndRooftopProgression()
     auto &player = const_cast<Player &>(game.ActiveLevel()->GetPlayer());
     player.Reset({6490, 556}, config);
     bool landed = false;
-    for (int i = 0; i < 600; ++i) {
-        game.Update(1.0f / 60, {.move = 1});
+    for (int i = 0; i < static_cast<int>(10 / dt); ++i) {
+        game.Update(dt, {.move = 1});
         Check(!game.ActiveLevel()->IsDying(), "Rainbow approach killed the player");
         if (player.Position().x >= 6990 && player.Grounded()) {
             landed = true;
@@ -285,31 +285,122 @@ void TestCampusAndRooftopProgression()
         }
     }
     Check(landed, "Rainbow failed to deliver the player to the campus sidewalk");
-    Reach(game, 7100);
-    Reach(game, 7170);
-    Reach(game, 7110);
+    Reach(game, 7100, false, false, dt);
+    Reach(game, 7170, false, false, dt);
+    Reach(game, 7110, false, false, dt);
     game.Update(0.6f, {});
     Check(game.ActiveLevel()->Objects().IsActive("exit-level1"), "Baiting the surprise anvil did not open the lecture hall");
-    for (int i = 0; i < 300 && game.ActiveLevel()->Definition().id == LevelId::Level1; ++i)
-        game.Update(1.0f / 60, {.move = 1});
+    for (int i = 0; i < static_cast<int>(5 / dt) && game.ActiveLevel()->Definition().id == LevelId::Level1; ++i)
+        game.Update(dt, {.move = 1});
     Check(game.ActiveLevel()->Definition().id == LevelId::Level2 && config.highestUnlockedLevel == 2,
           "The campus doorway did not advance and unlock Level 2");
 
-    Reach(game, 165);
-    for (int i = 0; i < 90; ++i) game.Update(1.0f / 60, {.climb = true});
-    Reach(game, 225);
+    Reach(game, 165, false, false, dt);
+    for (int i = 0; i < static_cast<int>(1.5f / dt); ++i) game.Update(dt, {.climb = true});
+    Reach(game, 225, false, false, dt);
     Check(test::Near(game.ActiveLevel()->GetPlayer().Bounds().y + game.ActiveLevel()->GetPlayer().Bounds().height, 1300),
           "The first wall climb did not reach the awning");
     // A second fixture covers the last jump and the actual rooftop exit.
     const_cast<Player &>(game.ActiveLevel()->GetPlayer()).Reset({700, 106}, config);
     game.Update(0, {});
-    Reach(game, 515, true, true);
+    Reach(game, 515, true, true, dt);
     const auto rooftopBody = game.ActiveLevel()->GetPlayer().Bounds();
     Check(test::Near(rooftopBody.y + rooftopBody.height, 70), "Last ledge could not reach the rooftop exit");
-    for (int i = 0; i < 180 && game.ActiveLevel()->Definition().id == LevelId::Level2; ++i)
-        game.Update(1.0f / 60, {.move = -1});
+    for (int i = 0; i < static_cast<int>(3 / dt) && game.ActiveLevel()->Definition().id == LevelId::Level2; ++i)
+        game.Update(dt, {.move = -1});
     Check(game.ActiveLevel()->Definition().id == LevelId::Level3 && config.highestUnlockedLevel == 3 && config.lastLevel == 3,
           "The rooftop exit did not advance and save Level 3");
+}
+
+void TestRooftopDoorTransitions(float dt)
+{
+    test::TestDirectory directory;
+    enum class Approach { Left, Right, Above };
+    for (const auto approach : {Approach::Left, Approach::Right, Approach::Above}) {
+        for (const bool debugUnlock : {false, true}) {
+            for (const auto mode : {GameMode::Regular, GameMode::Hardcore}) {
+                ConfigStore store;
+                auto &config = store.values;
+                config.gameStarted = true;
+                config.highestUnlockedLevel = debugUnlock ? 0 : 2;
+                config.unlockAllLevels = debugUnlock;
+                config.gameMode = mode;
+                Game game(config);
+                game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+                game.Update(0, ClickAction(game, ActionKind::StartLevel, 2));
+                auto *level = const_cast<Level *>(game.ActiveLevel());
+                Check(level && level->Definition().id == LevelId::Level2, "Rooftop fixture did not load Level 2");
+                const auto door = level->Objects().Get("exit-level2")->Bounds();
+                const auto roof = level->Objects().Get("rooftop")->Bounds();
+                auto &player = const_cast<Player &>(level->GetPlayer());
+                const auto body = player.Bounds();
+                const float x = approach == Approach::Left ? roof.x - body.width / 2 :
+                    approach == Approach::Right ? roof.x + roof.width - body.width :
+                    door.x + (door.width - body.width) / 2;
+                const float y = approach == Approach::Above ? door.y - body.height - 40 : roof.y - body.height;
+                player.Reset({x, y}, config);
+                game.Update(0, {});
+                Check(game.ActiveLevel()->Definition().id == LevelId::Level2,
+                      "The rooftop door completed before the player reached it");
+                game.TakeSettingsDirty();
+                game.TakeSoundRequests();
+                const float move = approach == Approach::Left ? 1.0f : approach == Approach::Right ? -1.0f : 0.0f;
+                for (int i = 0; i < static_cast<int>(4 / dt) &&
+                     game.ActiveLevel()->Definition().id == LevelId::Level2; ++i)
+                    game.Update(dt, {.move = move, .duck = approach == Approach::Right});
+                Check(game.Screen() == ScreenId::Playing && game.ActiveLevel()->Definition().id == LevelId::Level3,
+                      "Entering the rooftop door from the side or above did not load Level 3");
+                Check(config.lastLevel == 3 && config.highestUnlockedLevel == (debugUnlock ? 0 : 3) &&
+                      !config.gameCompleted && config.livesLost == 0 && config.gameMode == mode && game.TakeSettingsDirty(),
+                      "The rooftop handoff lost progress, mode or lives, or incorrectly completed the game");
+                const auto sounds = game.TakeSoundRequests();
+                Check(std::ranges::count_if(sounds, [](const auto &sound) { return sound.id == "door_open"; }) == 1,
+                      "The rooftop door opening sound was lost or repeated during the handoff");
+
+                Check(store.SaveFile(directory.path / "game.yaml", ConfigFile::SaveData), "Rooftop progress did not save");
+                ConfigStore loaded;
+                loaded.values.unlockAllLevels = debugUnlock;
+                Check(loaded.LoadFile(directory.path / "game.yaml", ConfigFile::SaveData), "Rooftop progress did not reload");
+                Game continued(loaded.values);
+                continued.Update(0, ClickAction(continued, ActionKind::ContinueGame));
+                Check(continued.ActiveLevel() && continued.ActiveLevel()->Definition().id == LevelId::Level3,
+                      "Continue after entering the rooftop door did not resume Level 3");
+                continued.Update(dt, {});
+                Check(!continued.ActiveLevel()->IsDying() && !continued.ActiveLevel()->IsComplete() &&
+                      continued.ActiveLevel()->GetPlayer().Grounded() && continued.MusicTrack() == "level_3_theme",
+                      "The rooftop handoff left Level 3 in an invalid initial state");
+            }
+        }
+    }
+}
+
+void TestFinalLevelTransition(float dt)
+{
+    GameConfig config;
+    config.gameStarted = true;
+    config.highestUnlockedLevel = 3;
+    Game game(config);
+    game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+    game.Update(0, ClickAction(game, ActionKind::StartLevel, 3));
+    auto *level = const_cast<Level *>(game.ActiveLevel());
+    const auto *exit = level->Objects().Get("exit-lecture-hall");
+    Check(exit && !exit->IsActive(), "The final seat opened before the Entity encounter");
+    const auto seat = exit->Bounds();
+    auto &player = const_cast<Player &>(level->GetPlayer());
+    player.Reset({seat.x, seat.y + seat.height - player.Bounds().height}, config);
+    game.Update(0, {});
+    Check(!level->IsComplete() && !config.gameCompleted, "The closed final seat bypassed the ending");
+    game.TakeSettingsDirty();
+    // Wait in the seat through the real Entity encounter and credits, including
+    // activation while already overlapping the exit. Enter skips the credit roll.
+    for (int i = 0; i < static_cast<int>(60 / dt) && game.Screen() == ScreenId::Playing; ++i) {
+        Check(game.ActiveLevel()->Definition().id == LevelId::Level3 && !game.ActiveLevel()->IsDying(),
+              "The ending left Level 3 or killed the player");
+        game.Update(dt, {.confirm = true, .completeDialogue = true});
+    }
+    Check(game.Screen() == ScreenId::MainMenu && !game.ActiveLevel() && config.gameCompleted &&
+          config.highestUnlockedLevel == 3 && config.lastLevel == 3 && game.TakeSettingsDirty(),
+          "The final encounter and credits did not save completion and return to the main menu");
 }
 }
 void TestLevelAuthoring()
@@ -320,7 +411,11 @@ void TestLevelAuthoring()
     TestAirborneCrush();
     TestDeathWorldMotion();
     TestLevel0();
-    TestCampusAndRooftopProgression();
-    std::cout << "PASS: level dialogue/events, death simulation, house checkpoints and campus/rooftop progression\n";
+    for (const int fps : {30, 60, 144}) {
+        TestCampusAndRooftopProgression(1.0f / fps);
+        TestRooftopDoorTransitions(1.0f / fps);
+        TestFinalLevelTransition(1.0f / fps);
+    }
+    std::cout << "PASS: level dialogue/events, death simulation, house checkpoints and all level handoffs at 30/60/144 FPS\n";
 }
 }
