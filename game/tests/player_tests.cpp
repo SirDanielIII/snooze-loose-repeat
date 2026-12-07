@@ -194,6 +194,46 @@ void TestExhaustionAndClimb() {
           "Respawn retained exhaustion or crouch");
 }
 
+void TestInfiniteStamina() {
+    for (const int fps : {30, 60, 144}) {
+        const float dt = 1.0f / fps;
+        GameConfig config;
+        config.infiniteStamina = true;
+        config.staminaRegen = 0;
+        // Costs above capacity must still allow jumps with the override enabled.
+        config.jumpStaminaCost = config.crouchJumpStaminaCost = config.maxStamina * 2;
+        config.crouchStaminaDrain = config.climbStaminaDrain = config.maxStamina * 10;
+        Player player;
+        player.Reset({100, 606}, config);
+        player.EmptyStamina();
+        player.Update(0, {}, config, floor, world);
+        Check(player.StaminaPercent() == 1 && !player.Exhausted(),
+              "Infinite stamina did not refill an exhausted player");
+        for (int i = 0; i < fps * 2; ++i) player.Update(dt, {.move = 1, .duck = true}, config, floor, world);
+        Check(player.Crouching() && player.StaminaPercent() == 1 && !player.Exhausted() &&
+              Near(player.Velocity().x, config.moveSpeed * config.crouchSpeedMultiplier),
+              "Infinite stamina allowed crouching to drain stamina or slow movement from exhaustion");
+        for (const bool crouch : {false, true}) {
+            player.Reset({100, 606}, config);
+            player.EmptyStamina();
+            player.Update(dt, {.jump = true, .duck = crouch}, config, floor, world);
+            Check(player.TakeJump() == (crouch ? JumpKind::Super : JumpKind::Normal) &&
+                  player.Velocity().y < 0 && player.StaminaPercent() == 1 && !player.Exhausted(),
+                  "Infinite stamina blocked or charged a normal/crouch jump");
+        }
+        const std::vector<Rectangle> wall = {floor[0], {150, -1500, 30, 2150}};
+        player.Reset({120, 606}, config);
+        player.EmptyStamina();
+        for (int i = 0; i < fps * 2; ++i) player.Update(dt, {.climb = true}, config, wall, world);
+        Check(player.Climbing() && player.Position().y < 606 && player.StaminaPercent() == 1 && !player.Exhausted(),
+              "Infinite stamina did not sustain wall climbing");
+        config.infiniteStamina = false;
+        for (int i = 0; i < fps / 2; ++i) player.Update(dt, {.climb = true}, config, wall, world);
+        Check(player.StaminaPercent() == 0 && player.Exhausted() && !player.Climbing(),
+              "Disabling infinite stamina did not restore drain and exhaustion");
+    }
+}
+
 void TestLevelClimbingRestrictions() {
     GameConfig config;
     for (const auto &source: LevelCatalog()) {
@@ -336,6 +376,7 @@ void TestPlayerMovement() {
     TestJumpCostsAndRepetition();
     TestLowStaminaSpeed();
     TestExhaustionAndClimb();
+    TestInfiniteStamina();
     TestLevelClimbingRestrictions();
     std::cout << "PASS: counter-strafing, crouch clearance, jump costs, "
                  "held jumps, red-threshold slowdown, walking recovery, exhaustion and Level 2 climbing restriction\n";

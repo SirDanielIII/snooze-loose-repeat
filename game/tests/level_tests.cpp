@@ -323,6 +323,28 @@ void TestCampusAndRooftopProgression(float dt)
           "The rooftop exit did not advance and save Level 3");
 }
 
+void TestLevel2PocketAnvils(float dt)
+{
+    GameConfig config;
+    for (const float x : {50.0f, 955.0f}) {
+        auto level = CreateLevel(LevelId::Level2, config);
+        auto &player = const_cast<Player &>(level->GetPlayer());
+        player.Reset({x, 1000}, config);
+        bool fell = false;
+        for (int i = 0; i < static_cast<int>(2 / dt) && !player.Grounded(); ++i) {
+            level->Update(dt, {}, config);
+            Check(!level->IsDying(), "Forbidden-area fixture died before landing");
+            if (!player.Grounded()) {
+                fell = true;
+                Check(!level->Objects().Get("punishment-anvil"),
+                      "Level 2's forbidden-area anvil triggered while the player was airborne");
+            }
+        }
+        Check(fell && player.Grounded() && level->Objects().IsActive("punishment-anvil"),
+              "Landing in a Level 2 forbidden area did not trigger its anvil");
+    }
+}
+
 void TestRooftopFallTransitions(float dt)
 {
     test::TestDirectory directory;
@@ -465,6 +487,7 @@ void TestLevelAuthoring()
     TestLevel0();
     for (const int fps : {30, 60, 144}) {
         TestCampusAndRooftopProgression(1.0f / fps);
+        TestLevel2PocketAnvils(1.0f / fps);
         TestRooftopFallTransitions(1.0f / fps);
         TestChickenApproach(1.0f / fps);
         for (const float x : {3815.0f, 4120.0f, 4440.0f})

@@ -236,7 +236,7 @@ namespace rage {
         const auto rightPost = Objects().Get("lamppost-2")->Bounds();
         const bool leftPocket = playerBounds.x + playerBounds.width <= leftPost.x && playerBounds.y > leftPost.y;
         const bool rightPocket = playerBounds.x >= rightPost.x + rightPost.width && playerBounds.y > rightPost.y;
-        if (leftPocket || rightPocket)
+        if (GetPlayer().Grounded() && (leftPocket || rightPocket))
             DropPunishmentAnvil();
         for (auto& bird : birds) {
             bird.Update(dt, ElapsedSeconds(), playerBounds);

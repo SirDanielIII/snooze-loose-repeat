@@ -97,6 +97,8 @@ namespace rage {
                         CollisionSystem &collisions) {
         if (!std::isfinite(dt) || dt < 0.0f) return;
         if (IsDead()) return;
+        staminaCapacity = config.maxStamina;
+        if (config.infiniteStamina) SetStaminaPercent(1.0f);
         if (dt == 0.0f) {
             Rectangle body = Bounds();
             lastCollision = collisions.Move(body, velocity, dt);
@@ -107,7 +109,6 @@ namespace rage {
         moveInput = std::clamp(input.move, -1.0f, 1.0f);
         standingSize = {config.standingWidth, config.standingHeight};
         collisionOffset = {config.collisionOffsetX, config.collisionOffsetY};
-        staminaCapacity = config.maxStamina;
         bounceClimbLock = config.bounceClimbLock;
         stamina = std::clamp(stamina, 0.0f, std::max(0.0f, staminaCapacity));
         CollisionSystem stepScene;
@@ -154,10 +155,12 @@ namespace rage {
 
             const bool crouchJump = crouching || wasCrouching;
             const float jumpCost = crouchJump ? config.crouchJumpStaminaCost : config.jumpStaminaCost;
-            if (input.jump && grounded && !climbing && stamina >= jumpCost && !exhausted) {
+            if (input.jump && grounded && !climbing && !exhausted && (config.infiniteStamina || stamina >= jumpCost)) {
                 velocity.y = -config.jumpSpeed * (crouchJump ? config.crouchJumpMultiplier : 1.0f);
-                stamina = std::max(0.0f, stamina - jumpCost);
-                if (stamina == 0.0f) exhausted = true;
+                if (!config.infiniteStamina) {
+                    stamina = std::max(0.0f, stamina - jumpCost);
+                    if (stamina == 0.0f) exhausted = true;
+                }
                 grounded = false;
                 jumpKind = crouchJump ? JumpKind::Super : JumpKind::Normal;
                 if (crouchJump) crouchJumpOrigin = Vector2{Bounds().x + standingSize.x / 2, Bounds().y + bodyHeight};
@@ -199,14 +202,16 @@ namespace rage {
             // collider only while a low ceiling physically prevents standing up.
             if (!grounded) resizeForCrouch(false);
 
-            const float drain = (crouching ? config.crouchStaminaDrain : 0.0f)
-                + (climbing ? config.climbStaminaDrain : 0.0f);
-            if (drain > 0.0f) stamina -= drain * step;
-            // Walking and coasting recover stamina, including while exhaustion slows movement.
-            else if (grounded && !crouching && !climbing) stamina += config.staminaRegen * step;
-            stamina = std::clamp(stamina, 0.0f, std::max(0.0f, staminaCapacity));
-            if (stamina == 0.0f) exhausted = true;
-            else if (stamina >= staminaCapacity * config.exhaustionRecoveryThreshold) exhausted = false;
+            if (!config.infiniteStamina) {
+                const float drain = (crouching ? config.crouchStaminaDrain : 0.0f)
+                    + (climbing ? config.climbStaminaDrain : 0.0f);
+                if (drain > 0.0f) stamina -= drain * step;
+                // Walking and coasting recover stamina, including while exhaustion slows movement.
+                else if (grounded && !crouching && !climbing) stamina += config.staminaRegen * step;
+                stamina = std::clamp(stamina, 0.0f, std::max(0.0f, staminaCapacity));
+                if (stamina == 0.0f) exhausted = true;
+                else if (stamina >= staminaCapacity * config.exhaustionRecoveryThreshold) exhausted = false;
+            }
             if (exhausted && climbing) {
                 climbing = false;
                 velocity.y = 0.0f;
