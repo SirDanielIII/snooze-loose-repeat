@@ -73,6 +73,7 @@ namespace rage {
         // it is on screen; it runs after every update and reset. SetUpStandIns gives each
         // its original drawing, used until its sprite exists in Game Data.
         void SyncObjects();
+        bool InCameraView(Rectangle bounds, float margin = 0) const;
         void SetUpStandIns();
         bool LightGreen(int x) const;
         Vector2 CrashImpact() const;
@@ -113,6 +114,7 @@ namespace rage {
         float crashSoundSeconds = -1.0f; // Starts as the lead car emerges; impact is 2.25 seconds later.
         float slideProgress = 0.0f;
         float chickenX = 0.0f;
+        float chickenAnimationStartedAt = -1.0f;
         float furthestRoadX = 0.0f;
         Rectangle chickenRam = {};
         bool chickenRamming = false;

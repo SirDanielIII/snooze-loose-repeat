@@ -262,7 +262,7 @@ void TestCampusAndRooftopProgression(float dt)
     }
     Check(landed, "Rainbow failed to deliver the player to the campus sidewalk");
     Reach(game, 7100, false, false, dt);
-    Reach(game, 7170, false, false, dt);
+    Reach(game, 7200, false, false, dt);
     Reach(game, 7110, false, false, dt);
     game.Update(0.6f, {});
     Check(game.ActiveLevel()->Objects().IsActive("exit-level1"), "Baiting the surprise anvil did not open the lecture hall");

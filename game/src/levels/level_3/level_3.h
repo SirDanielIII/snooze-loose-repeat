@@ -18,7 +18,7 @@ namespace rage {
         void OnUpdate(float dt, const InputFrame &input) override;
         void OnPlayerDeath() override;
         void OnRespawn() override;
-        void OnDeathUpdate(float dt) override { UpdateAnvilFades(dt); }
+        void OnDeathUpdate(float dt) override { UpdateAnvilFades(dt); UpdateBirds(dt); }
         bool TrackIdle() const override { return !ending && !roofEntry; }
         void DrawWorld(const Resources &resources) const override;
         void DrawWorldFront(const Resources &resources) const override;

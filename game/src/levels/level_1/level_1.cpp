@@ -873,6 +873,7 @@ namespace rage {
         speederDelay = GetRandomValue(15, 110) / 100.0f;
         speederSoundPlayed = false;
         chickenX = tunnelEntranceX - 280;
+        chickenAnimationStartedAt = -1.0f;
         furthestRoadX = roadStart;
         chickenRamming = chickenAttackUsed = false;
         pileupSeconds = 0.0f;
@@ -1168,7 +1169,8 @@ namespace rage {
         if (IsDying()) return;
         const Rectangle body = GetPlayer().Bounds();
         auto* anvil = Objects().Get(anvilId);
-        if (!anvil->IsActive() && !anvil->IsTriggered() && body.x + body.width >= anvil->Position().x - 45) {
+        // Close enough to catch a walking player, with room to bait it and retreat.
+        if (!anvil->IsActive() && !anvil->IsTriggered() && body.x + body.width >= anvil->Position().x - 16) {
             ActivateObject(anvilId);
             StartObjectFall(anvilId);
         }
@@ -1230,6 +1232,7 @@ namespace rage {
             }
         }
         const bool chickenFlyingAway = crashView == CrashView::ChickenFlyingAway;
+        if (chickenRamming && chickenAnimationStartedAt < 0) chickenAnimationStartedAt = time;
         auto chickenBounds = ChickenBounds(chickenX);
         if (chickenFlyingAway) chickenBounds.y -= 90.0f * crashViewSeconds;
         show("chicken", chickenRamming || chickenFlyingAway || (!slideFinished && !pileupSettled && !chickenAttackUsed),
@@ -1453,6 +1456,7 @@ namespace rage {
     }
 
     void Level1::StartCrashView() {
+        chickenAnimationStartedAt = ElapsedSeconds();
         crashView = CrashView::Approaching;
         crashViewSeconds = 0;
         // Let the player walk and land at the checkpoint instead of snapping there.
@@ -1710,8 +1714,18 @@ namespace rage {
         return SignalGreen(static_cast<float>(x), ElapsedSeconds(), carNear);
     }
 
+    bool Level1::InCameraView(Rectangle bounds, float margin) const {
+        const float halfWidth = worldViewport.width / (2 * Camera().zoom);
+        return bounds.x + bounds.width + margin >= Camera().target.x - halfWidth
+            && bounds.x - margin <= Camera().target.x + halfWidth;
+    }
+
     void Level1::SubmitSprites(RenderQueue& queue, const Resources& resources) const {
         for (const auto& object : Objects().Objects()) {
+            if (!object->IsActive() || !object->IsVisible()) continue;
+            // Keep extra room for native sprites and stand-ins extending beyond their boxes.
+            // Cull horizontally so tall poles still draw below their small platform bounds.
+            if (!InCameraView(object->Bounds(), 256)) continue;
             if (object->Id() == "spring-floor") continue; // Draw above the foreground retaining wall.
             if (object->Id().rfind("utility-pole-", 0) == 0 && object->IsActive() && object->IsVisible()) {
                 const auto* sprite = resources.Assets().Find(object->AssetId(), "");
@@ -1765,7 +1779,8 @@ namespace rage {
             if (object->Id() == "chicken" && object->IsActive() && object->IsVisible()) {
                 if (const auto* sprite = resources.Assets().Find("chicken", "")) {
                     // Native 16px art must fill the ground-aligned box instead of floating at its centre.
-                    queue.SubmitFitted(resources.Assets(), *sprite, FrameAt(*sprite, ElapsedSeconds()),
+                    const float seconds = chickenAnimationStartedAt < 0 ? 0 : ElapsedSeconds() - chickenAnimationStartedAt;
+                    queue.SubmitFitted(resources.Assets(), *sprite, FrameAt(*sprite, seconds),
                                        object->Bounds(), chickenRamming && !campusChickenAttack ? Facing::Right : Facing::Left, Camera().zoom);
                     continue;
                 }
@@ -1778,7 +1793,7 @@ namespace rage {
         // The wall is on the foreground layer; submit the spring after it so the
         // animated launch is visible. Use native art if the sprite is unavailable.
         const auto* spring = Objects().Get("spring-floor");
-        if (spring && spring->IsActive() && spring->IsVisible()) {
+        if (spring && spring->IsActive() && spring->IsVisible() && InCameraView(spring->Bounds(), 256)) {
             const Rectangle bounds = spring->Bounds();
             const float remaining = std::clamp((roadSpringEndsAt - ElapsedSeconds()) / roadSpringDuration, 0.0f, 1.0f);
             const auto* sprite = resources.Assets().Find(spring->AssetId(), "");
@@ -2003,9 +2018,11 @@ namespace rage {
 
     void Level1::DrawWorldFront(const Resources& resources) const {
         // Words are drawn after every object, so they stay readable on top of sprites.
-        DrawSignText(resources, "QueensU >", {schoolSignFace.x + 4, schoolSignFace.y + 4, schoolSignFace.width - 8, schoolSignFace.height - 8}, 12, RAYWHITE);
-        DrawSignText(resources, "< Princess St.", {wrongWaySignFace.x + 4, wrongWaySignFace.y + 4, wrongWaySignFace.width - 8, wrongWaySignFace.height - 8}, 12, RAYWHITE);
-        if (!pileupSettled && pileupStarted && !crashImpact) {
+        if (InCameraView(schoolSignFace))
+            DrawSignText(resources, "QueensU >", {schoolSignFace.x + 4, schoolSignFace.y + 4, schoolSignFace.width - 8, schoolSignFace.height - 8}, 12, RAYWHITE);
+        if (InCameraView(wrongWaySignFace))
+            DrawSignText(resources, "< Princess St.", {wrongWaySignFace.x + 4, wrongWaySignFace.y + 4, wrongWaySignFace.width - 8, wrongWaySignFace.height - 8}, 12, RAYWHITE);
+        if (!pileupSettled && pileupStarted && !crashImpact && InCameraView(ChickenSignBounds(chickenX))) {
             const Color amber{255, 199, 69, 255};
             DrawSignText(resources, "*bak* *bak* *bakkk*", {chickenX - 57, 1409, 138, 25}, 13, amber);
         }

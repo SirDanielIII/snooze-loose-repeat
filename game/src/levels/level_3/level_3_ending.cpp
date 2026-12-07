@@ -31,6 +31,7 @@ namespace rage {
             const char *text;
             float size;
             Color color = theme::paper;
+            FontRole font = FontRole::Regular;
         };
         // Edit names here. An empty line is a gap.
         constexpr CreditLine credits[] = {
@@ -48,14 +49,45 @@ namespace rage {
             {"", 40},
             {"Assistant Programmers", 22, theme::gold},
             {"Kavin Arasu", 28},
-            {"Reya Patel", 28},
+            {"Keya Patel", 28},
             {"", 40},
             {"Art Designers", 22, theme::gold},
             {"Kenny Devine", 28},
             {"Hunter Anwar", 28},
             {"", 40},
-            {"SFX & Music", 22, theme::gold},
-            {"Assets stolen by Daniel", 28},
+            {"Music", 30, theme::gold, FontRole::Heading},
+            {"", 18},
+            {"LEVEL 0", 20, theme::mint},
+            {"2AM", 28},
+            {"Lud & Schlatts Musical Emporium", 22, theme::muted},
+            {"", 24},
+            {"LEVEL 1", 20, theme::mint},
+            {"At The Fair", 28},
+            {"The Green Orbs", 22, theme::muted},
+            {"", 24},
+            {"LEVEL 2", 20, theme::mint},
+            {"Sunset Pier", 28},
+            {"Lud & Schlatts Musical Emporium", 22, theme::muted},
+            {"", 24},
+            {"LEVEL 3", 20, theme::mint},
+            {"Wagner - Ride of the Valkyries", 28},
+            {"Lud & Schlatts Musical Emporium", 22, theme::muted},
+            {"", 24},
+            {"MAIN MENU", 20, theme::mint},
+            {"TipToes", 28},
+            {"Myuu", 22, theme::muted},
+            {"", 24},
+            {"PAUSE MENU", 20, theme::mint},
+            {"10AM", 28},
+            {"Lud & Schlatts Musical Emporium", 22, theme::muted},
+            {"", 60},
+            {"Sound Effects & Additional Assets", 26, theme::gold, FontRole::Heading},
+            {"Lovingly stolen from", 22, theme::muted},
+            {"Minecraft  /  Lethal Company", 26},
+            {"Trap Adventure 2  /  Untitled Goose Game", 26},
+            {"Online memes & the wider internet", 24},
+            {"", 24},
+            {"Original creations belong to their respective creators.", 20, theme::muted},
             {"", 80},
             {"Thanks for playing.", 30},
             {"Now go to class.", 22},
@@ -197,7 +229,7 @@ namespace rage {
             if (*line.text && y > -line.size && y < canvasHeight) {
                 if (std::string_view(line.text) == "SNOOZE. LOSE. REPEAT.")
                     DrawGameTitle(resources, {0, y, canvasWidth, line.size}, line.size);
-                else resources.DrawCenteredText(line.text, {0, y, canvasWidth, line.size}, line.size, 1, line.color);
+                else resources.DrawCenteredText(line.text, {80, y, canvasWidth - 160, line.size}, line.size, 1, line.color, line.font);
             }
             y += line.size + 12;
         }
