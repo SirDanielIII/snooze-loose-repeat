@@ -2,7 +2,7 @@
 window:
   width: 1600
   height: 900
-  target_fps: 60
+  target_fps: 120
   unlimited_fps: false
   show_fps: false
 audio:
