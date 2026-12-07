@@ -39,6 +39,7 @@ int GameWindow::RunSmokeTest(const std::filesystem::path &captureDirectory) {
     render("collision debug rendering", TestCollisionDebugRendering);
     render("death rendering", TestDeathParticleRendering);
     render("Entity rendering", TestLevel0ScareRendering);
+    render("kitchen rendering", [&] { TestLevel0KitchenRendering(resources, captureDirectory); });
     render("bird rendering", TestBirdRendering);
     render("jump particles", TestJumpParticleRendering);
     render("lives rendering", [&] { TestLivesRendering(resources, captureDirectory); });

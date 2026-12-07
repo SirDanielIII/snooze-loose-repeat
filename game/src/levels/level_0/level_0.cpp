@@ -100,6 +100,8 @@ namespace rage {
                 Falling("hall-light", {288, 104, 24, 6}, 82),
                 ArtObject("hall-leak", {336, 186, 104, 6}, ""), // reaches the bath water at x 440
                 Trigger("enter-bathroom", {400, 80, 24, 112}),
+                // Slightly surrounds the opaque shower so touching any side trips the player.
+                Hazard("shower-trip", {519.5f, 138.5f, 33, 54}),
                 Hazard("water-bath", {440, 186, 208, 6}),
                 Fixture("toilet", {448, 160, 16, 32}, {0, 5, 15, 27}),
                 Fixture("sink", {480, 160, 32, 32}, {7, 11, 19, 21}), // standing on the floor (y 192)
@@ -114,12 +116,12 @@ namespace rage {
                  .falls = true, .active = false},
                 SolidPlatform("downstairs-floor", {-240, 416, 1136, 32}, ""),
                 Hazard("water-kitchen", {576, 410, 320, 6}),
-                // Lowered kitchen ceiling; the shaft from the vent (x 832-896) stays open.
-                SolidPlatform("kitchen-ceiling", {576, 224, 256, 48}, ""),
+                // A notch below the vent gives room to steer left during the fall.
+                SolidPlatform("kitchen-ceiling", {576, 224, 224, 48}, ""),
                 SolidPlatform("living-ceiling", {296, 224, 280, 48}, ""),
                 // Doorway between the kitchen and living room; 64px gap clears the counter.
                 SolidPlatform("door-wall-kitchen", {572, 224, 8, 128}, ""),
-                // Closes the drop shaft so the fall from the vent always lands on the fridge.
+                // The shaft opens left below the vent; steer onto the offset fridge before the flood.
                 SolidPlatform("kitchen-right-wall", {868, 56, 28, 360}, ""),
                 // Garage/living room wall with a doorway at the floor (y 368-416).
                 SolidPlatform("garage-wall", {288, 224, 8, 144}, ""),
@@ -150,7 +152,7 @@ namespace rage {
                 ArtObject("trim-floor-garage", {-108, 416, 400, 10}, ""),
                 ArtObject("trim-floor-living", {292, 416, 284, 10}, ""),
                 ArtObject("trim-floor-kitchen", {576, 416, 292, 10}, ""),
-                ArtObject("trim-ceiling-kitchen-ceiling", {576, 262, 256, 10}, ""),
+                ArtObject("trim-ceiling-kitchen-ceiling", {576, 262, 224, 10}, ""),
                 ArtObject("trim-ceiling-living-ceiling", {288, 262, 288, 10}, ""),
                 ArtObject("trim-ceiling-door-wall-kitchen-living", {572, 342, 4, 10}, ""),
                 ArtObject("trim-ceiling-door-wall-kitchen-kitchen", {576, 342, 4, 10}, ""),
@@ -171,7 +173,8 @@ namespace rage {
                 ArtObject("trim-wall-bathroom-left-2", {396, 40, 8, 64}, ""), // full width beside the hall ceiling
                 ArtObject("trim-wall-bathroom-right-1", {648, 90, 10, 102}, ""),
                 ArtObject("trim-wall-vent-left-1", {822, 80, 10, 144}, ""),
-                ArtObject("trim-wall-vent-left-2", {822, 224, 10, 48}, ""),
+                ArtObject("trim-ceiling-vent-drop", {800, 214, 32, 10}, ""),
+                ArtObject("trim-wall-vent-left-2", {790, 224, 10, 48}, ""),
                 ArtObject("trim-wall-living-right-1", {572, 272, 4, 80}, ""),
                 ArtObject("trim-wall-kitchen-left-1", {576, 272, 4, 80}, ""),
                 // The shaft wall is vent metal down to the kitchen ceiling, kitchen wall below it.
@@ -193,25 +196,24 @@ namespace rage {
                 ArtObject("trim-corner-16", {680, 30, 10, 10}, ""),
                 ArtObject("trim-corner-17", {868, 46, 10, 10}, ""),
                 ArtObject("trim-corner-18", {868, 416, 10, 10}, ""),
-                // Floating kitchen, right to left. Counters sit low, cupboards hang high.
-                // Each gap fits a standing jump (about 35px up, 60px across).
-                Fixture("fridge", {832, 368, 32, 48}, {4, 7, 24, 41}),
-                Fixture("stove", {796, 352, 32, 32}, {5, 5, 22, 27}),
-                ArtObject("chair-front", {776, 356, 16, 32}, ""),
-                Fixture("chair", {752, 356, 16, 32}, {0, 19, 16, 13}),
-                Fixture("kitchen-table", {768, 372, 32, 16}, {0, 0, 32, 16}), // after the chairs so it is drawn in front of them
-                Fixture("dishwasher", {720, 346, 32, 32}, {4, 10, 24, 22}),
-                // High route: microwave, island cupboard, wall cupboard.
-                Fixture("microwave", {680, 324, 32, 16}, {6, 5, 20, 11}),
-                Fixture("kitchen-island", {640, 306, 32, 32}, {5, 11, 23, 21}),
-                Fixture("kitchen-cabinet", {624, 307, 16, 32}, {2, 10, 12, 22}),
+                // Staggered landings, right to left. The fridge leaves open water under the shaft.
+                Fixture("fridge", {792, 368, 32, 48}, {4, 7, 24, 41}),
+                Fixture("stove", {752, 352, 32, 32}, {5, 5, 22, 27}),
+                // The chair sits clear of the light's right edge, close enough to dodge onto.
+                Fixture("chair-front", {740, 384, 16, 32}, {0, 19, 16, 13}),
+                Fixture("kitchen-table", {700, 400, 32, 16}, {0, 0, 32, 16}),
+                Fixture("dishwasher", {672, 346, 32, 32}, {4, 10, 24, 22}),
+                // The microwave rests on a cupboard, leaving a landing after it explodes.
+                Fixture("microwave", {632, 324, 32, 16}, {6, 5, 20, 11}),
+                Fixture("kitchen-island", {624, 340, 32, 32}, {5, 11, 23, 21}),
+                Fixture("kitchen-cabinet", {600, 322, 16, 32}, {2, 10, 12, 22}),
                 // Low route under the cupboards.
                 Fixture("kitchen-sink", {640, 384, 48, 32}, {5, 11, 39, 21}), // standing on the floor (y 416)
-                Fixture("kitchen-counter", {592, 374, 32, 32}, {5, 11, 23, 21}),
-                ArtObject("toaster", {824, 406, 12, 10}, ""), // dropped in the flood, between the stove and fridge
-                Trigger("bait-kitchen-light", {800, 336, 32, 64}),
-                ArtObject("kitchen-fixture", {776, 272, 24, 6}, ""),
-                Falling("kitchen-light", {776, 272, 24, 6}, 94),
+                Fixture("kitchen-counter", {584, 374, 32, 32}, {5, 11, 23, 21}),
+                ArtObject("toaster", {844, 406, 12, 10}, ""), // the failed vent landing is electrified
+                Trigger("bait-kitchen-light", {708, 352, 32, 64}),
+                ArtObject("kitchen-fixture", {712, 272, 24, 6}, ""),
+                Falling("kitchen-light", {712, 272, 24, 6}, 138),
                 Trigger("enter-living", {552, 352, 24, 64}),
                 // The chimney is background scenery. The burning hearth blocks the floor route.
                 // 48x48 fireplace monster, just left of the last fire pillar. Its brick body is
@@ -222,7 +224,7 @@ namespace rage {
                 Hazard("fire-pillar-b", {448, 336, 12, 80}, false),
                 Hazard("fire-pillar-c", {392, 336, 12, 80}, false),
                 Fireball("fireball-0"), Fireball("fireball-1"), Fireball("fireball-2"), Fireball("fireball-3"),
-                Trigger("enter-garage", {280, 368, 8, 48}), // checkpoint is saved after the whole player crosses this gate
+                Trigger("enter-garage", {280, 368, 8, 48}),
                 ArtObject("gas-line", {240, 312, 48, 16}, ""), // pipe along the garage ceiling, ending at the wall
                 Hazard("gas", {64, 410, 204, 6}),
                 Hazard("leaking-gas", {268, 318, 14, 10}),
@@ -308,8 +310,13 @@ namespace rage {
         checkpoint = point;
         SetRespawnPoint(SafeSpawn(point));
         switch (point) {
-            case CP::Bathroom: Tell("The water's live. Up the fixtures, into the vent."); break;
-            case CP::Kitchen: Tell("Checkpoint. Down into the kitchen. Watch above you."); break;
+            case CP::Bathroom:
+                if (showerHintUnlocked)
+                    Say({.text = "Hold S, then press Space to crouch jump over the shower and onto the shelf.",
+                         .speedMultiplier = 0}, DialoguePolicy::Interrupt);
+                else Tell("The water's live. Up the fixtures, into the vent.");
+                break;
+            case CP::Kitchen: Tell("Checkpoint. Strafe left onto the fridge. Keep moving; the furniture won't hold forever."); break;
             case CP::LivingRoom:
                 Tell("Watch the grates and the fireballs. Hop onto the fireplace to get past it.");
                 break;
@@ -326,13 +333,16 @@ namespace rage {
         exitRoomRevealed = false;
         exitRevealProgress = 0;
         presses = 0;
-        fireClock = backtrackSeconds = 0;
+        fireClock = 0;
         fireballCooldown = 1.0f;
         lastFireballAt = -1;
         fireballInBurst = 0;
         fireballVolley = 0;
         Objects().Get("gas-line")->SetState("burst");
         hallLightDropsAt = kitchenLightDropsAt = 0;
+        for (auto &furniture : fragileFurniture) furniture = {.id = furniture.id};
+        furnitureDebris.Clear();
+        microwaveBlastAge = -1;
         deathQuip = nullptr;
         hasKey = garageUnlocked = exitQueued = stoodOnCar = lightDropped = roofBroken = false;
         hallEntered = ventTrapDropped = false;
@@ -357,9 +367,21 @@ namespace rage {
     void Level0::Fail(const char *source, const char *quip) { deathQuip = quip; Die(source); }
     void Level0::OnPlayerDeath()
     {
+        // Fatal physics can precede OnUpdate: save a room the player has fully entered.
+        UpdateRoomCheckpoints();
         for (const char *id : fireballIds) DeactivateObject(id);
         if (deathQuip) { Tell(deathQuip); deathQuip = nullptr; return; }
         const auto &source = GetPlayer().LastDamageSource();
+        if (source == "shower-trip") {
+            showerHintUnlocked = true;
+            Say({.text = "I forgot comp sci students were allergic to showers.\nHold S, then press Space to crouch jump over the shower.",
+                 .speedMultiplier = 0}, DialoguePolicy::Interrupt);
+            return;
+        }
+        if (source == "microwave-explosion") {
+            Tell("I think you need a new microwave.");
+            return;
+        }
         if (source.starts_with("entity-") || source == "bedroom-trip") { Tell(""); return; }
         if (source == "hall-light" || source == "kitchen-light" || source == "key-light" || source == "vent-anvil") Tell("Heads up. Too late.");
         else if (source.starts_with("water")) Tell("Yeah that was live.");
@@ -385,6 +407,9 @@ namespace rage {
 
     void Level0::UpdateEnvironment(float dt)
     {
+        furnitureDebris.Update(dt);
+        if (microwaveBlastAge >= 0) microwaveBlastAge += dt;
+        UpdateFragileFurniture(dt);
         fireClock = std::fmod(fireClock + dt, 3.6f);
         const auto burn = [&](const char *id, float start) {
             auto *fire = Objects().Get(id);
@@ -396,6 +421,85 @@ namespace rage {
         burn("fire-pillar-b", 1.25f);
         burn("fire-pillar-c", 2.0f);
         UpdateFireplace(dt);
+    }
+
+    void Level0::UpdateFragileFurniture(float dt)
+    {
+        const auto body = GetPlayer().Bounds();
+        for (auto &furniture : fragileFurniture) {
+            auto *object = Objects().Get(furniture.id);
+            const float floor = object->Bounds().y < 224 ? 192.0f : 416.0f;
+            if (furniture.falling) {
+                furniture.drop += furniture.speed * dt + 400 * dt * dt;
+                furniture.speed += 800 * dt;
+                auto bounds = object->Bounds();
+                bounds.y += furniture.drop;
+                if (bounds.y + bounds.height >= floor) {
+                    bounds.y = floor - bounds.height;
+                    furnitureDebris.Burst(bounds, {112, 69, 59, 255}, floor);
+                    furniture.falling = false;
+                }
+                continue;
+            }
+            if (!object->IsActive()) continue;
+            const auto surface = object->CollisionBounds();
+            const bool loaded = !IsDying() && phase == Phase::Exploring && GetPlayer().Grounded() &&
+                std::abs(body.y + body.height - surface.y) <= 0.5f &&
+                body.x + body.width > surface.x && body.x < surface.x + surface.width;
+            if (!loaded) {
+                object->SetState("idle");
+                continue;
+            }
+            furniture.loadSeconds += dt;
+            if (furniture.loadSeconds >= furnitureWarningSeconds) object->SetState("rattle");
+            if (furniture.loadSeconds < furnitureBreakSeconds) continue;
+            // Remove support immediately; the detached sprite continues falling without carrying the player.
+            DeactivateObject(furniture.id);
+            object->SetState("idle");
+            furniture.falling = true;
+            furniture.speed = 40;
+            furnitureDebris.Burst(object->CollisionBounds(), {112, 69, 59, 255}, floor);
+            RequestSound("light_break");
+        }
+    }
+
+    bool Level0::MicrowaveInReach() const
+    {
+        const auto *microwave = Objects().Get("microwave");
+        if (phase != Phase::Exploring || IsDying() || !microwave->IsActive() || !GetPlayer().Grounded()) return false;
+        const auto b = microwave->CollisionBounds();
+        const auto body = GetPlayer().Bounds();
+        const bool onTop = std::abs(body.y + body.height - b.y) <= 0.5f &&
+            body.x + body.width > b.x && body.x < b.x + b.width;
+        const float gap = std::max(b.x - (body.x + body.width), body.x - (b.x + b.width));
+        const bool alongside = gap >= -0.5f && gap <= 2 && body.y < b.y + b.height && body.y + body.height > b.y;
+        return onTop || alongside;
+    }
+
+    void Level0::ExplodeMicrowave()
+    {
+        microwaveBlastAge = 0;
+        ShatterObject("microwave", {191, 210, 211, 255}, 416);
+        RequestSound("fireball");
+        RequestSound("light_break");
+        if (IsInvincible()) Tell("I think you need a new microwave.");
+        else Die("microwave-explosion");
+    }
+
+    void Level0::UpdateRoomCheckpoints()
+    {
+        if (phase != Phase::Exploring) return;
+        const auto body = GetPlayer().Bounds();
+        const float right = body.x + body.width;
+        const float feet = body.y + body.height;
+        const float livingDoorway = Objects().Get("door-wall-kitchen")->Bounds().x;
+        const float garageDoorway = Objects().Get("garage-wall")->Bounds().x;
+        if (checkpoint == CP::Kitchen && right <= livingDoorway + 0.01f &&
+            body.x >= 296 && body.y >= 272 && feet <= 416.01f)
+            SetCheckpoint(CP::LivingRoom);
+        else if (checkpoint == CP::LivingRoom && right <= garageDoorway + 0.01f &&
+                 body.x >= -104 && body.y >= 312 && feet <= 416.01f)
+            SetCheckpoint(CP::Garage);
     }
 
     void Level0::UpdateFireplace(float dt)
@@ -569,28 +673,20 @@ namespace rage {
         if (VentTrapActive()) return;
         if (GetPlayer().IsDead()) return;
 
-        // This runs after physics and fatal contacts. A doorway overlap alone cannot save a checkpoint.
-        const float right = body.x + body.width;
-        const float feet = body.y + body.height;
-        if (checkpoint == CP::Kitchen && right <= Objects().Get("enter-living")->Bounds().x
-            && body.x >= 296 && body.y >= 272 && feet <= 416)
-            SetCheckpoint(CP::LivingRoom);
-        else if (checkpoint == CP::LivingRoom && right <= Objects().Get("enter-garage")->Bounds().x
-                 && body.x >= -104 && body.y >= 312 && feet <= 416)
-            SetCheckpoint(CP::Garage);
+        UpdateRoomCheckpoints();
 
-        // Allow room to line up jumps, then punish retreat into the previous section.
+        // Repositioning is allowed up to the boundary; crossing it triggers the Entity immediately.
         const bool farBack = (checkpoint == CP::Refreshed && hallEntered && body.x < 96) ||
             (checkpoint == CP::Bathroom && body.x < 344) ||
-            (checkpoint == CP::Kitchen && body.x < 752 && body.y + body.height <= 112) ||
-            (checkpoint == CP::LivingRoom && body.x > 608) ||
+            (checkpoint == CP::Kitchen && body.x < 720 && body.y + body.height <= 112) ||
+            (checkpoint == CP::LivingRoom && body.x > 648) ||
             (checkpoint == CP::Garage && body.x > 440);
-        backtrackSeconds = farBack ? backtrackSeconds + dt : 0;
-        if (backtrackSeconds >= backtrackGrace) {
+        if (farBack) {
             StartEntityScare();
             return;
         }
         if (checkpoint == CP::Garage) UpdateGarage(input);
+        if (input.interact && MicrowaveInReach()) ExplodeMicrowave();
     }
 
     std::unique_ptr<Level> MakeLevel0() { return std::make_unique<Level0>(); }

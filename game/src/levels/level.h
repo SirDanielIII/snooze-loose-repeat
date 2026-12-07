@@ -160,8 +160,10 @@ namespace rage {
         // Scripted animation supplies geometry/identity; detection and entry tracking
         // still use the shared system. Call each frame while the shape exists.
         // obstacleSensor marks a non-blocking obstacle for the debug overlay only.
+        // sensorShape optionally replaces the rectangular sensor with a convex polygon.
         bool ScriptContact(const std::string &id, Rectangle bounds, CollisionType type = CollisionType::Hazard,
-                           bool enabled = true, bool obstacleSensor = false);
+                           bool enabled = true, bool obstacleSensor = false,
+                           std::optional<SensorShape> sensorShape = std::nullopt);
         // Shared non-solid contact, immunity, cooldown, sound and knockback for all birds.
         bool HitByBird(Bird &bird, const std::string &id);
 

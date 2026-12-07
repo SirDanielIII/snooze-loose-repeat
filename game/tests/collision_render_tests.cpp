@@ -40,7 +40,28 @@ void TestCollisionDebugRendering()
                          glyphs.width == baseline.width && glyphs.height == baseline.height,
                          "Hitbox label still scales with the world camera");
     }
-    std::cout << "PASS: hitbox labels retain their canvas size at 2x and 4x camera zoom\n";
+    Collider car{.id = "car", .bounds = {100, 100, 120, 52}, .type = CollisionType::Hazard,
+                 .sensorShape = SensorShape{.vertices = {{50, 6}, {78, 6}, {110, 26}, {112, 46}, {4, 46}, {14, 34}}}};
+    scene.SetColliders({car});
+    resources.BeginFrame();
+    BeginTextureMode(target.target);
+    ClearBackground(BLACK);
+    scene.DrawDebug(resources, {.zoom = 2}, worldViewport);
+    EndTextureMode();
+    Image polygon = LoadImageFromTexture(target.target.texture);
+    ImageFlipVertical(&polygon);
+    const auto hasEdge = [&](int x, int y) {
+        for (int py = y - 2; py <= y + 2; ++py) for (int px = x - 2; px <= x + 2; ++px) {
+            const auto pixel = GetImageColor(polygon, px, py);
+            if (pixel.r > 200 && pixel.g < 100) return true;
+        }
+        return false;
+    };
+    const bool frontEdge = hasEdge(264, 240), rearEdge = hasEdge(422, 272);
+    const auto corner = GetImageColor(polygon, 208, 224);
+    UnloadImage(polygon);
+    test::Check(frontEdge && rearEdge && corner.r == 0, "Car hitbox overlay does not follow the polygon shoulders");
+    std::cout << "PASS: hitbox labels retain their canvas size at 2x and 4x camera zoom, and sensors show their polygons\n";
 }
 void TestDeathParticleRendering()
 {

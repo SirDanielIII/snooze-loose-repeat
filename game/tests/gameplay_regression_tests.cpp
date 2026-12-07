@@ -29,6 +29,39 @@ void TestOpeningCamera(float dt) {
     Check(test::Near(level.Camera().target.y, 357.5f), "Downstairs camera clamping cancelled the upward adjustment");
 }
 
+void TestTrafficCorners() {
+    for (int carIndex : {2, 3, 4}) {
+        for (bool rear : {false, true}) {
+            for (bool roofHit : {false, true}) {
+                GameConfig config;
+                auto level = CreateLevel(LevelId::Level1, config);
+                const auto bounds = level->Objects().Get("car-" + std::to_string(carIndex))->Bounds();
+                const float center = bounds.x + bounds.width / 2;
+                const float top = bounds.y + bounds.height / 2 - 26;
+                auto& player = const_cast<Player&>(level->GetPlayer());
+                // The feet overlap the old rectangular roof corners by 12px.
+                player.Reset({roofHit ? center - 10 : center + (rear ? 30 : -60), top + 12 - player.Bounds().height});
+                level->Update(0, {}, config);
+                Check(level->IsDying() == roofHit, roofHit ? "Car roof stopped causing a traffic hit" :
+                      "Level 1 still kills players overlapping a transparent car roof corner");
+                if (roofHit) Check(player.LastDamageSource().starts_with("traffic-"), "Car roof hit lost its traffic damage source");
+            }
+        }
+        for (bool rear : {false, true}) {
+            GameConfig config;
+            auto level = CreateLevel(LevelId::Level1, config);
+            const auto bounds = level->Objects().Get("car-" + std::to_string(carIndex))->Bounds();
+            const Vector2 sprite{bounds.x + bounds.width / 2 - 60, bounds.y + bounds.height / 2 - 26};
+            auto& player = const_cast<Player&>(level->GetPlayer());
+            // These body contacts fell just outside the old trapezoid.
+            player.Reset({sprite.x + (rear ? 104 : -16), sprite.y + (rear ? 32 : 36) - player.Bounds().height});
+            level->Update(0, {}, config);
+            Check(level->IsDying() && player.LastDamageSource().starts_with("traffic-"),
+                  rear ? "Car hitbox still misses the rear body" : "Car hitbox still misses the hood shoulder");
+        }
+    }
+}
+
 void TestHouseHazards(float dt) {
     GameConfig config;
     config.invincible = true;
@@ -56,8 +89,8 @@ void TestHouseBacktracking(float dt) {
     GameConfig config;
     for (const auto& [checkpoint, retreat] : std::array{
              std::pair{CP::Bathroom, Vector2{330, 160}},
-             std::pair{CP::Kitchen, Vector2{736, 48}},
-             std::pair{CP::LivingRoom, Vector2{640, 275}},
+             std::pair{CP::Kitchen, Vector2{704, 48}},
+             std::pair{CP::LivingRoom, Vector2{664, 275}},
              std::pair{CP::Garage, Vector2{444, 384}}}) {
         Level0 level;
         level.Reset(config);
@@ -65,7 +98,7 @@ void TestHouseBacktracking(float dt) {
         auto& player = const_cast<Player&>(level.GetPlayer());
         player.Reset(retreat);
         if (checkpoint == CP::Kitchen) player.ResetCrouched(retreat, 16);
-        for (int i = 0; i < static_cast<int>(0.7f / dt) && !level.IsDying(); ++i) level.Update(dt, {}, config);
+        level.Update(dt, {}, config);
         Check(level.IsDying() && player.LastDamageSource() == "entity-backtrack",
               ("Retreat missed the Entity at checkpoint " + std::to_string(static_cast<int>(checkpoint)) +
               ": " + player.LastDamageSource() + " (" + std::to_string(player.Position().x) + ", " +
@@ -78,7 +111,7 @@ void TestHouseBacktracking(float dt) {
     player.Reset({232, 160});
     level.Update(0, {}, config);
     player.Reset({80, 160});
-    for (int i = 0; i < static_cast<int>(0.7f / dt) && !level.IsDying(); ++i) level.Update(dt, {}, config);
+    level.Update(dt, {}, config);
     Check(level.IsDying() && player.LastDamageSource() == "entity-backtrack", "Returning to the bedroom missed the Entity");
 }
 
@@ -114,9 +147,14 @@ void TestChickenRetreat(float dt) {
     Check(level->Objects().IsActive("pileup-step-1"), "Chicken fixture did not finish the crash");
     for (int i = 1; i <= 5; ++i)
         Check(!level->Objects().Get("car-" + std::to_string(i))->IsVisible(), "Crash returned traffic to the road");
-    player.Reset({1750, 1436}, config);
-    level->Update(0, {}, config);
     auto* chicken = level->Objects().Get("chicken");
+    // Road progress is capped at the tunnel entrance, even when the checkpoint is beyond it.
+    const float retreatBoundary = level->Objects().Get("road-edge-wall")->Bounds().x - 320;
+    player.Reset({retreatBoundary + 1, 1436}, config);
+    for (int i = 0; i < static_cast<int>(1 / dt); ++i) level->Update(dt, {}, config);
+    Check(!chicken->IsVisible(), "Waiting short of the chicken's retreat distance triggered an attack");
+    player.Reset({retreatBoundary - 1, 1436}, config);
+    level->Update(0, {}, config);
     Check(chicken->IsVisible() && chicken->Bounds().x < player.Bounds().x, "Retreat did not launch a chicken from the left");
     const float startX = chicken->Position().x;
     config.invincible = false;
@@ -324,7 +362,7 @@ void TestHouseTrapTiming(float dt) {
     Check(!level.IsDying(), "Returning to the fireplace triggered the Entity before halfway back");
     level.TakeSoundRequests();
     player.Reset({444, 304});
-    for (int i = 0; i < static_cast<int>(0.3f / dt) && !level.IsDying(); ++i) level.Update(dt, {}, config);
+    level.Update(0, {}, config);
     Check(level.IsDying() && player.LastDamageSource() == "entity-backtrack", "Halfway retreat did not trigger the Entity");
     const auto cues = level.TakeSoundRequests();
     Check(std::ranges::count_if(cues, [](const auto& r) { return r.id == "death_entity_jumpscare"; }) == 1,
@@ -351,6 +389,7 @@ void TestHouseTrapTiming(float dt) {
 }
 
 void TestGameplayRegressions() {
+    TestTrafficCorners();
     TestPauseRestarts();
     TestCheckpointDuringScripts();
     for (const int fps : {30, 60, 144}) {

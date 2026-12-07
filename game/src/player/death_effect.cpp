@@ -11,14 +11,14 @@ namespace rage {
     DeathKind DeathEffect::FromSource(std::string_view source)
     {
         if (source.starts_with("entity-")) return DeathKind::Vanish;
-        if (source == "bedroom-trip" || source == "backtrack") return DeathKind::Trip;
+        if (source == "bedroom-trip" || source == "backtrack" || source == "shower-trip") return DeathKind::Trip;
         if (source.find("anvil") != source.npos || source.find("crush") != source.npos ||
             source.find("light") != source.npos || source.find("pipe") != source.npos) return DeathKind::Crush;
         if (source.find("gas") != source.npos || source == "side-room" || source == "garage-timeout") return DeathKind::Gas;
         if (source.find("traffic") != source.npos || source.find("car") != source.npos ||
             source.starts_with("pig-") || source.starts_with("star-") || source == "chicken-return") return DeathKind::Impact;
         if (source.find("wire") != source.npos || source.starts_with("water")) return DeathKind::Electric;
-        if (source.starts_with("fire") || source.starts_with("hearth-")) return DeathKind::Fire;
+        if (source.starts_with("fire") || source.starts_with("hearth-") || source == "microwave-explosion") return DeathKind::Fire;
         return DeathKind::Fall;
     }
 

@@ -152,6 +152,16 @@ namespace rage {
             const float right = std::min(body.x + body.width, tunnelEntranceX);
             return {left, body.y, std::max(0.0f, right - left), body.height};
         }
+        // All five car assets share a 60x26 frame drawn at native 2x scale,
+        // centred on the scripted vehicle box. Separate hood/rear shoulders
+        // cover the body more closely while leaving transparent roof corners clear.
+        const SensorShape carSensor{
+            .vertices = {{50, 6}, {78, 6}, {110, 26}, {112, 46}, {4, 46}, {14, 34}},
+            .clipX = Vector2{roadStart, tunnelEntranceX}
+        };
+        Rectangle CarSpriteBounds(Rectangle body) {
+            return {body.x + body.width / 2 - 60, body.y + body.height / 2 - 26, 120, 52};
+        }
         Vector2 SlidePoint(float t) {
             // The rider and the painted rainbow follow the same curve.
             return {slideStart.x + (slideEnd.x - slideStart.x) * t,
@@ -455,6 +465,32 @@ namespace rage {
                 DrawCircle(static_cast<int>(x), static_cast<int>(ledge.y + 9), 2.5f, dark);
                 DrawCircle(static_cast<int>(x), static_cast<int>(ledge.y + 8), 1, {204, 198, 181, 255});
             }
+        }
+
+        void DrawUtilityPoleSprite(const AssetManager& assets, const AnimationData& sprite, Rectangle ledge) {
+            // The 30x786 PNG has a 26x9 crossarm at (2, 7), a long shaft, and a 5px footing.
+            // Anchor the crossarm to the solid ledge; crop the shaft to the shared foundation.
+            constexpr Rectangle crossarm{2, 7, 26, 9};
+            constexpr float footingHeight = 5;
+            const float width = sprite.frameWidth * pixelScale;
+            const float left = ledge.x + (ledge.width - width) / 2;
+            const float bottom = ledge.y + ledge.height;
+            // Keep the native 10px footing flush with the world bottom, like the wire masts.
+            const float footingY = foundationY + 28 - footingHeight * pixelScale;
+            const float shaftHeight = footingY - bottom;
+            const float shaftTop = crossarm.y + crossarm.height;
+            const float footingTop = sprite.frameHeight - footingHeight;
+            assets.DrawFrameSlice(sprite, 0,
+                                  {0, shaftTop, static_cast<float>(sprite.frameWidth), shaftHeight / pixelScale},
+                                  {left, bottom, width, shaftHeight});
+            assets.DrawFrameSlice(sprite, 0,
+                                  {0, footingTop, static_cast<float>(sprite.frameWidth), footingHeight},
+                                  {left, footingY, width, footingHeight * pixelScale});
+            assets.DrawFrameSlice(sprite, 0,
+                                  {0, 0, static_cast<float>(sprite.frameWidth), crossarm.y},
+                                  {left, ledge.y - crossarm.y * pixelScale, width, crossarm.y * pixelScale});
+            // Only the crossarm widens for the final 100px landing; the shaft stays 20px wide.
+            assets.DrawFrameSlice(sprite, 0, crossarm, ledge);
         }
 
         // Each span terminates on ceramic insulators. A shared timber mast
@@ -1349,8 +1385,9 @@ namespace rage {
         // Cars approach from the RIGHT and move LEFT across the roadway.
         if (!crashImpact) {
             for (const auto& car : traffic) {
-                const Rectangle visibleCar = VisibleRoadCar(car.bounds);
-                if (ScriptContact("traffic-" + std::to_string(&car - traffic.data()), visibleCar, CollisionType::Hazard, visibleCar.width > 0)) {
+                const auto sprite = CarSpriteBounds(car.bounds);
+                if (ScriptContact("traffic-" + std::to_string(&car - traffic.data()), sprite,
+                                  CollisionType::Hazard, VisibleRoadCar(sprite).width > 0, false, carSensor)) {
                     Hit({car.speed * 1.6f, -360});
                     return;
                 }
@@ -1452,6 +1489,16 @@ namespace rage {
 
     void Level1::SubmitSprites(RenderQueue& queue, const Resources& resources) const {
         for (const auto& object : Objects().Objects()) {
+            if (object->Id().rfind("utility-pole-", 0) == 0 && object->IsActive() && object->IsVisible()) {
+                const auto* sprite = resources.Assets().Find(object->AssetId(), "");
+                const Rectangle ledge = object->Bounds();
+                queue.Submit(sprite ? sprite->layer : Layer::Middle, [&resources, sprite, ledge] {
+                    if (sprite && resources.Assets().HasTexture(*sprite))
+                        DrawUtilityPoleSprite(resources.Assets(), *sprite, ledge);
+                    else DrawUtilityPole(ledge);
+                });
+                continue;
+            }
             if (object->Id() == "chicken" && object->IsActive() && object->IsVisible()) {
                 if (const auto* sprite = resources.Assets().Find("chicken", "")) {
                     // Native 16px art must fill the ground-aligned box instead of floating at its centre.

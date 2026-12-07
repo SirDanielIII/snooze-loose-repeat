@@ -41,9 +41,13 @@ namespace rage {
         void DrawOverlay(const Resources &resources) const override;
         void SubmitSprites(RenderQueue &queue, const Resources &resources) const override;
         void SetCheckpoint(TutorialCheckpoint point);
+        void UpdateRoomCheckpoints();
         void Fail(const char *source, const char *quip);
         void Tell(const char *text);
         void UpdateEnvironment(float dt);
+        void UpdateFragileFurniture(float dt);
+        bool MicrowaveInReach() const;
+        void ExplodeMicrowave();
         void UpdateGarage(const InputFrame &input);
         enum class Door { None, SideExit, GarageTrap, TrapDoor };
         Door FocusedDoor() const;
@@ -56,7 +60,22 @@ namespace rage {
         static constexpr float cameraLift = 8;
         static constexpr float garageOpeningSeconds = 0.55f;
         static constexpr float entityScareSeconds = 0.65f;
-        static constexpr float backtrackGrace = 0.15f;
+        static constexpr float furnitureWarningSeconds = 0.65f;
+        static constexpr float furnitureBreakSeconds = 1.4f;
+        struct FragileFurniture {
+            const char *id;
+            float loadSeconds = 0;
+            float drop = 0;
+            float speed = 0;
+            bool falling = false;
+        };
+        std::array<FragileFurniture, 8> fragileFurniture{{
+            {"bath-shelf"}, {"vent-step"}, {"chair-front"}, {"kitchen-table"},
+            {"kitchen-island"}, {"kitchen-cabinet"}, {"kitchen-counter"}, {"kitchen-sink"}
+        }};
+        PixelDebris furnitureDebris;
+        float microwaveBlastAge = -1;
+        bool showerHintUnlocked = false;
         static constexpr std::array fireballIds{"fireball-0", "fireball-1", "fireball-2", "fireball-3"};
         Phase phase = Phase::Sleeping;
         TutorialCheckpoint checkpoint = TutorialCheckpoint::Bed;
@@ -84,7 +103,6 @@ namespace rage {
         float lastFireballAt = -1;
         int fireballInBurst = 0;
         int fireballVolley = 0;
-        float backtrackSeconds = 0;
         float hallLightDropsAt = 0;
         float kitchenLightDropsAt = 0;
         const char *deathQuip = nullptr;

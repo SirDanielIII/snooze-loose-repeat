@@ -249,14 +249,16 @@ namespace rage {
         }
     }
 
-    bool Level::ScriptContact(const std::string &id, Rectangle bounds, CollisionType type, bool enabled, bool obstacleSensor) {
+    bool Level::ScriptContact(const std::string &id, Rectangle bounds, CollisionType type, bool enabled, bool obstacleSensor,
+                              std::optional<SensorShape> sensorShape) {
         if (IsDying()) return false;
         auto previous = bounds;
         if (const auto old = scriptBounds.find(id); old != scriptBounds.end() && old->second.type != CollisionType::None)
             previous = old->second.bounds;
         scriptShapes.push_back({.id = id, .bounds = bounds, .previous = previous,
-                                .type = enabled ? type : CollisionType::None, .obstacleSensor = obstacleSensor});
-        if (!enabled || !CollisionSystem::TouchesDuringMove(scriptPlayerFrom, player.Bounds(), previous, bounds)) return false;
+                                .type = enabled ? type : CollisionType::None, .obstacleSensor = obstacleSensor,
+                                .sensorShape = std::move(sensorShape)});
+        if (!enabled || !CollisionSystem::TouchesDuringMove(scriptPlayerFrom, player.Bounds(), scriptShapes.back())) return false;
         scriptContacts.push_back({id, type});
         const bool entered = std::ranges::none_of(previousScriptContacts, [&](const auto &c) { return c.objectId == id; });
         if (entered && type == CollisionType::Hazard) {

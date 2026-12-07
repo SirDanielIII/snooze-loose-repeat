@@ -101,6 +101,41 @@ void TestMovingSolids() {
           "Moving path lost travel time at reversals");
 }
 
+void TestPolygonSensors() {
+    Collider car = Box("car", {0, 0, 120, 52}, CollisionType::Hazard);
+    car.sensorShape = SensorShape{.vertices = {{50, 6}, {76, 6}, {112, 46}, {4, 46}}};
+    const auto touches = [&](Rectangle from, Rectangle to) {
+        return CollisionSystem::TouchesDuringMove(from, to, car);
+    };
+    Check(!touches({4, 0, 30, 16}, {4, 0, 30, 16}), "Transparent front roof corner killed the player");
+    Check(!touches({98, 0, 20, 16}, {98, 0, 20, 16}), "Transparent rear roof corner killed the player");
+    Check(!touches({15, 34, 1, 1}, {15, 34, 1, 1}) &&
+          !touches({104, 28, 4, 4}, {104, 28, 4, 4}), "Old trapezoid fixture already covers the added shoulders");
+    car.sensorShape->vertices = {{50, 6}, {78, 6}, {110, 26}, {112, 46}, {4, 46}, {14, 34}};
+    Check(!touches({4, 0, 30, 16}, {4, 0, 30, 16}) &&
+          !touches({98, 0, 20, 16}, {98, 0, 20, 16}), "Tighter polygon brought back transparent roof corner hits");
+    Check(touches({15, 34, 1, 1}, {15, 34, 1, 1}), "Tighter polygon still misses the front shoulder");
+    Check(touches({104, 28, 4, 4}, {104, 28, 4, 4}), "Tighter polygon still misses the rear shoulder");
+    Check(touches({55, 0, 10, 16}, {55, 0, 10, 16}), "Solid car roof did not collide");
+    Check(touches({10, 38, 10, 8}, {10, 38, 10, 8}), "Solid lower car body did not collide");
+    Check(!touches({-100, -10, 10, 10}, {200, -10, 10, 10}), "Swept jump above the roof hit transparent pixels");
+    Check(touches({-100, 20, 10, 10}, {200, 20, 10, 10}), "Fast player tunneled through a sloped car side");
+    Check(touches({10, 0, 10, 10}, {10, 50, 10, 10}), "Descending player tunneled through a sloped car side");
+    car.previous.x = -200; car.bounds.x = 200;
+    Check(touches({0, 20, 10, 10}, {0, 20, 10, 10}), "Fast car tunneled through a stationary player");
+    CollisionSystem system;
+    system.SetColliders({car});
+    Rectangle body{0, 20, 10, 10}; Vector2 velocity{};
+    Check(Has(system.Move(body, velocity, 0.1f), "car"), "Shared movement ignored a polygon sensor");
+    car.previous.x = car.bounds.x = 0;
+    car.sensorShape->clipX = Vector2{60, 100};
+    Check(!touches({10, 35, 10, 10}, {10, 35, 10, 10}), "Hidden tunnel portion of car collided");
+    Check(touches({65, 20, 10, 10}, {65, 20, 10, 10}), "Visible portion of clipped car did not collide");
+    Check(touches({-100, 35, 10, 10}, {200, 35, 10, 10}), "Fast crossing missed the visible car between portals");
+    car.previous.x = car.bounds.x = -100;
+    Check(!touches({0, 35, 80, 10}, {0, 35, 80, 10}), "Body spanning the tunnel portal hit a fully hidden car");
+}
+
 void TestSensors() {
     CollisionSystem system;
     system.SetColliders({Box("trigger", {30, 0, 1, 100}, CollisionType::Trigger),
@@ -228,7 +263,7 @@ void TestIntegration() {
 
 }
 void TestCollisions() {
-    TestDebugObstacles(); TestSweeps(); TestMovingSolids(); TestSensors(); TestIntegration();
+    TestDebugObstacles(); TestSweeps(); TestMovingSolids(); TestPolygonSensors(); TestSensors(); TestIntegration();
     std::cout << "PASS: swept AABBs, moving solids, sensors, filters, contact IDs, damage, kill zones and frame-rate independence\n";
 }
 }

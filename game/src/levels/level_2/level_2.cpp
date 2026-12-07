@@ -32,7 +32,7 @@ namespace rage {
 
                 // LAMPPOST 1
                 {.id = "lamppost-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {120, 950}, .size = {45, 500}, .assetId = "lamppost_1"},
+                 .position = {120, 950}, .size = {46, 500}, .assetId = "lamppost_1"},
 
                 // STREET AWNINGS
                 {.id = "awning-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
