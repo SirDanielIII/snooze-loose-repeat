@@ -4,6 +4,7 @@
 #include <algorithm>
 
 namespace rage {
+    enum class SoundAction { Play, StopEffects };
     // Gameplay describes audio without depending on the playback device.
     struct SoundRequest {
         std::string id;
@@ -11,6 +12,7 @@ namespace rage {
         float fadeOutSeconds = 0; // -1: fade from the fade-in peak through the end of the clip.
         float maxSeconds = 0; // 0: use the full clip; otherwise fade and stop within this limit.
         bool fullVolume = false; // Game-over scare only: bypass row volume, sliders and mute.
+        SoundAction action = SoundAction::Play;
         bool operator==(const SoundRequest &) const = default;
     };
 

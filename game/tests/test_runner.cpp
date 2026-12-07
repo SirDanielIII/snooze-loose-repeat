@@ -2,6 +2,10 @@
 #include "engine/window/game_window.h"
 #include "test_suites.h"
 #include "test_support.h"
+#if defined(RAGE_DESKTOP_GLFW)
+#define GLFW_INCLUDE_NONE
+#include <GLFW/glfw3.h>
+#endif
 
 namespace rage {
 int RunSelfTests() {
@@ -12,6 +16,7 @@ int RunSelfTests() {
         {"config", TestConfigData}, {"UI", TestUi}, {"session", TestSessionFlow},
         {"lives", TestLives}, {"doors", TestDoorControls}, {"player", TestPlayerMovement},
         {"crouch jumps", TestCrouchJumps}, {"levels", TestLevelAuthoring},
+        {"gameplay regressions", TestGameplayRegressions},
         {"events", TestEventManager}, {"assets", TestGameData}, {"audio", TestAudioData},
         {"objects", TestObjects}, {"collisions", TestCollisions}, {"birds", TestBirds}
     };
@@ -34,6 +39,7 @@ int GameWindow::RunSmokeTest(const std::filesystem::path &captureDirectory) {
     render("collision debug rendering", TestCollisionDebugRendering);
     render("death rendering", TestDeathParticleRendering);
     render("Entity rendering", TestLevel0ScareRendering);
+    render("kitchen rendering", [&] { TestLevel0KitchenRendering(resources, captureDirectory); });
     render("bird rendering", TestBirdRendering);
     render("jump particles", TestJumpParticleRendering);
     render("lives rendering", [&] { TestLivesRendering(resources, captureDirectory); });
@@ -65,6 +71,25 @@ int GameWindow::RunSmokeTest(const std::filesystem::path &captureDirectory) {
         TestWindowResize(GetWindowHandle());
 #endif
     });
+#if defined(RAGE_DESKTOP_GLFW)
+    runner.Run("borderless fullscreen", [&] {
+        const bool previous = config.values.fullscreen;
+        config.values.fullscreen = true;
+        ApplyFullscreenPreference();
+        PollInputEvents();
+        const bool desktopWindow = glfwGetWindowMonitor(glfwGetCurrentContext()) == nullptr;
+        const bool borderless = IsWindowState(FLAG_WINDOW_UNDECORATED);
+        const bool exclusive = IsWindowFullscreen();
+        config.values.fullscreen = false;
+        ApplyFullscreenPreference();
+        PollInputEvents();
+        const bool restored = !IsWindowState(FLAG_WINDOW_UNDECORATED);
+        config.values.fullscreen = previous;
+        ApplyFullscreenPreference();
+        test::Check(desktopWindow && borderless && !exclusive && restored,
+                    "Fullscreen did not stay a switchable desktop window or restore its border");
+    });
+#endif
     // Last: this integration case temporarily writes only to its own test directory.
     runner.Run("save persistence", [&] { TestLifePersistence(); });
     return runner.Finish("Smoke tests");

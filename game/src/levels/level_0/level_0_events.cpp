@@ -28,7 +28,7 @@ namespace rage {
                 .dependencies = {"bait-" + room + "-light"}
             });
         }
-        for (const std::string id : {"hall-light", "kitchen-light", "key-light", "vent-anvil"}) Events().RegisterEvent({
+        for (const std::string id : {"hall-light", "kitchen-light", "key-light"}) Events().RegisterEvent({
             .id = id + "-shatters",
             .execute = [this, id] {
                 const auto b = Objects().Get(id)->Bounds();

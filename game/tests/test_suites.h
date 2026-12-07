@@ -15,6 +15,7 @@ namespace rage {
     void TestDoorControls();
     void TestLevelAuthoring();
     void TestLevel0();
+    void TestGameplayRegressions();
     void TestEventManager();
     void TestGameData();
     void TestAudioData();
@@ -29,6 +30,7 @@ namespace rage {
     void TestCollisionDebugRendering();
     void TestDeathParticleRendering();
     void TestLevel0ScareRendering();
+    void TestLevel0KitchenRendering(Resources &resources, const std::filesystem::path &captures);
     void TestBirdRendering();
     void TestJumpParticleRendering();
     void TestSignRendering(Resources &resources, const std::filesystem::path &captures);

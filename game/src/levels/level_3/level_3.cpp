@@ -51,10 +51,10 @@ namespace rage {
                 {.id = "checkpoint-1", .type = ObjectType::Trigger, .collision = CollisionType::Trigger, .position = {1515, 606}, .size = {40, 44}},
                 {.id = "spikes-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {1708, 580}, .size = {1684, 70}}, // thumbtacks; ends at the lecture hall wall
                 {.id = "book-5", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {1655, 560}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
-                {.id = "drop-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
-                {.id = "drop-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
-                {.id = "drop-3", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
-                {.id = "drop-4", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 690}, .falls = true, .assetId = "anvil", .active = false},
+                {.id = "drop-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 650}, .falls = true, .assetId = "anvil", .active = false},
+                {.id = "drop-2", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 650}, .falls = true, .assetId = "anvil", .active = false},
+                {.id = "drop-3", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 650}, .falls = true, .assetId = "anvil", .active = false},
+                {.id = "drop-4", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {0, -40}, .size = {40, 40}, .velocity = {0, 380}, .range = {0, 650}, .falls = true, .assetId = "anvil", .active = false},
                 {.id = "bird-1", .type = ObjectType::Static, .collision = CollisionType::None, .position = {1935, 580}, .size = {38, 22}, .active = false},
                 {.id = "bird-2", .type = ObjectType::Static, .collision = CollisionType::None, .position = {1933, 389}, .size = {38, 22}, .active = false},
                 {.id = "bird-3", .type = ObjectType::Static, .collision = CollisionType::None, .position = {2115, 440}, .size = {38, 22}, .active = false},
@@ -95,14 +95,6 @@ namespace rage {
         return definition;
     }
 
-    Level3::Level3() : Level(Level3Definition()) {
-        for (auto &event : CreateEvents()) {
-            Events().RegisterEvent(std::move(event));
-        }
-        SetUpStandIns();
-    }
-
-
     namespace {
         constexpr float entityWidth = 100.0f;
         constexpr float entityHeight = 130.0f;
@@ -119,7 +111,6 @@ namespace rage {
         constexpr float fallInterval = 1.1;
         constexpr float fallWarning = 0.8f;
         constexpr float fallObjectSize = 40.0f;
-        constexpr float fallDuration = 610.0f / 700.0f;
         constexpr int fallPoolSize = 3;
         constexpr float firstFallX = 430.0f;
         constexpr float lastFallX = 1450.0f;
@@ -135,9 +126,6 @@ namespace rage {
         std::string DropId(int i) { return "drop-" + std::to_string(i + 1); }
 
         constexpr int birdCount = 3;
-        constexpr int birdMinSpeed = 170;
-        constexpr int birdMaxSpeed = 230;
-        constexpr int birdWobble = 15;
         constexpr float birdStartAhead = 650.0f;
         const std::vector<Vector2> birdPaths[birdCount] = {
             // bird-1: up from the bottom left, along the ceiling, loop at the top right
@@ -154,7 +142,19 @@ namespace rage {
         std::string BirdId(int i) { return "bird-" + std::to_string(i + 1); }
     }
 
+    Level3::Level3() : Level(Level3Definition()), birds{
+        Bird(PathFlight{birdPaths[0]}),
+        Bird(PathFlight{birdPaths[1]}),
+        Bird(PathFlight{birdPaths[2]})
+    } {
+        for (auto &event : CreateEvents()) {
+            Events().RegisterEvent(std::move(event));
+        }
+        SetUpStandIns();
+    }
+
     void Level3::OnReset() {
+        anvilRestSeconds.clear();
         entityPosition = entityStart;
         entityTarget = entityPillarSpot;
         bookTimers.fill(0.0f);
@@ -179,12 +179,37 @@ namespace rage {
         secondsSinceBirdPush = 999.0f;
     }
 
+    void Level3::OnPlayerDeath() {
+        if (secondsSinceBirdPush < 2.0f) birdKilledYou = true;
+        ++deaths;
+        secondsSinceDeath = 0.0f;
+    }
+
+    void Level3::OnRespawn() {
+        anvilRestSeconds.clear();
+        if (ending) {
+            Restart();
+            return;
+        }
+        ResetBooks();
+        ResetFallingObjects();
+        ResetDroppingAnvils();
+        ResetBirds();
+        Level::OnRespawn();
+    }
+
     // Runs every frame.
     void Level3::OnUpdate(float dt, const InputFrame &input) {
         quietSeconds = CanSay() ? quietSeconds + dt : 0.0f;
         secondsSinceBookFell += dt;
         secondsSinceDeath += dt;
         secondsSinceBirdPush += dt;
+        UpdateAnvilFades(dt);
+        const auto body = GetPlayer().Bounds();
+        const auto pillar = Objects().Get("pillar-1")->Bounds();
+        if (GetPlayer().Grounded() && std::abs(body.y + body.height - pillar.y) < 2
+            && body.x < pillar.x + pillar.width && body.x + body.width > pillar.x)
+            DropPunishmentAnvil("I don't think you're supposed to be there.");
         UpdateBooks(dt);
         UpdateFallingObjects(dt);
         UpdateDroppingAnvils(dt);
@@ -373,20 +398,14 @@ namespace rage {
 
     // Phase 1 anvils.
     void Level3::UpdateFallingObjects(float dt) {
-        for (int i = 0; i < fallPoolSize; ++i) {
-            if (fallAge[i] < 0.0f) continue;
-            fallAge[i] += dt;
-            if (fallAge[i] >= fallDuration + 0.15f) {
-                if (GameObject *object = Objects().Get(FallId(i))) object->SetActive(false);
-                fallAge[i] = -1.0f;
-            }
-        }
         if (GetPlayer().Position().x >= phase1End) return;
         fallTimer += dt;
         if (fallTimer < fallInterval) return;
         fallTimer -= fallInterval;
         const int slot = fallIndex % fallPoolSize;
         if (GameObject *object = Objects().Get(FallId(slot))) {
+            if (object->IsActive()) return;
+            anvilRestSeconds.erase(object->Id());
             object->Reset();
             // The first anvil always falls in the same spot, the rest fall
             // in a random spot near you that isn't above a table, chair, book or the pillar.
@@ -402,7 +421,6 @@ namespace rage {
             object->SetPosition({x - fallObjectSize / 2, object->Position().y});
             object->SetActive(true);
             StartObjectFall(FallId(slot));
-            fallAge[slot] = 0.0f;
         }
         ++fallIndex;
     }
@@ -410,7 +428,6 @@ namespace rage {
     void Level3::ResetFallingObjects() {
         fallTimer = 0.0f;
         fallIndex = 0;
-        fallAge.fill(-1.0f);
         for (int i = 0; i < fallPoolSize; ++i) {
             if (GameObject *object = Objects().Get(FallId(i))) object->Reset();
         }
@@ -435,6 +452,7 @@ namespace rage {
                 const int slot = dropNext;
                 dropNext = (dropNext + 1) % dropPoolSize;
                 if (GameObject *anvil = Objects().Get(DropId(slot))) {
+                    anvilRestSeconds.erase(anvil->Id());
                     anvil->Reset();
                     anvil->SetPosition({playerX - 20, playerTop - 420});
                     anvil->SetActive(true);
@@ -447,6 +465,7 @@ namespace rage {
         for (int i = 0; i < dropPoolSize; ++i) {
             GameObject *anvil = Objects().Get(DropId(i));
             if (!anvil || !anvil->IsActive()) continue;
+            if (anvil->State() == "land") continue;
             Vector2 position = anvil->Position();
             const float centre = position.x + 20;
 
@@ -461,7 +480,16 @@ namespace rage {
                 position.x += dropTargetX[i] > centre ? step : -step;
                 anvil->SetPosition(position);
             }
-            if (position.y >= 640) anvil->SetActive(false);
+        }
+    }
+
+    void Level3::UpdateAnvilFades(float dt) {
+        for (const auto& object : Objects().Objects()) {
+            if (object->AssetId() != "anvil" || !object->IsActive() || object->State() != "land") continue;
+            auto& rest = anvilRestSeconds[object->Id()];
+            rest += dt;
+            object->SetOpacity(std::clamp(1 - (rest - 1) / 0.65f, 0.0f, 1.0f));
+            if (rest >= 1.65f) object->SetActive(false);
         }
     }
 
@@ -484,37 +512,15 @@ namespace rage {
         const float playerX = player.x + player.width / 2;
         for (int i = 0; i < birdCount; ++i) {
 
-            if (!birdFlying[i] && bookTimers[birdWakeBook[i] - 1] > 0.0f) {
-                birdFlying[i] = true;
-                birdPosition[i] = {playerX + birdStartAhead, birdPaths[i][0].y};
-                AimBird(i, 0);
+            auto &bird = birds[i];
+            if (!bird.IsActive() && bookTimers[birdWakeBook[i] - 1] > 0.0f) {
+                bird.Wake({playerX + birdStartAhead, birdPaths[i][0].y});
                 ActivateObject(BirdId(i));
             }
-            if (!birdFlying[i]) continue;
-
-            const Vector2 target = birdTarget[i];
-            const float dx = target.x - birdPosition[i].x;
-            const float dy = target.y - birdPosition[i].y;
-            const float distance = std::hypot(dx, dy);
-            const float step = birdSpeedNow[i] * dt;
-            if (dx != 0.0f) birdFacingRight[i] = dx > 0.0f;
-            if (distance <= step) {
-                birdPosition[i] = target;
-                AimBird(i, (birdNextPoint[i] + 1) % static_cast<int>(birdPaths[i].size()));
-            } else {
-                birdPosition[i].x += dx / distance * step;
-                birdPosition[i].y += dy / distance * step;
-            }
-
-
-            const Rectangle box = {birdPosition[i].x - 19, birdPosition[i].y - 11, 38, 22};
-            PlaceObject(BirdId(i), box);
-
-
-            if (ScriptContact(BirdId(i) + "-hit", box, CollisionType::Trigger, true, true)) {
-                RequestSound("goose_honk");
-                const float direction = playerX < birdPosition[i].x ? -1.0f : 1.0f;
-                MutablePlayer().ApplyKnockback({direction * 320.0f, -180.0f});
+            if (!bird.IsActive()) continue;
+            bird.Update(dt, ElapsedSeconds(), player);
+            PlaceObject(BirdId(i), bird.Bounds());
+            if (HitByBird(bird, BirdId(i) + "-hit")) {
                 birdHasPushed = true;
                 secondsSinceBirdPush = 0.0f;
             }
@@ -525,43 +531,18 @@ namespace rage {
     void Level3::SubmitSprites(RenderQueue &queue, const Resources &resources) const {
         Level::SubmitSprites(queue, resources);
 
-        const AnimationData *animation = resources.Assets().Find("bird", "fly");
-        const float seconds = ElapsedSeconds();
-        for (int i = 0; i < birdCount; ++i) {
-            if (!birdFlying[i]) continue;
-            const Rectangle box = {birdPosition[i].x - 19, birdPosition[i].y - 11, 38, 22};
-            const bool facingRight = birdFacingRight[i];
-            const auto birdDrawing = [seconds, facingRight](Rectangle target, bool) {
-                art::Bird(target, facingRight, seconds);
-            };
-            if (!animation) {
-                queue.Submit(Layer::Middle, [box, birdDrawing] { birdDrawing(box, false); });
-                continue;
-            }
-            const int frame = animation->IsAnimated() ? static_cast<int>(seconds * animation->fps) % animation->frames : 0;
-            const Vector2 middle = {box.x + box.width / 2, box.y + box.height / 2};
-            queue.Submit(resources.Assets(), *animation, frame, middle, facingRight ? Facing::Right : Facing::Left, birdDrawing);
-        }
+        for (const auto &bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
     }
 
     bool Level3::BirdOnScreen(int i) const {
-        if (!birdFlying[i]) return false;
+        if (!birds[i].IsActive()) return false;
         const float playerX = GetPlayer().Bounds().x + GetPlayer().Bounds().width / 2;
-        return std::abs(birdPosition[i].x - playerX) < 350.0f;
-    }
-
-
-    // Picks the bird's next point, a little off at random.
-    void Level3::AimBird(int i, int point) {
-        birdNextPoint[i] = point;
-        birdTarget[i] = {birdPaths[i][point].x + GetRandomValue(-birdWobble, birdWobble),
-                         birdPaths[i][point].y + GetRandomValue(-birdWobble, birdWobble)};
-        birdSpeedNow[i] = static_cast<float>(GetRandomValue(birdMinSpeed, birdMaxSpeed));
+        return std::abs(birds[i].Bounds().x + birds[i].Bounds().width / 2 - playerX) < 350.0f;
     }
 
     void Level3::ResetBirds() {
         for (int i = 0; i < birdCount; ++i) {
-            birdFlying[i] = false;
+            birds[i].Reset();
             if (GameObject *bird = Objects().Get(BirdId(i))) {
                 bird->Reset();
                 bird->SetActive(false);

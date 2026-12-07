@@ -54,6 +54,9 @@ namespace rage {
         bool preferencesPending = false;
         bool gameSavePending = false;
         bool restoreMaximized = false;
+        bool fullscreenApplied = false;
+        Vector2 windowedPosition{};
+        Vector2 windowedSize{};
     };
 
     int RunSelfTests();

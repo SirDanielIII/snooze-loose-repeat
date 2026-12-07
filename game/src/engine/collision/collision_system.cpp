@@ -49,6 +49,64 @@ namespace rage {
             if (std::ranges::none_of(result.contacts, [&](const auto &v) { return v.objectId == c.id; }))
                 result.contacts.push_back({c.id, c.type, normal});
         }
+        Rectangle Interpolate(Rectangle from, Rectangle to, float t) {
+            return {std::lerp(from.x, to.x, t), std::lerp(from.y, to.y, t),
+                    std::lerp(from.width, to.width, t), std::lerp(from.height, to.height, t)};
+        }
+        bool SweepSensor(Rectangle from, Rectangle to, const SensorShape &shape, Rectangle previous, Rectangle bounds) {
+            float enter = 0, leave = 1;
+            // Keep the time interval in which every separating axis overlaps.
+            // Projecting both endpoints also handles a body changing stance.
+            const auto overlap = [&](float startGap, float endGap) {
+                if (startGap <= 0 && endGap <= 0) return false;
+                if (startGap <= 0) enter = std::max(enter, startGap / (startGap - endGap));
+                if (endGap <= 0) leave = std::min(leave, startGap / (startGap - endGap));
+                return enter <= leave;
+            };
+            const auto axisOverlaps = [&](Vector2 axis) {
+                if (axis.x == 0 && axis.y == 0) return true;
+                float low = std::numeric_limits<float>::infinity(), high = -low;
+                for (auto p : shape.vertices) {
+                    const float projection = p.x * axis.x + p.y * axis.y;
+                    low = std::min(low, projection); high = std::max(high, projection);
+                }
+                const auto projectBody = [&](Rectangle b) {
+                    const float origin = b.x * axis.x + b.y * axis.y;
+                    return Vector2{origin + std::min(0.0f, b.width * axis.x) + std::min(0.0f, b.height * axis.y),
+                                   origin + std::max(0.0f, b.width * axis.x) + std::max(0.0f, b.height * axis.y)};
+                };
+                const auto a = projectBody(from), b = projectBody(to);
+                const float start = previous.x * axis.x + previous.y * axis.y;
+                const float end = bounds.x * axis.x + bounds.y * axis.y;
+                return overlap(a.y - low - start, b.y - low - end) &&
+                       overlap(high + start - a.x, high + end - b.x);
+            };
+            if (!axisOverlaps({1, 0}) || !axisOverlaps({0, 1})) return false;
+            for (std::size_t i = 0; i < shape.vertices.size(); ++i) {
+                const auto a = shape.vertices[i], b = shape.vertices[(i + 1) % shape.vertices.size()];
+                if (!axisOverlaps({a.y - b.y, b.x - a.x})) return false;
+            }
+            return true;
+        }
+        std::vector<Vector2> SensorOutline(const Collider &c) {
+            std::vector<Vector2> points;
+            for (auto p : c.sensorShape->vertices) points.push_back({c.bounds.x + p.x, c.bounds.y + p.y});
+            if (const auto clip = c.sensorShape->clipX) {
+                for (int side = 0; side < 2; ++side) {
+                    const float edge = side == 0 ? clip->x : clip->y;
+                    const auto inside = [&](Vector2 p) { return side == 0 ? p.x >= edge : p.x <= edge; };
+                    std::vector<Vector2> clipped;
+                    for (std::size_t i = 0; i < points.size(); ++i) {
+                        const auto a = points[i], b = points[(i + 1) % points.size()];
+                        if (inside(a)) clipped.push_back(a);
+                        if (inside(a) != inside(b))
+                            clipped.push_back({edge, std::lerp(a.y, b.y, (edge - a.x) / (b.x - a.x))});
+                    }
+                    points = std::move(clipped);
+                }
+            }
+            return points;
+        }
     }
 
     bool CollisionSystem::Overlaps(Rectangle a, Rectangle b) { return CheckCollisionRecs(a, b); }
@@ -57,6 +115,40 @@ namespace rage {
         return Overlaps(from, otherFrom) || Overlaps(to, otherTo) ||
             Sweep(from, otherFrom, {to.x - from.x - otherTo.x + otherFrom.x,
                                     to.y - from.y - otherTo.y + otherFrom.y}).time <= 1;
+    }
+
+    bool CollisionSystem::TouchesDuringMove(Rectangle from, Rectangle to, const Collider &sensor) {
+        if (!sensor.sensorShape) return TouchesDuringMove(from, to, sensor.previous, sensor.bounds);
+        const auto &shape = *sensor.sensorShape;
+        if (shape.vertices.size() < 3) return false;
+        if (!shape.clipX) return SweepSensor(from, to, shape, sensor.previous, sensor.bounds);
+        // Intersect the moving body with the visible roadway. Splitting where
+        // either side crosses a portal makes each clipped segment linear, so
+        // hidden car portions cannot hit through a tunnel even during a sweep.
+        std::vector<float> times{0, 1};
+        for (float edge : {shape.clipX->x, shape.clipX->y}) {
+            for (bool right : {false, true}) {
+                const float start = from.x + (right ? from.width : 0);
+                const float end = to.x + (right ? to.width : 0);
+                if (start == end) continue;
+                const float t = (edge - start) / (end - start);
+                if (t > 0 && t < 1) times.push_back(t);
+            }
+        }
+        std::ranges::sort(times);
+        const auto clipBody = [&](Rectangle b) {
+            const float left = std::clamp(b.x, shape.clipX->x, shape.clipX->y);
+            const float right = std::clamp(b.x + b.width, shape.clipX->x, shape.clipX->y);
+            return Rectangle{left, b.y, right - left, b.height};
+        };
+        for (std::size_t i = 1; i < times.size(); ++i) {
+            if (times[i] == times[i - 1]) continue;
+            const auto a = clipBody(Interpolate(from, to, times[i - 1]));
+            const auto b = clipBody(Interpolate(from, to, times[i]));
+            if (a.width <= 0 && b.width <= 0) continue;
+            if (SweepSensor(a, b, shape, At(sensor, times[i - 1]), At(sensor, times[i]))) return true;
+        }
+        return false;
     }
 
     void CollisionSystem::SetStaticScene(std::span<const Rectangle> solids, Rectangle world,
@@ -157,8 +249,12 @@ namespace rage {
             next.y += delta.y * fraction;
             const float nextTime = time + (1 - time) * fraction;
             for (const auto &c : colliders) {
-                if (eligible(c) && (c.type == CollisionType::Hazard || c.type == CollisionType::Trigger) &&
-                    TouchesDuringMove(body, next, At(c, time), At(c, nextTime))) Add(result, c);
+                if (!eligible(c) || (c.type != CollisionType::Hazard && c.type != CollisionType::Trigger)) continue;
+                if (c.sensorShape) {
+                    auto sensor = c;
+                    sensor.previous = At(c, time); sensor.bounds = At(c, nextTime);
+                    if (TouchesDuringMove(body, next, sensor)) Add(result, c);
+                } else if (TouchesDuringMove(body, next, At(c, time), At(c, nextTime))) Add(result, c);
             }
             body = next;
             time = nextTime;
@@ -210,12 +306,28 @@ namespace rage {
         std::vector<Shape> visible;
         for (const auto &c : colliders) {
             if (!c.IsDebugObstacle()) continue;
-            const auto top = GetWorldToScreen2D({c.bounds.x, c.bounds.y}, camera);
-            const Rectangle screen{top.x, top.y, c.bounds.width * camera.zoom, c.bounds.height * camera.zoom};
+            std::vector<Vector2> outline;
+            auto bounds = c.bounds;
+            if (c.sensorShape) {
+                if (c.sensorShape->vertices.size() < 3) continue;
+                outline = SensorOutline(c);
+                if (outline.empty()) continue;
+                float left = outline.front().x, right = left, top = outline.front().y, bottom = top;
+                for (auto p : outline) {
+                    left = std::min(left, p.x); right = std::max(right, p.x);
+                    top = std::min(top, p.y); bottom = std::max(bottom, p.y);
+                }
+                bounds = {left, top, right - left, bottom - top};
+            }
+            const auto top = GetWorldToScreen2D({bounds.x, bounds.y}, camera);
+            const Rectangle screen{top.x, top.y, bounds.width * camera.zoom, bounds.height * camera.zoom};
             if (!CheckCollisionRecs(screen, viewport)) continue;
             const Color color = c.type == CollisionType::Hazard ? RED : c.type == CollisionType::Trigger ? YELLOW :
                                 c.type == CollisionType::OneWay ? SKYBLUE : GREEN;
-            DrawRectangleLinesEx(screen, 1, color);
+            if (outline.empty()) DrawRectangleLinesEx(screen, 1, color);
+            else for (std::size_t i = 0; i < outline.size(); ++i)
+                DrawLineEx(GetWorldToScreen2D(outline[i], camera),
+                           GetWorldToScreen2D(outline[(i + 1) % outline.size()], camera), 1, color);
             visible.push_back({&c, screen, color});
         }
         // Give small gameplay objects space before naming large room boundaries.

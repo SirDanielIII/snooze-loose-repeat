@@ -20,6 +20,7 @@
 #include <memory>
 
 namespace rage {
+    class Bird;
     // Game Data Asset ID for the player. Its animations are <name>_idle, _walk, _jump and _fall
     // (e.g. player_walk); see docs/ART_ASSETS.md.
     inline constexpr const char *playerAssetId = "player_character";
@@ -98,6 +99,7 @@ namespace rage {
         virtual ~Level() = default;
 
         void Reset(const GameConfig &config);
+        void RestartCheckpoint();
 
         void Update(float dt, const InputFrame &input, const GameConfig &config);
 
@@ -141,9 +143,14 @@ namespace rage {
         void Restart();
         void SetRespawnPoint(Vector2 point) { respawnPoint = point; }
         virtual bool SimulatePlayer() const { return true; }
+        bool IsInvincible() const { return invincible; }
+        void FacePlayer(Facing direction) { playerFacing = direction; }
+        void DropPunishmentAnvil(std::string message = {});
+        virtual bool TrackIdle() const { return SimulatePlayer(); }
         virtual GameConfig PlayerTuning(const GameConfig &config) const { return config; }
         virtual InputFrame PlayerControls(const InputFrame &input) const { return input; }
         virtual Rectangle CameraRegion() const { return definition.world; }
+        virtual Vector2 CameraFocus() const;
         virtual bool ShowPlayer() const { return true; }
         void Die(std::string source, Vector2 impulse = {});
         virtual void OnPlayerDeath() {}
@@ -153,8 +160,12 @@ namespace rage {
         // Scripted animation supplies geometry/identity; detection and entry tracking
         // still use the shared system. Call each frame while the shape exists.
         // obstacleSensor marks a non-blocking obstacle for the debug overlay only.
+        // sensorShape optionally replaces the rectangular sensor with a convex polygon.
         bool ScriptContact(const std::string &id, Rectangle bounds, CollisionType type = CollisionType::Hazard,
-                           bool enabled = true, bool obstacleSensor = false);
+                           bool enabled = true, bool obstacleSensor = false,
+                           std::optional<SensorShape> sensorShape = std::nullopt);
+        // Shared non-solid contact, immunity, cooldown, sound and knockback for all birds.
+        bool HitByBird(Bird &bird, const std::string &id);
 
         EventManager &Events() { return events; }
         Player &MutablePlayer() { return player; }
@@ -223,6 +234,7 @@ namespace rage {
 
     private:
         void UpdateCamera();
+        void UpdatePunishment(float dt, const InputFrame &input);
         void PublishObjectCompletions();
         void BeginDeath(Vector2 impulse = {});
         bool CheckHazardsAndTriggers();
@@ -232,7 +244,7 @@ namespace rage {
         bool ApplyDialogueSpeed();
         void PublishDialogueMilestones(DialogueRevealMethod method);
 
-        void UpdatePlayerAnimation(float dt);
+        void UpdatePlayerAnimation(float dt, const InputFrame &input);
 
         // Consumes takeoff cues and tracks landings, damage and walking distance.
         void UpdatePlayerSounds(float dt);
@@ -246,6 +258,7 @@ namespace rage {
         std::uint64_t deathCount = 0; // Never cleared by respawns or restarts.
         PixelDebris debris;
         std::string crushingObject;
+        bool crushingAnvil = false;
         Vector2 deathPosition{};
         Vector2 crushingObjectPosition{};
         mutable RenderQueue renderQueue; // Flush empties jobs but retains per-layer storage.
@@ -258,6 +271,9 @@ namespace rage {
         float dialogueDelay = 0;
         float preferredTextSpeed = 40;
         float elapsedSeconds = 0;
+        float inactivitySeconds = 0;
+        float punishmentRestSeconds = 0;
+        std::string punishmentMessage;
         bool invincible = false; // debug.invincible, copied from the config each update
         Animator playerAnimator;
         Facing playerFacing = Facing::Right;

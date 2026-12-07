@@ -50,14 +50,14 @@ namespace rage {
                     return {"RESET PROGRESS?",
                         "Your lives will reset and levels 1-3 will lock again. Your settings will be kept.",
                         "RESET", ActionKind::ConfirmReset};
-                case ConfirmKind::LeaveRun:
-                    return {"LEAVE CURRENT RUN?",
-                        "Your current run and checkpoints will be lost! Spent lives will not be restored.",
-                        "LEAVE RUN", ActionKind::ConfirmLeaveRun};
                 case ConfirmKind::MainMenu:
                     return {"RETURN TO MAIN MENU?",
                         "Your current run and checkpoints will be lost! Spent lives will not be restored.",
                         "MAIN MENU", ActionKind::ConfirmMainMenu};
+                case ConfirmKind::RestartLevel:
+                    return {"RESTART LEVEL?",
+                        "Restart from the beginning of this level. Previously lost lives will not be restored.",
+                        "RESTART", ActionKind::ConfirmRestartLevel};
             }
             return {};
         }
@@ -211,9 +211,9 @@ namespace rage {
     std::vector<MenuItem> PauseMenuItems() {
         return {
             Button{"RESUME", {ActionKind::Resume}, {84, 252, 630, 70}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 28, theme::menuPlay},
-            Button{"RESTART", {ActionKind::Restart}, {84, 346, 630, 70}, theme::panel, ButtonStyle::Filled, false, 28, theme::menuAudio},
-            Button{"SETTINGS", {ActionKind::OpenSettings}, {84, 440, 630, 70}, theme::panel, ButtonStyle::Filled, false, 28, theme::menuDisplay},
-            Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {84, 534, 630, 70}, theme::panel, ButtonStyle::Filled, false, 28, theme::menuLevels},
+            Button{"RESTART CHECKPOINT", {ActionKind::RestartCheckpoint}, {84, 346, 630, 70}, theme::panel, ButtonStyle::Filled, false, 28, theme::menuAudio},
+            Button{"RESTART LEVEL", {ActionKind::RestartLevel}, {84, 440, 630, 70}, theme::panel, ButtonStyle::Filled, false, 28, theme::menuLevels},
+            Button{"SETTINGS", {ActionKind::OpenSettings}, {84, 534, 630, 70}, theme::panel, ButtonStyle::Filled, false, 28, theme::menuDisplay},
             Button{"MAIN MENU", {ActionKind::MainMenu}, {84, 628, 630, 70}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 28, theme::danger}
         };
     }
@@ -282,7 +282,7 @@ namespace rage {
             row("PAUSE", {"ESC", "P"});
             row("SKIP DIALOGUE", {"ENTER"});
             row("REPLAY DIALOGUE", {"T"});
-            row("RESET PLAYER", {"R"});
+            row("INTERACT", {"E"});
             row("MENU NAV", {"W", "S", "UP", "DOWN", "TAB"});
             row("MENU CONFIRM", {"ENTER"});
             row("MENU BACK", {"ESC", "BKSP"});

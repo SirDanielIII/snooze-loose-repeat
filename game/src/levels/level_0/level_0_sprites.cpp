@@ -37,6 +37,21 @@ namespace rage {
             return h * 0x5bd1e995u;
         }
 
+        void DrawGasVapor(Rectangle bounds, float time, bool floorGas)
+        {
+            const float height = std::max(24.0f, bounds.height);
+            for (int i = 0; i < 42; ++i) {
+                const float age = std::fmod(time * 0.45f + (Hash(i, 3) % 1000) / 1000.0f, 1.0f);
+                const float x = bounds.x + (Hash(i, 9) % 1000) / 1000.0f * bounds.width;
+                const float y = bounds.y + bounds.height - age * height;
+                const float size = 2 + (Hash(i, 13) % 4);
+                if (floorGas && ((x + size > 64 && x < 136) || (x + size > 152 && x < 224)
+                                 || (x + size > 232 && x < 264))) continue;
+                const Color color = Fade(Color{164, 193, 100, 255}, (1 - age) * 0.55f);
+                DrawRectangleRec({std::round(x + std::sin(time * 1.5f + i) * 2), std::round(y), size, size}, color);
+            }
+        }
+
         void DrawWater(const AssetManager &assets, const AnimationData &water, WaterStrip s, float floorY, float time)
         {
             const float tw = static_cast<float>(water.frameWidth), th = static_cast<float>(water.frameHeight);
@@ -107,7 +122,7 @@ namespace rage {
             {"trim-corner-1", "dark_stone_ceiling"}, {"trim-corner-2", "trim_floor_exit"}, {"trim-corner-5", "popcorn_ceiling"},
             {"trim-corner-6", "trim_floor_bedroom"}, {"trim-corner-12", "smooth_ceiling"}, {"trim-corner-15", "trim_floor_bathroom"},
             {"trim-corner-16", "vent_ceiling"}, {"trim-corner-17", "vent_ceiling"}, {"trim-corner-18", "trim_floor_kitchen"},
-            {"kitchen-counter", "counter"}, {"kitchen-table", "table"}, {"chair", "kitchen_chair"},
+            {"kitchen-counter", "counter"}, {"kitchen-table", "table"},
             {"chair-front", "kitchen_chair_front"},
             {"kitchen-island", "island"}, {"microwave", "microwave"},
             {"kitchen-sink", "kitchen_sink"}, {"stove", "stove"}, {"fridge", "fridge"}, {"toaster", "toaster"}, {"vent-anvil", "anvil"},
@@ -132,14 +147,25 @@ namespace rage {
                     const float lead = start - fireClock; // seconds until it lights
                     int frame = 0;
                     if (object->IsActive()) frame = 4;
-                    else if (checkpoint == TutorialCheckpoint::LivingRoom && lead > 0 && lead <= 0.4f)
+                    else if (lead > 0 && lead <= 0.4f)
                         frame = lead > 0.15f ? 1 : lead > 0.075f ? 2 : 3;
                     const auto b = object->Bounds();
                     queue.SubmitFitted(assets, *flame, frame, {b.x + b.width / 2 - 16, b.y, 32, 80}, Facing::None, Camera().zoom);
                     continue;
                 }
             }
-            if (!object->IsActive() || !object->IsVisible()) continue;
+            // Detached furniture keeps its existing art while its collider is disabled.
+            const auto furniture = std::find_if(fragileFurniture.begin(), fragileFurniture.end(), [&](const auto &entry) {
+                return entry.id == std::string_view(object->Id());
+            });
+            const bool falling = furniture != fragileFurniture.end() && furniture->falling;
+            const bool active = object->IsActive();
+            if ((!active && !falling) || !object->IsVisible()) continue;
+            if (object->Id() == "gas" || object->Id() == "side-gas" || object->Id() == "garage-door-gas") {
+                queue.Submit(Layer::Foreground, [bounds = object->Bounds(), time = ElapsedSeconds(), floorGas = object->Id() == "gas"] {
+                    DrawGasVapor(bounds, time, floorGas);
+                });
+            }
             // Water: the hall leak runs into the bathroom water; both share one tile grid.
             if (const auto *water = assets.Find("house_water", "")) {
                 const auto &id = object->Id();
@@ -182,8 +208,9 @@ namespace rage {
                 if (const auto *room = assets.Find("trim_floor_" + object->Id().substr(11), "")) animation = room;
             if (!animation) animation = assets.Find(object->AssetId(), "");
             auto bounds = object->Bounds();
-            // Loose lights shake before they drop.
-            if (object->State() == "rattle") bounds.x += static_cast<int>(ElapsedSeconds() * 20) % 2;
+            if (falling) bounds.y += furniture->drop;
+            // Furniture only rattles under load; detached pieces keep a steady falling pose.
+            if (!falling && object->State() == "rattle") bounds.x += static_cast<int>(ElapsedSeconds() * 20) % 2;
             if (animation && object->Id().rfind("trim-", 0) == 0) {
                 // Trim sprites are small tiles repeated left to right (top to bottom on walls) at
                 // full size; the last copy is cut off on its right (bottom) side. Thin edges show
@@ -229,7 +256,25 @@ namespace rage {
                 }
                 queue.SubmitFitted(assets, *animation, frame, bounds, Facing::None, Camera().zoom);
             }
+            else if (falling) queue.Submit(Layer::Middle, [bounds] { Slats(bounds, wood); });
             else object->SubmitSprites(queue, assets);
+        }
+        queue.Submit(Layer::Foreground, [this] { furnitureDebris.Draw(); });
+        if (microwaveBlastAge >= 0 && microwaveBlastAge < 0.7f) {
+            const auto b = Objects().Get("microwave")->Bounds();
+            queue.Submit(Layer::Foreground, [b, age = microwaveBlastAge] {
+                const Vector2 center{b.x + b.width / 2, b.y + b.height / 2};
+                const float fade = 1 - age / 0.7f;
+                for (int i = 0; i < 16; ++i) {
+                    const float angle = i * 2 * PI / 16;
+                    const float radius = 4 + age * (35 + i % 3 * 20);
+                    const float size = std::max(1.0f, (6 - age * 6) * (i % 2 + 1));
+                    DrawRectangleRec({std::round(center.x + std::cos(angle) * radius - size / 2),
+                                      std::round(center.y + std::sin(angle) * radius - age * 16 - size / 2), size, size},
+                                     Fade(age < 0.18f ? (i % 2 == 0 ? brass : ember) : porcelain, fade));
+                }
+                if (age < 0.12f) DrawRectangleRec({b.x - 4, b.y - 4, b.width + 8, b.height + 8}, Fade(RAYWHITE, 1 - age / 0.12f));
+            });
         }
     }
 
@@ -283,7 +328,7 @@ namespace rage {
         });
         for (const char *id : {"water-bath", "water-kitchen", "hall-leak"})
             SetStandIn(id, [this, live = std::string_view(id) != "hall-leak"](Rectangle b) { Liquid(b, {70, 162, 199, 255}, ElapsedSeconds(), live); });
-        for (const char *id : {"gas", "side-gas"})
+        for (const char *id : {"gas", "side-gas", "garage-door-gas"})
             SetStandIn(id, [this](Rectangle b) { Liquid(b, {149, 169, 85, 255}, ElapsedSeconds()); });
         SetStandIn("gas-line", [this](Rectangle b) {
             Block({b.x, b.y, b.width, 4}, porcelain);
@@ -431,7 +476,7 @@ namespace rage {
         const auto pilot = [&](const char *id, float start) {
             const auto b = Objects().Get(id)->Bounds();
             DrawRectangleRec({b.x - 2, 412, b.width + 4, 4},
-                checkpoint == TutorialCheckpoint::LivingRoom && fireClock >= start - 0.4f && fireClock < start ? brass : ink);
+                fireClock >= start - 0.4f && fireClock < start ? brass : ink);
         };
         pilot("fire-pillar-a", 0.5f); pilot("fire-pillar-b", 1.25f); pilot("fire-pillar-c", 2.0f);
         // A visible cable ties the toaster to the electrified flood.
@@ -451,6 +496,10 @@ namespace rage {
             const float cellWidth = (panel.width - 40) / wakePresses;
             for (int i = 0; i < wakePresses; ++i)
                 DrawRectangleRec({panel.x + 20 + i * cellWidth, panel.y + panel.height - 16, cellWidth - 4, 6}, i < presses ? accent : theme::border);
+        } else if (MicrowaveInReach()) {
+            const Rectangle panel{1192, 24, 384, 60};
+            DrawHudPanel(panel, brass, ink);
+            r.DrawCenteredText("E  Use microwave", panel, 24, 1, RAYWHITE, FontRole::Heading);
         } else if (checkpoint == TutorialCheckpoint::Garage && !IsDying()) {
             const bool toast = !Notification().empty();
             if (toast) {

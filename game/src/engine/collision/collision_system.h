@@ -2,6 +2,7 @@
 
 #include "raylib.h"
 #include <cstdint>
+#include <optional>
 #include <span>
 #include <string>
 #include <unordered_map>
@@ -18,6 +19,13 @@ namespace rage {
         std::uint32_t layer = collisionLayers::player;
         std::uint32_t mask = collisionLayers::all;
     };
+    // A convex polygon for non-blocking sensors. Vertices are offsets
+    // from the collider's position, in perimeter order; movement translates it.
+    struct SensorShape {
+        std::vector<Vector2> vertices;
+        // Optional world-space horizontal visibility range (e.g. tunnel mouths).
+        std::optional<Vector2> clipX;
+    };
     struct Collider {
         std::string id;
         Rectangle bounds{};
@@ -26,6 +34,7 @@ namespace rage {
         CollisionFilter filter{collisionLayers::environment, collisionLayers::all};
         // Some non-blocking contacts (birds) are physical obstacles, unlike ordinary triggers.
         bool obstacleSensor = false;
+        std::optional<SensorShape> sensorShape;
 
         bool IsDebugObstacle() const {
             return bounds.width > 0 && bounds.height > 0 &&
@@ -49,7 +58,8 @@ namespace rage {
         std::vector<CollisionContact> contacts;
     };
 
-    // Kinematic AABBs. Call once per shared simulation step after objects move.
+    // Kinematic AABB solids and rectangular/convex sensors. Call once per
+    // shared simulation step after objects move.
     // Bounds are world-space rectangles; art and object ownership are independent.
     class CollisionSystem {
     public:
@@ -69,6 +79,7 @@ namespace rage {
         void DrawDebug(const Resources &resources, Camera2D camera, Rectangle viewport) const;
         static bool Overlaps(Rectangle a, Rectangle b);
         static bool TouchesDuringMove(Rectangle from, Rectangle to, Rectangle otherFrom, Rectangle otherTo);
+        static bool TouchesDuringMove(Rectangle from, Rectangle to, const Collider &sensor);
 
     private:
         std::vector<Collider> colliders;

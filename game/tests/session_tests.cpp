@@ -104,8 +104,9 @@ void TestProgressionMenus()
         // A save exists: Continue replaces Start Game, New Game shares its
         // row with Level Select, and Continue loads the last played level.
         game.Update(0, {.pause = true});
+        game.Update(0, ClickAction(game, ActionKind::MainMenu));
+        game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
         game.Update(0, ClickAction(game, ActionKind::OpenLevels));
-        game.Update(0, ClickAction(game, ActionKind::ConfirmLeaveRun));
         Check(game.Screen() == ScreenId::LevelSelect && locked(game, 1) && !locked(game, 0),
               "Creating a save did not enable Level Select with Level 1 locked");
         game.Update(0, ClickAction(game, ActionKind::StartLevel, 1));
@@ -122,8 +123,9 @@ void TestProgressionMenus()
         // preserves settings.
         game.Update(0, {.pause = true});
         config.highestUnlockedLevel = 1;
+        game.Update(0, ClickAction(game, ActionKind::MainMenu));
+        game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
         game.Update(0, ClickAction(game, ActionKind::OpenLevels));
-        game.Update(0, ClickAction(game, ActionKind::ConfirmLeaveRun));
         Check(!locked(game, 1), "An unlocked level stayed locked");
         Check(has(game, ActionKind::ResetProgress), "Reset Progress missing with a save");
         game.Update(0, ClickAction(game, ActionKind::ResetProgress));
@@ -160,8 +162,9 @@ void TestProgressionMenus()
         // Debug override: every level opens without touching the save.
         config.unlockAllLevels = true;
         game.Update(0, {.pause = true});
+        game.Update(0, ClickAction(game, ActionKind::MainMenu));
+        game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
         game.Update(0, ClickAction(game, ActionKind::OpenLevels));
-        game.Update(0, ClickAction(game, ActionKind::ConfirmLeaveRun));
         game.Update(0, ClickAction(game, ActionKind::StartLevel, 3));
         if (game.Screen() == ScreenId::ModeSelect)
             game.Update(0, ClickAction(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Regular)));
@@ -207,7 +210,8 @@ void TestSession()
     Check(game.ActiveLevel() == level && level->ElapsedSeconds() == elapsed, "Settings advanced or replaced the paused level");
     game.Update(0, ClickAction(game, ActionKind::Back));
     Check(game.Screen() == ScreenId::Paused, "Settings did not return to pause");
-    game.Update(0, ClickAction(game, ActionKind::Restart));
+    game.Update(0, ClickAction(game, ActionKind::RestartLevel));
+    game.Update(0, ClickAction(game, ActionKind::ConfirmRestartLevel));
     level = game.ActiveLevel();
     Check(game.Screen() == ScreenId::Playing && level && level->GetPlayer().Position().x == definition.spawn.x &&
           level->Dialogue().VisibleBytes() == 0 && level->ElapsedSeconds() == 0, "Restart failed to reset the stage");
@@ -221,16 +225,16 @@ void TestSession()
     // Enter defaults to Cancel. Esc, Backspace and P dismiss the warning while staying paused.
     for (const auto cancel : {InputFrame{.confirm = true}, InputFrame{.pause = true, .back = true},
                               InputFrame{.back = true}, InputFrame{.pause = true}}) {
-        game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+        game.Update(0, ClickAction(game, ActionKind::RestartLevel));
         Check(game.ConfirmOpen() && game.Screen() == ScreenId::Paused && game.ActiveLevel() == level,
-              "Pause level selection discarded the run before confirmation");
+              "Restart level discarded the run before confirmation");
         game.Update(0.5f, {.move = 1});
         game.Update(0, cancel);
         Check(!game.ConfirmOpen() && game.Screen() == ScreenId::Paused && game.ActiveLevel() == level &&
               level->GetPlayer().Position().x == runPosition.x && level->GetPlayer().Position().y == runPosition.y &&
               level->ElapsedSeconds() == runElapsed, "Cancelling the leave warning changed or resumed the run");
     }
-    game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+    game.Update(0, ClickAction(game, ActionKind::RestartLevel));
     game.Update(0, ClickAction(game, ActionKind::CancelDialog));
     Check(!game.ConfirmOpen() && game.ActiveLevel() == level && game.Screen() == ScreenId::Paused,
           "Mouse cancellation lost the paused run");
@@ -249,8 +253,9 @@ void TestSession()
     game.Update(0, {.pause = true, .back = true});
     Check(!game.ConfirmOpen() && game.Screen() == ScreenId::Paused && game.ActiveLevel() == level,
           "Escape did not cancel the main-menu warning while staying paused");
+    game.Update(0, ClickAction(game, ActionKind::MainMenu));
+    game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
     game.Update(0, ClickAction(game, ActionKind::OpenLevels));
-    game.Update(0, ClickAction(game, ActionKind::ConfirmLeaveRun));
     Check(game.Screen() == ScreenId::LevelSelect && !game.ActiveLevel() && !game.ConfirmOpen(),
           "Confirmed level selection retained the scene");
     Check(config.highestUnlockedLevel == unlocked && config.gameStarted && !game.TakeSettingsDirty(),
@@ -389,8 +394,9 @@ void TestContinueLastPlayed()
     tutorial->ResumeAt(TutorialCheckpoint::Garage);
     game.Update(0, {});
     game.Update(0, {.pause = true});
+    game.Update(0, ClickAction(game, ActionKind::MainMenu));
+    game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
     game.Update(0, ClickAction(game, ActionKind::OpenLevels));
-    game.Update(0, ClickAction(game, ActionKind::ConfirmLeaveRun));
     Check(config.tutorialCheckpoint == TutorialCheckpoint::Bed, "Leaving through Level Select kept the abandoned checkpoint");
     game.Update(0, ClickAction(game, ActionKind::StartLevel, 3));
     if (game.Screen() == ScreenId::ModeSelect)

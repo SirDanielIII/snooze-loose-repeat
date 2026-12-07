@@ -81,6 +81,7 @@ namespace rage {
 
         // Fades the music out over `fadeSeconds` (0 immediately stops every music stream).
         void StopMusic(float fadeSeconds = 1);
+        void StopEffects(); // Stop all one-shots and scene loops; retain loaded files and music.
 
         // Call once per frame: keeps music streaming and moves fades along.
         void Update(float dt);

@@ -103,9 +103,9 @@ CMake stages `game/resources/` on every build of the game target, including asse
 
 Each frame captures input, limits `dt` to 0-0.1 seconds, updates the current screen, applies audio/FPS changes, saves pending settings and draws.
 
-Scene updates run dialogue, shared object/player physics substeps and contact handling, player animation/audio, the stage's `OnUpdate`, scripted contact/event processing, then camera follow. Pause and Settings suspend this sequence. R/Restart resets the player, opening dialogue and elapsed time, then calls `OnReset`. Desktop focus loss pauses play.
+Scene updates run dialogue, shared object/player physics substeps and contact handling, player animation/audio, the stage's `OnUpdate`, scripted contact/event processing, then camera follow. Pause and Settings suspend this sequence. The pause menu contains Resume, Restart Checkpoint, Restart Level, Settings and Main Menu in that order. Restart Checkpoint uses the level's respawn behavior without spending a life. Restart Level asks for confirmation, warns that previously lost lives will not be restored, then resets the player, opening dialogue and elapsed time through `OnReset`. Desktop focus loss pauses play.
 
-Camera tracking directly follows the player's standing visual centre, clamped to `CameraRegion()` and snapped to pixels. Level 0 narrows upstairs framing to the house and includes the side corridor downstairs. There are no jump modes, look-ahead or tracking delays. Camera zoom comes from the level definition.
+Camera tracking follows `CameraFocus()`, clamped to `CameraRegion()` and snapped to pixels. Level 0 lifts the view eight world pixels and hides the side corridor until the player reaches its entrance. Level 1 starts its chicken sequence at the road checkpoint at x = 2700, after passing the chicken. It holds the player facing the chicken, pans to the crash, then pans back and turns the player right before restoring control. The backtracking chicken attack stays disabled until this checkpoint is reached. Camera zoom comes from the level definition.
 
 Define scripted events in the stage's events file. Use `OnReset` to restore stage state and `OnUpdate` to track values the events need, such as time spent standing still. See [LEVEL_AUTHORING.md](LEVEL_AUTHORING.md).
 
@@ -138,16 +138,24 @@ Up/Down navigation is spatial: it moves to the nearest item in that direction, p
 | Fullscreen (desktop) | F11 or Alt+Enter |
 | Pause | Esc/P |
 | Dialogue | Enter to reveal; T to replay, when enabled |
-| Restart | R or Restart |
+| Interact | E |
+| Restart checkpoint | Restart Checkpoint in the pause menu |
+| Restart level | Restart Level in the pause menu, then confirm |
 | Sliders | Drag, Left/Right or A/D, Home/End |
 
 ## Movement and dialogue
+
+In Level 1, crossing above the rainbow pole stops horizontal motion while normal gravity brings the player onto the slide. The slide exit saves the campus checkpoint. The final doorway anvil returns the player to the latest checkpoint and resets the anvil for another attempt. Road cars fade away as they enter the left underpass.
+
+All levels use `objects/bird.*` for flight, animation, rendering and a one-second hit cooldown per bird. Perch loops, horizontal patrols/swoops and waypoint routes are flight data; levels provide their routes and spawn triggers. `Level::HitByBird` handles non-solid contact, invincibility, sound and a common launch of 320 horizontally and -180 vertically. Hits preserve their launch velocity for 0.35 seconds regardless of stamina, crouching or opposing input; climbing cannot cancel that launch. Bird sensors cannot be climbed, and hits never interrupt flight or teleport a bird back to its patrol height.
+
+Thirty seconds without gameplay input drops an anvil over the player. Paused menus, forced sequences and the ending do not advance this timer. The inaccessible pockets outside Level 2's lampposts and the top of Level 3's textbook pillar also trigger an anvil with the Entity line "I don't think you're supposed to be there." Level 3 anvils remain grounded for one second and then fade over 0.65 seconds. Respawning clears these temporary hazards.
 
 The player uses seconds and substeps of at most 1/120 second. Objects and the player share those steps. `engine/collision/collision_system.*` resolves swept AABBs, including relative object movement, platform carrying, overlap recovery and crush reporting. Ground support is checked before jump input, including immediately after spawn/reset. Level boundaries are explicit colliders; the bottom is a kill zone rather than a clamp. See the collision authoring notes in [LEVEL_AUTHORING.md](LEVEL_AUTHORING.md).
 
 Tune movement in the `player` section of `game/resources/config.yaml`, then rebuild/restart (or supply a tuning file with `--config`). It includes acceleration, counter-strafe acceleration, starting speed, coasting friction, speed, jump impulse, gravity, climbing, body dimensions, crouch multipliers and all stamina values. `GameConfig` supplies fallback defaults when a key is missing; packaged tuning can override them.
 
-`Level::PlayerTuning` applies per-level overrides. Level 0 uses a 16 x 32 standing collider, native player art at zoom 4, 110-pixel/second walking and approximately 39/89-pixel ordinary/crouch jumps under packaged tuning. Its jump costs are 9/25. The shared values described below apply before those house overrides. A vent checkpoint uses `ResetCrouched` to keep the player's feet on its floor under a low roof. See the [house guide](TUTORIAL.md) for the full layout, fireballs, backtracking grace and key-gated doors.
+`Level::PlayerTuning` applies per-level overrides. Level 0 uses a 16 x 32 standing collider, native player art at zoom 4, 110-pixel/second walking and approximately 39/89-pixel ordinary/crouch jumps under packaged tuning. Its jump costs are 9/25. The shared values described below apply before those house overrides. A vent checkpoint uses `ResetCrouched` to keep the player's feet on its floor under a low roof. See the [house guide](TUTORIAL.md) for the full layout, fireballs, backtracking boundaries and key-gated doors.
 
 Hold Space (or W/Up) to jump whenever grounded and enough stamina is available. Climbing is exclusive to Level 2, where W/Up prioritizes climbing beside a wall; the other levels retain W/Up as jump controls. S/Down/Shift (either Shift key) crouches on the ground to half standing height with feet fixed and moves at 20% speed. Airborne duck input is ignored; jumping or leaving a ledge restores standing height as soon as there is headroom. Low ceilings still prevent expanding the collider through geometry. A jump from crouch, including releasing crouch and jumping together, multiplies takeoff speed by 1.5 with the packaged tuning (1.2 in the C++ fallback) and pays the larger crouch jump cost. Successful crouch jumps emit a brief burst of square air particles at the takeoff point, managed by `player/jump_particles.*` and the shared level lifecycle. Add `crouch` and optionally `crouch_walk` player animation states for dedicated art; until then the standing artwork is compressed to the crouch height.
 

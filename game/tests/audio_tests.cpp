@@ -253,7 +253,11 @@ void TestDeathCues()
             Check(shock->maxSeconds == 1.5f && shock->fadeOutSeconds == 0.15f, "Electric death must fade and stop within 1.5 seconds");
         }
         level.Update(2.1f, {}, config);
-        Check(Contains(level.TakeSoundRequests(), "respawn"), "Respawning did not request its cue");
+        const auto respawn = level.TakeSoundRequests();
+        const auto stop = std::ranges::find_if(respawn, [](const auto& r) { return r.action == SoundAction::StopEffects; });
+        const auto cueAt = std::ranges::find_if(respawn, [](const auto& r) { return r.id == "respawn"; });
+        Check(stop != respawn.end() && cueAt != respawn.end() && stop < cueAt,
+              "Respawning did not stop previous effects before playing its new cue");
     }
     level.Reset(config);
     Check(level.StartObjectFall("vent-anvil"), "Anvil test fixture did not fall");
@@ -420,14 +424,14 @@ void TestTrafficAudio()
         const float speed = (previousX - car.x) * 60;
         const float dx = car.x + car.width / 2 - player.Bounds().x - player.Bounds().width / 2;
         const auto requests = level.TakeSoundRequests();
-        if (speed > 0 && dx > speed) {
+        if (speed > 0 && dx > speed * 1.75f) {
             distantSpeeder = true;
             Check(!Contains(requests, "spawn_speedy_car"), "Distant green car played its cue at spawn");
         }
         for (const auto &request : requests)
             if (request.id == "spawn_speedy_car") {
                 speedingCue = true;
-                Check(speed > 0 && dx >= 0 && dx / speed <= 1.01f && request.fadeInSeconds <= 1 && request.fadeOutSeconds == -1,
+                Check(speed > 0 && dx / speed > 1.5f && dx / speed <= 1.76f && request.fadeInSeconds <= 0.15f && request.fadeOutSeconds == -1,
                       "Green car cue was not aligned with the approaching car");
             }
         previousX = car.x;
@@ -593,6 +597,14 @@ void TestAudioPlayback()
     audio.Play("beep");
     Check(audio.IsPlaying("beep"), "Menu sounds could not play while paused");
     audio.SetPaused(false);
+
+    audio.Play("beep");
+    audio.Play("multi");
+    audio.SetSceneSounds({{"beep", 1}});
+    audio.Update(0.1f);
+    audio.StopEffects();
+    Check(!audio.IsPlaying("beep") && !audio.IsPlaying("multi") && audio.IsMusicPlaying(),
+          "Respawn cleanup left one-shots or loops playing, or stopped music");
 
     audio.StopMusic(0);
     audio.Update(1.0f / 60);

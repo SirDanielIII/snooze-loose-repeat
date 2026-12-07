@@ -194,6 +194,7 @@ namespace rage {
         void SetActive(bool value) { active = value; }
         bool IsVisible() const { return visible; }
         void SetVisible(bool value) { visible = value; }
+        void SetOpacity(float value) { tint = Fade(WHITE, value); }
         bool IsTriggered() const { return triggered; }
 
         // The Game Data Asset ID. Levels assign these in their sprites file
@@ -220,6 +221,7 @@ namespace rage {
         Animator animator;
         bool active;
         bool visible;
+        Color tint = WHITE;
         bool triggered = false;
         bool actionCompleted = false;
         Vector2 initialPosition;

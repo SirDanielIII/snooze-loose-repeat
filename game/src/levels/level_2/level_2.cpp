@@ -32,7 +32,7 @@ namespace rage {
 
                 // LAMPPOST 1
                 {.id = "lamppost-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {120, 950}, .size = {45, 500}, .assetId = "lamppost_1"},
+                 .position = {120, 950}, .size = {46, 500}, .assetId = "lamppost_1"},
 
                 // STREET AWNINGS
                 {.id = "awning-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
@@ -132,16 +132,15 @@ namespace rage {
     void Level2::OnUpdate(float dt, const InputFrame &) {
         if (!std::isfinite(dt) || dt <= 0.0f) return;
         const Rectangle playerBounds = GetPlayer().Bounds();
+        const auto leftPost = Objects().Get("lamppost-1")->Bounds();
+        const auto rightPost = Objects().Get("lamppost-2")->Bounds();
+        const bool leftPocket = playerBounds.x + playerBounds.width <= leftPost.x && playerBounds.y > leftPost.y;
+        const bool rightPocket = playerBounds.x >= rightPost.x + rightPost.width && playerBounds.y > rightPost.y;
+        if (leftPocket || rightPocket)
+            DropPunishmentAnvil("I don't think you're supposed to be there.");
         for (auto& bird : birds) {
             bird.Update(dt, ElapsedSeconds(), playerBounds);
-            const Rectangle bounds = bird.Bounds();
-            if (ScriptContact("patrol-bird-" + std::to_string(&bird - birds.data()), bounds, CollisionType::Trigger, true, true) && bird.OnContact()) {
-                RequestSound("goose_honk");
-                const float playerCenter = playerBounds.x + playerBounds.width / 2.0f;
-                const float birdCenter = bounds.x + bounds.width / 2.0f;
-                const float direction = playerCenter < birdCenter ? -1.0f : 1.0f;
-                MutablePlayer().ApplyKnockback({direction * 420.0f, -280.0f});
-            }
+            HitByBird(bird, "patrol-bird-" + std::to_string(&bird - birds.data()));
         }
     }
 

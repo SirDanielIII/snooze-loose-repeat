@@ -41,6 +41,8 @@ namespace rage {
         }
         Vector2 Position() const { return position; }
         void SetPosition(Vector2 value) { position = value; }
+        void Stop() { velocity = {}; moveInput = 0; climbing = false; knockbackSeconds = 0; }
+        void StopHorizontal() { velocity.x = 0; moveInput = 0; }
         Vector2 Velocity() const { return velocity; }
         bool Grounded() const { return grounded; }
         bool Climbing() const { return climbing; }
@@ -72,6 +74,7 @@ namespace rage {
         Vector2 standingSize = {GameConfig{}.standingWidth, GameConfig{}.standingHeight};
         float bodyHeight = GameConfig{}.standingHeight;
         float climbLockSeconds = 0.0f;
+        float knockbackSeconds = 0.0f;
         float bounceClimbLock = GameConfig{}.bounceClimbLock;
         float staminaCapacity = GameConfig{}.maxStamina;
         float stamina = GameConfig{}.maxStamina;

@@ -22,7 +22,7 @@ death_anvil,sfx/player/death_anvil.mp3,SFX,1,No,,Player killed by an anvil
 death_electric,sfx/level/electric_wire.mp3,SFX,1,No,,Electric death - 1.5 second limit with a quick fade
 car_crash,sfx/level/car_crash.mp3,SFX,1,No,,Traffic pile-up impact
 car_near_player,sfx/level/car_near_player.wav,SFX,0.8,Yes,,Regular traffic - distance gain with smoothed fades
-spawn_speedy_car,sfx/level/spawn_speedy_car.mp3,SFX,1,No,,Start one second before the green car passes the player
+spawn_speedy_car,sfx/level/spawn_speedy_car.mp3,SFX,1,No,,Start 1.75 seconds before the green car passes with a short fade-in
 door_open,sfx/level/door_open.wav,SFX,1,No,,Open a regular door
 door_open_garage,sfx/level/door_open_garage.wav,SFX,1,No,,Open the garage door
 electric_wire,sfx/level/electric_wire.mp3,SFX,0.65,Yes,,Level 1 live-wire ambience - fade in and out with electrification

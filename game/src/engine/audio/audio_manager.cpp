@@ -298,17 +298,23 @@ namespace rage {
         ApplyMusicVolume(previous);
     }
 
+    void AudioManager::StopEffects() {
+        for (auto &[path, entry]: files)
+            for (const Sound &voice: entry.voices)
+                if (IsSoundPlaying(voice)) StopSound(voice);
+        playingSounds.clear();
+        for (const auto &[id, loop] : sceneSounds) {
+            StopSound(loop.sound);
+            UnloadSoundAlias(loop.sound);
+        }
+        sceneSounds.clear();
+    }
+
     void AudioManager::SetPaused(bool nowPaused) {
         if (nowPaused == paused) return;
         paused = nowPaused;
         if (paused) {
-            // Cut sound effects that were playing when the game paused.
-            for (auto &[path, entry]: files)
-                for (const Sound &voice: entry.voices)
-                    if (IsSoundPlaying(voice)) StopSound(voice);
-            playingSounds.clear();
-            for (const auto &[id, loop] : sceneSounds) UnloadSoundAlias(loop.sound);
-            sceneSounds.clear();
+            StopEffects();
         }
         ApplyMusicVolume(current);
         ApplyMusicVolume(previous);

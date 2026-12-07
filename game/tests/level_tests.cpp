@@ -56,8 +56,8 @@ void TestLevelScripts()
     scene.Update(0.25f, {}, config);
     scene.Update(0, replay, config);
     Check(scene.Dialogue().VisibleBytes() == 2, "Disabled replay was ignored");
-    scene.Update(0, {.resetPlayer = true}, config);
-    Check(scene.resets == 2 && scene.updates == 0 && scene.ElapsedSeconds() == 0, "R did not reset the whole level");
+    scene.Reset(config);
+    Check(scene.resets == 2 && scene.updates == 0 && scene.ElapsedSeconds() == 0, "Level reset did not reset the whole level");
     config.charactersPerSecond = 0;
     scene.Reset(config);
     Check(scene.Dialogue().IsComplete(), "Instant user preference failed to override the intro delay");

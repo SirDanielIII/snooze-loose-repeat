@@ -19,7 +19,6 @@ namespace rage {
         bool climb = false;
         bool completeDialogue = false;
         bool replayDialogue = false;
-        bool resetPlayer = false;
         Vector2 mouse = {-1.0f, -1.0f};
         bool mouseMoved = false;
         bool click = false;
@@ -27,6 +26,7 @@ namespace rage {
         bool duck = false; // Held S / Down / Shift, independent of menu key presses.
         bool interact = false; // E, pressed once.
         bool toggleFullscreen = false; // Pressed once, not held.
+        float face = 0.0f; // A directional press can turn even while both directions are held.
     };
 
     // Keep shortcut detection testable without a window.
@@ -39,6 +39,8 @@ namespace rage {
         const bool left = IsKeyDown(KEY_A) || IsKeyDown(KEY_LEFT);
         const bool right = IsKeyDown(KEY_D) || IsKeyDown(KEY_RIGHT);
         input.move = static_cast<float>(right) - static_cast<float>(left);
+        if (IsKeyPressed(KEY_A) || IsKeyPressed(KEY_LEFT)) input.face = -1;
+        else if (IsKeyPressed(KEY_D) || IsKeyPressed(KEY_RIGHT)) input.face = 1;
         input.interact = IsKeyPressed(KEY_E);
         input.jump = IsKeyDown(KEY_SPACE) || IsKeyDown(KEY_W) || IsKeyDown(KEY_UP);
         input.pause = IsKeyPressed(KEY_ESCAPE) || IsKeyPressed(KEY_P);
@@ -61,7 +63,6 @@ namespace rage {
         input.maximum = IsKeyPressed(KEY_END);
         input.completeDialogue = enter && !input.toggleFullscreen;
         input.replayDialogue = IsKeyPressed(KEY_T);
-        input.resetPlayer = IsKeyPressed(KEY_R);
         input.mouse = mouse;
         const Vector2 delta = GetMouseDelta();
         input.mouseMoved = delta.x != 0.0f || delta.y != 0.0f;
