@@ -28,76 +28,76 @@ namespace rage {
             .objects = {
                 // STREET LEVEL
                 {.id = "floor", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {0, 1450}, .size = {1000, 50}, .assetId = "platform"},
+                 .position = {0, 1450}, .size = {1000, 50}, .assetId = "floor"},
 
                 // LAMPPOST 1
                 {.id = "lamppost-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {120, 950}, .size = {45, 500}, .assetId = "platform"},
+                 .position = {120, 950}, .size = {45, 500}, .assetId = "lamppost_1"},
 
                 // STREET AWNINGS
                 {.id = "awning-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {220, 1300}, .size = {120, 20}, .assetId = "platform"},
+                 .position = {220, 1300}, .size = {120, 20}, .assetId = "awning_1"},
 
                 {.id = "awning-2", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {380, 1190}, .size = {110, 20}, .assetId = "platform"},
+                 .position = {380, 1190}, .size = {110, 20}, .assetId = "awning_2"},
 
                 {.id = "awning-3", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {220, 1080}, .size = {100, 20}, .assetId = "platform"},
+                 .position = {220, 1080}, .size = {100, 20}, .assetId = "awning_3"},
 
                 // WINDOW LEDGES
                 {.id = "window-ledge-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {400, 1030}, .size = {90, 20}, .assetId = "platform"},
+                 .position = {400, 1030}, .size = {90, 20}, .assetId = "window_ledge_1"},
 
                 {.id = "window-ledge-2", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {530, 920}, .size = {90, 20}, .assetId = "platform"},
+                 .position = {530, 920}, .size = {90, 20}, .assetId = "window_ledge_2"},
 
                 // FIRE ESCAPE
                 {.id = "fire-escape-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {680, 940}, .size = {150, 20}, .assetId = "platform"},
+                 .position = {680, 940}, .size = {150, 20}, .assetId = "fire_escape_1"},
 
                 {.id = "fire-escape-2", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {680, 800}, .size = {150, 20}, .assetId = "platform"},
+                 .position = {680, 800}, .size = {150, 20}, .assetId = "fire_escape_2"},
 
                 {.id = "fire-escape-3", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {680, 660}, .size = {150, 20}, .assetId = "platform"},
+                 .position = {680, 660}, .size = {150, 20}, .assetId = "fire_escape_3"},
 
                 // CONNECTING WINDOW LEDGES
                 {.id = "window-ledge-3", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {490, 810}, .size = {100, 20}, .assetId = "platform"},
+                 .position = {490, 810}, .size = {100, 20}, .assetId = "window_ledge_3"},
 
                 {.id = "window-ledge-4", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {480, 670}, .size = {100, 20}, .assetId = "platform"},
+                 .position = {480, 670}, .size = {100, 20}, .assetId = "window_ledge_4"},
 
                 // AIR CONDITIONING UNITS
                 {.id = "ac-unit-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {850, 870}, .size = {90, 30}, .assetId = "platform"},
+                 .position = {850, 870}, .size = {90, 30}, .assetId = "ac_unit_1"},
 
                 {.id = "ac-unit-2", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {850, 560}, .size = {90, 30}, .assetId = "platform"},
+                 .position = {850, 560}, .size = {90, 30}, .assetId = "ac_unit_2"},
 
                 // LAMPPOST 2
                 {.id = "lamppost-2", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {900, 350}, .size = {40, 1100}, .assetId = "platform"},
+                 .position = {900, 350}, .size = {40, 1100}, .assetId = "lamppost_2"},
 
                 // UPPER LEDGES
                 {.id = "upper-ledge-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {730, 520}, .size = {100, 20}, .assetId = "platform"},
+                 .position = {730, 520}, .size = {100, 20}, .assetId = "upper_ledge_1"},
 
                 {.id = "upper-ledge-2", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {590, 420}, .size = {100, 20}, .assetId = "platform"},
+                 .position = {590, 420}, .size = {100, 20}, .assetId = "upper_ledge_2"},
 
                 {.id = "upper-ledge-3", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {740, 320}, .size = {100, 20}, .assetId = "platform"},
+                 .position = {740, 320}, .size = {100, 20}, .assetId = "upper_ledge_3"},
 
                 // ROOFTOP CLIMB
                 {.id = "roof-ledge-1", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {560, 240}, .size = {100, 20}, .assetId = "platform"},
+                 .position = {560, 240}, .size = {100, 20}, .assetId = "roof_ledge_1"},
 
                 {.id = "roof-ledge-2", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {700, 150}, .size = {100, 20}, .assetId = "platform"},
+                 .position = {700, 150}, .size = {100, 20}, .assetId = "roof_ledge_2"},
 
                 {.id = "rooftop", .type = ObjectType::Static, .collision = CollisionType::Solid,
-                 .position = {350, 70}, .size = {200, 30}, .assetId = "platform"},
+                 .position = {350, 70}, .size = {200, 30}, .assetId = "rooftop"},
                 {.id = "exit-level2", .type = ObjectType::Trigger, .collision = CollisionType::Trigger,
                  .position = {370, 6}, .size = {90, 64}, .triggerOnce = true},
             },
