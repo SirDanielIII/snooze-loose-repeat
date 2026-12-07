@@ -2026,7 +2026,7 @@ namespace rage {
             DrawSignText(resources, "< Princess St.", {wrongWaySignFace.x + 4, wrongWaySignFace.y + 4, wrongWaySignFace.width - 8, wrongWaySignFace.height - 8}, 12, RAYWHITE);
         if (!pileupSettled && pileupStarted && !crashImpact && InCameraView(ChickenSignBounds(chickenX))) {
             const Color amber{255, 199, 69, 255};
-            DrawSignText(resources, "*bak* *bak* *bakkk*", {chickenX - 57, 1409, 138, 25}, 13, amber);
+            DrawSignText(resources, "*bak* *bak* *bak*", {chickenX - 57, 1409, 138, 25}, 13, amber);
         }
     }
 
