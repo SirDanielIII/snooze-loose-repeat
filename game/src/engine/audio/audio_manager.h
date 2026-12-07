@@ -57,6 +57,11 @@ namespace rage {
         // Reads data/audio_data.csv and loads every sound effect once. Music is streamed
         // when played. Without an audio device only the rows are read.
         void Load(const std::filesystem::path &resourceDirectory);
+        // Startup can spread resource loading over multiple rendered frames.
+        void BeginLoad(const std::filesystem::path &resourceDirectory, std::string_view firstSound = {});
+        bool LoadNext(); // True when all rows have been processed.
+        std::size_t RowsLoaded() const { return loadIndex; }
+        std::size_t RowsToLoad() const { return loadRows.size(); }
 
         // Stops and unloads everything and forgets all rows.
         void Unload();
@@ -77,7 +82,8 @@ namespace rage {
         // Switches to a music track, crossfading over `fadeSeconds`. Asking for the track that
         // is already playing does nothing, so it is safe to call every frame. An empty ID or
         // an unknown/missing track fades the music out.
-        void PlayMusic(std::string_view soundId, float fadeSeconds = 1);
+        // finishFirst defers the switch while that current track is still playing.
+        void PlayMusic(std::string_view soundId, float fadeSeconds = 1, std::string_view finishFirst = {});
 
         // Fades the music out over `fadeSeconds` (0 immediately stops every music stream).
         void StopMusic(float fadeSeconds = 1);
@@ -147,6 +153,10 @@ namespace rage {
         void WarnOnce(const std::string &key, int logLevel, const std::string &message);
 
         AudioData data;
+        std::vector<const SoundData *> loadRows;
+        std::size_t loadIndex = 0;
+        int loaded = 0;
+        int silent = 0;
         std::filesystem::path directory;
         std::unordered_map<std::string, Voices> files;                    // Loaded files by path.
         std::unordered_map<std::string, std::vector<std::string>> soundFiles; // Sound ID -> its file paths.

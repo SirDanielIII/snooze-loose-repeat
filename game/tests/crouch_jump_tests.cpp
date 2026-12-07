@@ -1,8 +1,6 @@
-#include "player/jump_particles.h"
 #include "test_support.h"
 
 #include <iostream>
-#include <limits>
 
 namespace rage {
 namespace {
@@ -58,90 +56,14 @@ void TestGroundedCrouch() {
     const std::vector<Rectangle> clouds{{0, 650, 20000, 20}};
     player.Reset({100, 606}, config);
     player.Update(tick, {.jump = true, .duck = true}, config, {}, world, clouds);
-    Check(!player.Crouching() && player.TakeCrouchJump().has_value(), "One-way support lost crouch jumps");
+    Check(!player.Crouching() && player.Velocity().y < 0, "One-way support lost crouch jumps");
 }
 
-void TestTakeoffEvents() {
-    GameConfig config;
-    Player player;
-    player.Reset({100, 606}, config);
-    player.Update(tick, {.duck = true}, config, floor, world);
-    Check(!player.TakeCrouchJump(), "Crouching on the ground emitted a jump burst");
-    player.Update(tick, {.jump = true}, config, floor, world); // Release crouch on takeoff.
-    const auto feet = player.TakeCrouchJump();
-    Check(feet && Near(feet->x, 115) && Near(feet->y, 650), "Crouch jump lost its actual takeoff position");
-    Check(!player.TakeCrouchJump(), "One crouch jump emitted more than one burst");
-    player.Update(0.1f, {.jump = true, .duck = true}, config, floor, world);
-    Check(!player.TakeCrouchJump(), "Held airborne inputs emitted another burst");
-    player.Reset({100, 606}, config);
-    player.Update(tick, {.jump = true}, config, floor, world);
-    Check(!player.TakeCrouchJump(), "Regular jump emitted a crouch-jump burst");
-    player.Reset({100, 606}, config);
-    player.Bounce({0, -500});
-    player.Update(tick, {.duck = true}, config, floor, world);
-    Check(!player.Crouching() && !player.TakeCrouchJump(), "Bounce enabled crouching or emitted a jump burst");
-
-    config.crouchJumpStaminaCost = config.maxStamina + 1;
-    player.Reset({100, 606}, config);
-    player.Update(tick, {.jump = true, .duck = true}, config, floor, world);
-    Check(player.Grounded() && !player.TakeCrouchJump(), "Unaffordable crouch jump emitted a burst");
-    config.crouchJumpStaminaCost = 30;
-    player.Update(tick, {.jump = true, .duck = true}, config, floor, world);
-    player.Reset({100, 606});
-    Check(!player.TakeCrouchJump(), "Reset retained an undelivered crouch-jump burst");
-}
-
-void TestParticleLifetime() {
-    JumpParticles particles;
-    particles.Emit({100, 100});
-    const std::size_t burst = particles.Count();
-    Check(burst > 0, "Crouch-jump burst did not emit particles");
-    for (float dt : {0.0f, -1.0f, std::numeric_limits<float>::quiet_NaN()}) particles.Update(dt);
-    Check(particles.Count() == burst, "Paused or invalid time aged the particles");
-    particles.Update(0.2f);
-    particles.Emit({200, 100});
-    Check(particles.Count() == burst * 2, "A second jump replaced the previous burst");
-    particles.Update(0.3f);
-    Check(particles.Count() > 0 && particles.Count() <= burst, "Particles did not expire independently");
-    particles.Update(0.5f);
-    Check(particles.Count() == 0, "Jump particles did not disappear");
-    particles.Emit({100, 100});
-    particles.Clear();
-    Check(particles.Count() == 0, "Reset did not clear jump particles");
-}
 }
 
 void TestCrouchJumps() {
     TestGroundedCrouch();
-    TestTakeoffEvents();
-    TestParticleLifetime();
-    std::cout << "PASS: ground-only crouching, crouch-jump takeoffs, stamina, landing and pixel particle lifetime\n";
+    std::cout << "PASS: ground-only crouching, standing clearance and one-way jump support\n";
 }
 
-void TestJumpParticleRendering() {
-    JumpParticles particles;
-    particles.Emit({100, 100});
-    RenderQueue queue;
-    particles.SubmitSprites(queue, 1);
-    Check(queue.Size() == particles.Count(), "Particle renderer did not queue the burst");
-    const test::TestRenderTarget target;
-    BeginTextureMode(target.target);
-    ClearBackground(BLACK);
-    queue.Flush();
-    EndTextureMode();
-    Image rendered = LoadImageFromTexture(target.target.texture);
-    ImageFlipVertical(&rendered);
-    // The innermost square is 2x2, snapped to the art grid, with sharp edges.
-    const Color square = GetImageColor(rendered, 98, 98);
-    const Color corner = GetImageColor(rendered, 99, 99);
-    const Color outside = GetImageColor(rendered, 100, 98);
-    const bool crisp = square.r == RAYWHITE.r && square.g == RAYWHITE.g &&
-                       corner.r == square.r && corner.g == square.g && outside.r == 0;
-    UnloadImage(rendered);
-    Check(crisp, "Jump particles did not render as crisp, grid-aligned squares");
-    particles.Update(1);
-    particles.SubmitSprites(queue, 1);
-    Check(queue.Size() == 0, "Expired jump particles were still queued");
-    std::cout << "PASS: crisp square air-particle rendering and expiry\n";
-}
 }

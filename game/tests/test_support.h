@@ -92,8 +92,8 @@ namespace rage::test {
     }
 
     inline void FinishCredits(Game &game) {
-        for (int i = 0; i < 500 && game.Screen() == ScreenId::Playing; ++i)
-            game.Update(0.1f, {.confirm = true, .completeDialogue = true});
+        for (int i = 0; i < 900 && game.Screen() == ScreenId::Playing; ++i)
+            game.Update(0.1f, {.confirm = true});
         Check(game.Screen() == ScreenId::MainMenu, "Credits did not return to the main menu");
     }
 

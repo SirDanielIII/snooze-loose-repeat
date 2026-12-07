@@ -20,7 +20,7 @@ Side exit <- bait doors <- cars / hidden key <- fireplace <- kitchen
 | Use a door | E while grounded in front of it. Every door requires the key. |
 | Use the microwave | E while close to it; it explodes once per kitchen attempt. |
 | Leave the house | Unlock the far-left side door with E, then press E again. |
-| Dialogue | Enter reveals the current line; T replays it when allowed. |
+| Credits | Enter skips the credits or returns to the main menu. |
 | Pause / restart | Esc or P pauses. R or Restart begins Level 0 in bed. |
 
 W/Up always jumps. E handles the microwave and door interactions, including leaving through the real exit.
@@ -45,7 +45,7 @@ The upper floor and extended vent floor form the downstairs roof. A continuous o
 
 ## Walkthrough and traps
 
-1. **Bedroom.** After 0.8 seconds, the alarm and MASH E prompt begin. Eight presses stop the alarm and place the student beside the bed. Stamina fills over ten seconds starting on wake-up. The rising bar is the only warning to wait; there is no stay-still message or countdown. Moving, jumping, crouching or attempting to climb early causes a normal trip and a restart in bed. The Entity does not appear for this death. Once stamina is full, jump the laundry piles and head right. Pause freezes gameplay time; dialogue reveal/replay does not restart recovery.
+1. **Bedroom.** After 0.8 seconds, the alarm and MASH E prompt begin. Eight presses stop the alarm and place the student beside the bed. Stamina fills over ten seconds starting on wake-up. The rising bar is the only warning to wait; there is no stay-still message or countdown. Moving, jumping, crouching or attempting to climb early causes a normal trip and a restart in bed. The Entity does not appear for this death. Once stamina is full, jump the laundry piles and head right. Pause freezes gameplay time; dialogue reveal does not restart recovery.
 2. **Hallway.** The bathroom leak introduces the flooded rooms. Approaching the ceiling light starts a 0.65-second rattle before it falls at 480 world pixels per second. Bait it, back away and cross after it shatters.
 3. **Bathroom.** Electrified water forces a route over the toilet and sink, then a crouch jump over the shower onto the existing wall shelf and vent step. Touching the shower trips and kills the student; the Entity says, "I forgot comp sci students were allergic to showers." The same death message immediately explains the crouch jump (hold S, then press Space), and bathroom retries repeat the lesson after it is unlocked. These instructions appear instantly so the death interval cannot cut them off. The bathroom layout is unchanged. Both shelves shake after 0.65 seconds of accumulated standing time, then break and fall at 1.4 seconds. Hopping off pauses their load timer and stops the shaking without repairing them. Shaking is the only warning overlay; furniture has no procedural cracks. Crouch to enter the vent; releasing crouch under the low roof cannot expand the collider through it.
 4. **Vent.** Crawl right to earn the kitchen checkpoint before dropping. It restores a crouched player with feet at y = 80. Forward travel is safe from the anvil. After entering the vent, retreating out of its bathroom entrance centres a falling anvil over the player and briefly holds them for the unavoidable crush. Invincibility bypasses this punishment. Its drawing fits its 36 x 16 bounds.
@@ -95,7 +95,7 @@ On crossing the boundary, movement freezes and a large tilted Entity crop covers
 
 The runtime `game.yaml` stores `session.last_level` and `progress.tutorial_checkpoint`. Continue loads the last played level and restores the saved room when resuming an active tutorial run after relaunch. Confirming a return to the main menu or level selector clears the abandoned run's checkpoint; Continue then starts that level from the beginning. Pausing, changing settings and cancelling an exit warning preserve the checkpoint. New Game and Reset Progress clear progression and reset the last played level to 0. Finishing Level 0 clears its checkpoint, unlocks Level 1 and loads the street; replaying earlier levels preserves later unlocks. Finishing Level 3 leaves it as the last played level, so Continue returns to Level 3.
 
-`debug.unlock_all_levels` controls developer access independently of saves. While enabled, death checkpoints work within the current run, but progression writes are disabled. Check its actual value in `game/resources/config.yaml` when testing saves.
+`debug.unlock_all_levels` controls developer access independently of saves. While enabled, death checkpoints and progression save normally. Check its actual value in `game/resources/config.yaml` when testing saves.
 
 Deaths use the shared two-second interval, then reset the room's objects and local state. A garage retry restores the car roof, light and key, clears the bait doors' gas and relocks every door. The key must be obtained again. Opening trips, Entity vanishes, gas, electric, fire and crush effects remain distinct. Crush blood keeps moving, starts fading after one second and clears after about 1.6 seconds. A crushing anvil stays grounded until respawn. The vent anvil drops from above the camera through the ceiling instead of appearing beside the player's head. Shattered light fragments expire after about 0.45 seconds.
 

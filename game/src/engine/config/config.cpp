@@ -17,36 +17,37 @@ namespace rage {
         struct PlayerSetting {
             std::string_view key;
             float GameConfig::*field;
+            std::string_view comment;
         };
 
         // One registry keeps player tuning and serialization in sync.
         constexpr PlayerSetting playerSettings[] = {
-            {"collision_offset_x", &GameConfig::collisionOffsetX},
-            {"collision_offset_y", &GameConfig::collisionOffsetY},
-            {"move_speed", &GameConfig::moveSpeed},
-            {"ground_acceleration", &GameConfig::groundAcceleration},
-            {"counter_strafe_acceleration", &GameConfig::counterStrafeAcceleration},
-            {"ground_friction", &GameConfig::groundFriction},
-            {"start_speed", &GameConfig::startSpeed},
-            {"jump_speed", &GameConfig::jumpSpeed},
-            {"gravity", &GameConfig::gravity},
-            {"climb_speed", &GameConfig::climbSpeed},
-            {"climb_contact_distance", &GameConfig::climbContactDistance},
-            {"bounce_climb_lock", &GameConfig::bounceClimbLock},
-            {"standing_width", &GameConfig::standingWidth},
-            {"standing_height", &GameConfig::standingHeight},
-            {"crouch_height_multiplier", &GameConfig::crouchHeightMultiplier},
-            {"crouch_speed_multiplier", &GameConfig::crouchSpeedMultiplier},
-            {"crouch_jump_multiplier", &GameConfig::crouchJumpMultiplier},
-            {"max_stamina", &GameConfig::maxStamina},
-            {"climb_stamina_drain", &GameConfig::climbStaminaDrain},
-            {"jump_stamina_cost", &GameConfig::jumpStaminaCost},
-            {"crouch_jump_stamina_cost", &GameConfig::crouchJumpStaminaCost},
-            {"crouch_stamina_drain", &GameConfig::crouchStaminaDrain},
-            {"stamina_regen", &GameConfig::staminaRegen},
-            {"low_stamina_threshold", &GameConfig::lowStaminaThreshold},
-            {"exhaustion_recovery_threshold", &GameConfig::exhaustionRecoveryThreshold},
-            {"exhausted_speed_multiplier", &GameConfig::exhaustedSpeedMultiplier},
+            {"collision_offset_x", &GameConfig::collisionOffsetX, "Horizontal offset of the collision box from the player position (px)."},
+            {"collision_offset_y", &GameConfig::collisionOffsetY, "Vertical offset of the collision box from the player position (px)."},
+            {"move_speed", &GameConfig::moveSpeed, "Maximum normal horizontal movement speed (px/s)."},
+            {"ground_acceleration", &GameConfig::groundAcceleration, "Acceleration toward the intended horizontal speed (px/s^2)."},
+            {"counter_strafe_acceleration", &GameConfig::counterStrafeAcceleration, "Braking acceleration when moving in the opposite direction (px/s^2)."},
+            {"ground_friction", &GameConfig::groundFriction, "Coasting deceleration when no movement input is held (px/s^2)."},
+            {"start_speed", &GameConfig::startSpeed, "Minimum initial horizontal speed when movement begins (px/s)."},
+            {"jump_speed", &GameConfig::jumpSpeed, "Initial upward speed of a normal jump (px/s)."},
+            {"gravity", &GameConfig::gravity, "Downward acceleration while not climbing (px/s^2)."},
+            {"climb_speed", &GameConfig::climbSpeed, "Upward wall-climbing speed (px/s)."},
+            {"climb_contact_distance", &GameConfig::climbContactDistance, "Maximum distance from a wall at which climbing can latch on (px)."},
+            {"bounce_climb_lock", &GameConfig::bounceClimbLock, "Delay after a bounce before wall climbing is allowed (s)."},
+            {"standing_width", &GameConfig::standingWidth, "Width of the player collision box (px)."},
+            {"standing_height", &GameConfig::standingHeight, "Height of the standing player collision box (px)."},
+            {"crouch_height_multiplier", &GameConfig::crouchHeightMultiplier, "Fraction of standing height while crouching; feet stay in place."},
+            {"crouch_speed_multiplier", &GameConfig::crouchSpeedMultiplier, "Fraction of normal movement speed while crouching."},
+            {"crouch_jump_multiplier", &GameConfig::crouchJumpMultiplier, "Multiplier applied to normal jump speed for a crouch jump."},
+            {"max_stamina", &GameConfig::maxStamina, "Maximum stamina capacity; restored on respawn."},
+            {"climb_stamina_drain", &GameConfig::climbStaminaDrain, "Stamina consumed per second while climbing."},
+            {"jump_stamina_cost", &GameConfig::jumpStaminaCost, "Stamina consumed once when a normal jump begins."},
+            {"crouch_jump_stamina_cost", &GameConfig::crouchJumpStaminaCost, "Total stamina cost of a crouch jump, replacing the normal jump cost."},
+            {"crouch_stamina_drain", &GameConfig::crouchStaminaDrain, "Stamina consumed per second while crouching; stacks with climbing drain."},
+            {"stamina_regen", &GameConfig::staminaRegen, "Stamina recovered per second while grounded and not crouching or climbing."},
+            {"low_stamina_threshold", &GameConfig::lowStaminaThreshold, "Fraction of maximum stamina below which the bar turns red and movement slows."},
+            {"exhaustion_recovery_threshold", &GameConfig::exhaustionRecoveryThreshold, "Fraction of maximum stamina needed to recover from exhaustion."},
+            {"exhausted_speed_multiplier", &GameConfig::exhaustedSpeedMultiplier, "Horizontal speed multiplier while exhausted or low on stamina."},
         };
 
         std::string Trim(std::string text) {
@@ -119,7 +120,7 @@ namespace rage {
             const std::string value = Trim(line.substr(colon + 1));
             if (indent == 0) {
                 section = key;
-                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "lives" && key != "dialogue" && key != "session" && key != "progress" && key != "debug")) {
+                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "lives" && key != "dialogue" && key != "session" && key != "progress" && key != "debug" && key != "game")) {
                     section.clear();
                     reject();
                 }
@@ -128,15 +129,19 @@ namespace rage {
             const std::string fullKey = section + "." + key;
             // Old settings files included gameplay values. They must not mask tuning edits.
             const auto kind = preferencesOnly ? ConfigFile::Settings : fileKind;
-            if (kind == ConfigFile::Settings && (section == "player" || section == "lives" || section == "debug" || section == "session" || section == "progress")) continue;
-            if (kind == ConfigFile::Tuning && section != "player" && section != "lives" && section != "debug") continue;
+            if (kind == ConfigFile::Settings && (section == "game" || section == "player" || section == "dialogue" || section == "lives" || section == "debug" || section == "session" || section == "progress")) continue;
+            if (kind == ConfigFile::Tuning && section != "player" && section != "lives" && section != "debug" && section != "game" && section != "dialogue") continue;
             if (kind == ConfigFile::SaveData && section != "session" && section != "progress") continue;
             if (section.empty() || !seen.insert(fullKey).second) {
                 reject();
                 continue;
             }
             bool accepted = false;
-            if (fullKey == "window.width") accepted = Number(value, values.windowWidth);
+            if (fullKey == "game.version") {
+                accepted = !value.empty() && value.size() <= 32;
+                if (accepted) values.version = value;
+            }
+            else if (fullKey == "window.width") accepted = Number(value, values.windowWidth);
             else if (fullKey == "window.height") accepted = Number(value, values.windowHeight);
             else if (fullKey == "window.target_fps") accepted = Number(value, values.targetFps);
             else if (fullKey == "window.unlimited_fps") accepted = Boolean(value, values.unlimitedFps);
@@ -150,6 +155,7 @@ namespace rage {
             else if (fullKey == "debug.show_hitboxes") accepted = Boolean(value, values.showHitboxes);
             else if (fullKey == "debug.unlock_all_levels") accepted = Boolean(value, values.unlockAllLevels);
             else if (fullKey == "debug.invincible") accepted = Boolean(value, values.invincible);
+            else if (fullKey == "debug.checkpoint_shortcuts") accepted = Boolean(value, values.checkpointShortcuts);
             else if (fullKey == "progress.tutorial_checkpoint") {
                 int checkpoint = 0;
                 accepted = Number(value, checkpoint) && checkpoint >= 0 &&
@@ -161,6 +167,11 @@ namespace rage {
                 int level = 0;
                 accepted = Number(value, level);
                 if (accepted) values.highestUnlockedLevel = std::max(0, level);
+            }
+            else if (fullKey == "progress.highest_played_level") {
+                int level = 0;
+                accepted = Number(value, level) && level >= 0;
+                if (accepted) values.highestPlayedLevel = level;
             }
             else if (fullKey == "progress.game_completed") accepted = Boolean(value, values.gameCompleted);
             else if (fullKey == "progress.game_mode") {
@@ -176,7 +187,6 @@ namespace rage {
                     else values.hardcoreLives = lives;
                 }
             }
-            else if (fullKey == "player.max_health") accepted = Number(value, values.maxHealth);
             else if (section == "player") {
                 for (const auto &setting: playerSettings) {
                     if (setting.key == key) {
@@ -215,25 +225,40 @@ namespace rage {
                  << "\naudio:\n  master_volume: " << std::clamp(values.masterVolume, 0.0f, 1.0f)
                  << "\n  muted: " << (values.muted ? "true" : "false")
                  << "\n  music_volume: " << std::clamp(values.musicVolume, 0.0f, 1.0f)
-                 << "\n  sfx_volume: " << std::clamp(values.sfxVolume, 0.0f, 1.0f)
-                 << "\ndialogue:\n  characters_per_second: " << values.charactersPerSecond << '\n';
+                 << "\n  sfx_volume: " << std::clamp(values.sfxVolume, 0.0f, 1.0f) << '\n';
         }
+        // Separate comment lines survive edits to individual YAML values.
+        const auto entry = [&file](std::string_view key, const auto &value, std::string_view comment) {
+            file << "  # " << comment << '\n' << "  " << key << ": " << value << '\n';
+        };
         if (kind == ConfigFile::All || kind == ConfigFile::Tuning) {
-            file << "player:\n  max_health: " << values.maxHealth;
-            for (const auto &setting : playerSettings) file << "\n  " << setting.key << ": " << values.*(setting.field);
-            file << "\nlives:\n  regular: " << values.regularLives << "\n  hardcore: " << values.hardcoreLives << '\n';
-            file << "\ndebug:\n  show_hitboxes: " << (values.showHitboxes ? "true" : "false")
-                 << "\n  unlock_all_levels: " << (values.unlockAllLevels ? "true" : "false")
-                 << "\n  invincible: " << (values.invincible ? "true" : "false") << '\n';
+            file << "game:\n";
+            entry("version", values.version, "Version label displayed in Settings.");
+            file << "dialogue:\n";
+            entry("characters_per_second", values.charactersPerSecond, "Base typewriter speed in characters/second; 0 reveals text immediately.");
+            file << "player:\n";
+            for (const auto &setting : playerSettings) entry(setting.key, values.*(setting.field), setting.comment);
+            file << "lives:\n";
+            entry("regular", values.regularLives, "Starting life budget for Regular mode; shared across frontier levels.");
+            entry("hardcore", values.hardcoreLives, "Starting life budget for Hardcore mode; earlier levels have infinite lives in either mode.");
+            file << "debug:\n";
+            entry("show_hitboxes", values.showHitboxes ? "true" : "false", "Draw collision boxes and debug labels during gameplay.");
+            entry("unlock_all_levels", values.unlockAllLevels ? "true" : "false", "Allow selecting every level; entering and completing levels still saves progression.");
+            entry("invincible", values.invincible ? "true" : "false", "Prevent hazard and fall deaths without disabling progression tracking.");
+            entry("checkpoint_shortcuts", values.checkpointShortcuts ? "true" : "false", "Enable number-key checkpoint jumps while playing; 1 restarts the level.");
         }
-        if (kind == ConfigFile::All || kind == ConfigFile::SaveData)
-            file << "session:\n  last_level: " << values.lastLevel
-                 << "\nprogress:\n  game_started: " << (values.gameStarted ? "true" : "false")
-                 << "\n  tutorial_checkpoint: " << static_cast<int>(values.tutorialCheckpoint)
-                 << "\n  highest_unlocked_level: " << std::max(0, values.highestUnlockedLevel)
-                 << "\n  game_completed: " << (values.gameCompleted ? "true" : "false")
-                 << "\n  game_mode: " << (values.gameMode == GameMode::Hardcore ? "hardcore" : "regular")
-                 << "\n  lives_lost: " << std::max(0, values.livesLost) << '\n';
+        if (kind == ConfigFile::All || kind == ConfigFile::SaveData) {
+            file << "session:\n";
+            entry("last_level", values.lastLevel, "Most recently played level ID (0-3); used by Continue.");
+            file << "progress:\n";
+            entry("game_started", values.gameStarted ? "true" : "false", "Whether a New Game or level entry has started a saved run.");
+            entry("tutorial_checkpoint", static_cast<int>(values.tutorialCheckpoint), "Level 0 checkpoint: 0=bed, 1=refreshed, 2=bathroom, 3=kitchen, 4=living room, 5=garage.");
+            entry("highest_unlocked_level", std::max(0, values.highestUnlockedLevel), "Furthest unlocked level ID (0-3).");
+            entry("highest_played_level", std::max(0, values.highestPlayedLevel), "Furthest entered level ID (0-3); earlier levels have infinite lives.");
+            entry("game_completed", values.gameCompleted ? "true" : "false", "Whether the final level has been completed; enables infinite-life replays.");
+            entry("game_mode", values.gameMode == GameMode::Hardcore ? "hardcore" : "regular", "Selected difficulty: regular or hardcore.");
+            entry("lives_lost", std::max(0, values.livesLost), "Number of lives spent on finite-life levels during the current run.");
+        }
         file.flush();
         if (!file) {
             diagnostics.push_back("Cannot save settings: " + path.string());

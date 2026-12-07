@@ -119,7 +119,8 @@ namespace rage::level3art {
         Window(resources, 1960, 395, false);
         Window(resources, 2600, 395, true);
 
-        for (float x = 60; x < hallX; x += 340) CeilingLight(resources, x);
+        // Skip the first fixture, which would hang beneath the roof entrance opening.
+        for (float x = 400; x < hallX; x += 340) CeilingLight(resources, x);
     }
 
     // Painted block wall: the block sprite at 2x in staggered rows, built up from the floor.

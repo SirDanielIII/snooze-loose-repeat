@@ -19,7 +19,7 @@ namespace rage {
         return candidates.front(); // Loaders diagnose missing files and retain defaults.
     }
 
-    Resources::Resources(const std::filesystem::path &directory) {
+    Resources::Resources(const std::filesystem::path &directory, bool deferred) : loadingDirectory(directory) {
         for (std::size_t i = 0; i < faces.size(); ++i) {
             const auto path = directory / fontPaths[i];
             int length = 0;
@@ -29,15 +29,42 @@ namespace rage {
             if (faces[i].bytes.empty())
                 TraceLog(LOG_WARNING, "Custom font unavailable: %s; using default font", path.string().c_str());
         }
-        for (std::size_t i = 0; i < artwork.size(); ++i) {
-            const auto path = directory / artPaths[i];
-            if (FileExists(path.string().c_str())) {
-                artwork[i] = LoadTexture(path.string().c_str());
-                if (IsTextureValid(artwork[i])) SetTextureFilter(artwork[i], TEXTURE_FILTER_POINT);
+        assets.BeginLoad(directory);
+        // Load just the prioritized chicken row for the first loading frame.
+        assets.LoadNext();
+        audio.BeginLoad(directory, "chicken_clucking");
+        audio.LoadNext(); // The loading-screen chicken can cluck while the remaining assets load.
+        if (!deferred) while (!LoadNext()) {}
+    }
+
+    bool Resources::LoadNext() {
+        if (loadingStage == 0) {
+            if (assets.LoadNext()) loadingStage = 1;
+        } else if (loadingStage == 1) {
+            if (artIndex < artwork.size()) {
+                const auto i = artIndex++;
+                const auto path = loadingDirectory / artPaths[i];
+                if (FileExists(path.string().c_str())) {
+                    artwork[i] = LoadTexture(path.string().c_str());
+                    if (IsTextureValid(artwork[i])) SetTextureFilter(artwork[i], TEXTURE_FILTER_POINT);
+                }
+            } else {
+                loadingStage = 2;
             }
+        } else if (loadingStage == 2) {
+            if (audio.LoadNext()) loadingStage = 3;
         }
-        assets.Load(directory);
-        audio.Load(directory);
+        return Ready();
+    }
+
+    std::string Resources::LoadingStatus() const {
+        const auto count = [](const char *label, std::size_t done, std::size_t total) {
+            return std::string(label) + " " + std::to_string(done) + "/" + std::to_string(total);
+        };
+        if (loadingStage == 0) return count("Loading sprites", assets.RowsLoaded(), assets.RowsToLoad());
+        if (loadingStage == 1) return count("Loading interface art", artIndex, artwork.size());
+        if (loadingStage == 2) return count("Loading audio", audio.RowsLoaded(), audio.RowsToLoad());
+        return "Ready!";
     }
 
     Resources::~Resources() {

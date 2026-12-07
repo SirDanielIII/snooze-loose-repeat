@@ -182,12 +182,11 @@ private:
 
 void TestIntegration() {
     GameConfig config;
-    config.maxHealth = 3;
     auto definition = Level0Definition();
     definition.world = {-1000, 0, 4100, 1250};
     definition.spawn = {100, 606};
     definition.objects = {{.id = "damage", .collision = CollisionType::Hazard, .position = {100, 590},
-                           .size = {100, 100}, .damage = 1, .lethal = false},
+                           .size = {100, 100}, .damage = 0, .lethal = false},
                           {.id = "floor", .position = {0, 650}, .size = {1500, 20}}};
     CollisionLevel level(definition);
     int hits = 0;
@@ -195,7 +194,7 @@ void TestIntegration() {
         .matchesNotification = [](const auto &e) { return e.topic == objectEvents::hazardHit && e.objectId == "damage"; }, .repeatable = true});
     level.Reset(config);
     for (int i = 0; i < 60; ++i) level.Update(1.0f / 60, {}, config);
-    Check(level.GetPlayer().GetHealth() == 2 && hits == 1 && level.GetPlayer().LastDamageSource() == "damage", "Hazard damaged every frame or lost its source ID");
+    Check(!level.GetPlayer().IsDead() && hits == 1 && level.GetPlayer().LastDamageSource() == "damage", "Hazard damaged every frame or lost its source ID");
     level.MutablePlayer().Reset({300, 606}); level.Update(0.02f, {}, config);
     level.MutablePlayer().Reset({100, 606}); level.Update(0.02f, {}, config);
     Check(hits == 2, "Hazard did not rearm after leaving");
@@ -205,6 +204,11 @@ void TestIntegration() {
     level.Update(0.02f, {}, config);
     Check(level.Objects().IsTriggered("once") && !level.Objects().IsActive("once"),
           "Exiting an inactive one-shot trigger cleared its completion state");
+    // Any positive damage kills, even on a non-lethal sensor.
+    Player damaged;
+    damaged.Reset({100, 606}, config);
+    damaged.TakeDamage(1);
+    Check(damaged.IsDead(), "Positive damage did not kill the one-hit player");
     definition.objects.clear();
     CollisionLevel falling(definition); falling.Reset(config);
     for (int i = 0; i < 120 && falling.GetPlayer().LastDamageSource().empty(); ++i) falling.Update(1.0f / 60, {}, config);

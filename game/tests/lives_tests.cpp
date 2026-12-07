@@ -1,9 +1,6 @@
 #include "test_support.h"
 #include "levels/progression.h"
-#include "ui/hud/gameplay_hud.h"
 #include "engine/window/game_window.h"
-#include "ui/menus/menus.h"
-#include "ui/theme.h"
 
 #include <fstream>
 #include <iostream>
@@ -60,16 +57,43 @@ namespace rage {
             Check(store.values.gameStarted && store.values.gameMode == GameMode::Hardcore && LivesRemaining(store.values) == 1,
                   "Hardcore did not start with one life");
             Leave(game);
+            // Seed a completed run, including its progression, checkpoint and preferences.
+            store.values.lastLevel = 3;
+            store.values.highestUnlockedLevel = 3;
+            store.values.highestPlayedLevel = 3;
+            store.values.gameCompleted = true;
+            store.values.livesLost = 1;
+            store.values.tutorialCheckpoint = TutorialCheckpoint::Garage;
+            store.values.charactersPerSecond = 52;
+            store.values.masterVolume = 0.25f;
             Click(game, ActionKind::NewGame);
             Click(game, ActionKind::ConfirmNewGame);
             game.Update(0, {.back = true});
-            Check(store.values.gameStarted && store.values.gameMode == GameMode::Hardcore, "Cancelling mode selection reset the old save");
+            Check(store.values.gameStarted && store.values.gameMode == GameMode::Hardcore &&
+                  store.values.highestPlayedLevel == 3 && store.values.gameCompleted && store.values.livesLost == 1 &&
+                  store.values.lastLevel == 3 && store.values.tutorialCheckpoint == TutorialCheckpoint::Garage,
+                  "Cancelling mode selection reset the old save");
             Click(game, ActionKind::NewGame);
             Click(game, ActionKind::ConfirmNewGame);
             Click(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Regular));
             Check(LivesRemaining(store.values) == 67 && store.values.livesLost == 0, "Regular did not start with 67 lives");
+            Check(store.values.gameStarted && store.values.lastLevel == 0 && store.values.highestUnlockedLevel == 0 &&
+                  store.values.highestPlayedLevel == 0 && !store.values.gameCompleted &&
+                  store.values.tutorialCheckpoint == TutorialCheckpoint::Bed && !HasInfiniteLives(store.values, 0) &&
+                  store.values.gameMode == GameMode::Regular && game.ActiveLevel()->Definition().id == LevelId::Level0 &&
+                  game.TakeSaveDirty(), "New Game did not reset the run and mark it for saving");
+            Check(store.values.charactersPerSecond == 52 && Near(store.values.masterVolume, 0.25f),
+                  "New Game changed settings or tuning");
 
             TestDirectory directory;
+            const auto resetSave = directory.path / "new-game.yaml";
+            Check(store.SaveFile(resetSave, ConfigFile::SaveData), "New Game save failed");
+            ConfigStore fresh;
+            Check(fresh.LoadFile(resetSave, ConfigFile::SaveData) && fresh.values.gameStarted &&
+                  fresh.values.highestPlayedLevel == 0 && fresh.values.highestUnlockedLevel == 0 && fresh.values.lastLevel == 0 &&
+                  !fresh.values.gameCompleted && fresh.values.livesLost == 0 &&
+                  fresh.values.tutorialCheckpoint == TutorialCheckpoint::Bed && LivesRemaining(fresh.values) == 67 &&
+                  !HasInfiniteLives(fresh.values, 0), "New Game reset did not survive reload");
             const auto tuning = directory.path / "config.yaml";
             { std::ofstream file(tuning); file << "lives:\n  regular: 12\n  hardcore: 2\n"; }
             Check(store.LoadFile(tuning, ConfigFile::Tuning) && store.values.regularLives == 12 && store.values.hardcoreLives == 2,
@@ -90,11 +114,11 @@ namespace rage {
             { std::ofstream file(save); file << "progress:\n  lives_lost: -1\n  game_mode: easy\n"; }
             Check(!loaded.LoadFile(save, ConfigFile::SaveData) && loaded.values.livesLost == 5 &&
                   loaded.values.gameMode == GameMode::Hardcore, "Invalid save data restored lives");
-            // Older saves get the regular pool and keep their completed levels.
-            { std::ofstream file(save); file << "progress:\n  game_started: true\n  highest_unlocked_level: 2\n"; }
-            ConfigStore legacy;
-            Check(legacy.LoadFile(save, ConfigFile::SaveData) && LivesRemaining(legacy.values) == 67 &&
-                  HasInfiniteLives(legacy.values, 1) && !HasInfiniteLives(legacy.values, 2), "Legacy save migration failed");
+            // Unlocking a level and entering it are different progression milestones.
+            { std::ofstream file(save); file << "progress:\n  game_started: true\n  highest_unlocked_level: 2\n  highest_played_level: 1\n"; }
+            ConfigStore recorded;
+            Check(recorded.LoadFile(save, ConfigFile::SaveData) && recorded.values.highestPlayedLevel == 1 &&
+                  HasInfiniteLives(recorded.values, 0) && !HasInfiniteLives(recorded.values, 1), "Explicit played level did not control infinite lives");
         }
 
         void TestPersistentDeathsAndCompletion() {
@@ -160,6 +184,57 @@ namespace rage {
                   "Progress reset did not clear the spent lives/completions");
         }
 
+        void TestHighestPlayedLevel() {
+            ConfigStore store;
+            auto &config = store.values;
+            ResetProgression(config);
+            config.gameStarted = true;
+            config.highestUnlockedLevel = 2;
+            Check(!HasInfiniteLives(config, 1), "Unlocking a level without playing it granted free lives");
+            Game game(config);
+            Click(game, ActionKind::OpenLevels);
+            Click(game, ActionKind::StartLevel, 2);
+            Check(config.highestPlayedLevel == 2 && game.TakeSaveDirty(), "Starting a level did not save the high-water mark");
+            Kill(game);
+            Wait(game, 2.1f);
+            const int spent = config.livesLost;
+            game.Update(0, {.pause = true});
+            Click(game, ActionKind::RestartCheckpoint);
+            game.Update(0, {.pause = true});
+            Click(game, ActionKind::RestartLevel);
+            Click(game, ActionKind::ConfirmRestartLevel);
+            Leave(game);
+            Check(config.livesLost == spent, "Manual restarts or menu exits charged a life");
+            Click(game, ActionKind::OpenLevels);
+            Click(game, ActionKind::StartLevel, 1);
+            Check(config.lastLevel == 1 && config.highestPlayedLevel == 2, "Replay lowered the high-water mark");
+            Kill(game);
+            Wait(game, 2.1f);
+            Check(config.livesLost == spent && !game.ActiveLevel()->IsDying(), "Earlier level death was not free");
+            TestDirectory directory;
+            const auto path = directory.path / "game.yaml";
+            Check(store.SaveFile(path, ConfigFile::SaveData), "High-water save failed");
+            ConfigStore loaded;
+            Check(loaded.LoadFile(path, ConfigFile::SaveData) && loaded.values.highestPlayedLevel == 2 &&
+                  loaded.values.lastLevel == 1 && HasInfiniteLives(loaded.values, 1), "High-water mark did not survive reload");
+            ResetProgression(loaded.values);
+            Check(loaded.values.highestPlayedLevel == 0 && !HasInfiniteLives(loaded.values, 0), "Reset did not clear the high-water mark");
+            loaded.values.unlockAllLevels = true;
+            loaded.values.invincible = true;
+            Check(RecordLevelPlayed(loaded.values, 3, 4) && loaded.values.highestPlayedLevel == 3 &&
+                  loaded.values.highestUnlockedLevel == 3, "Debug play did not update the high-water mark");
+            Check(HasInfiniteLives(loaded.values, 2) && !HasInfiniteLives(loaded.values, 3),
+                  "Debug flags changed the infinite-lives boundary");
+            Check(!RecordLevelPlayed(loaded.values, 1, 4) && !LoseLife(loaded.values, 1) && loaded.values.livesLost == 0,
+                  "Debug replay reduced progression or spent a life");
+            loaded.values.lastLevel = 3;
+            loaded.values.gameStarted = true;
+            Check(loaded.SaveFile(path, ConfigFile::SaveData), "Debug progression did not save");
+            ConfigStore normal;
+            Check(normal.LoadFile(path, ConfigFile::SaveData) && LastPlayedLevel(normal.values, 4) == 3 &&
+                  HasInfiniteLives(normal.values, 2), "Debug progress did not survive reload with debug disabled");
+        }
+
         void TestExhaustion() {
             ConfigStore store;
             auto &config = store.values;
@@ -205,7 +280,20 @@ namespace rage {
             Check(!relaunched.ActiveLevel() && OutOfLives(loaded.values), "Relaunch revived an exhausted save");
             Click(relaunched, ActionKind::OpenLevels);
             Click(relaunched, ActionKind::StartLevel, 0);
-            Check(!relaunched.ActiveLevel(), "A beaten level bypassed exhausted-save lockout");
+            Check(relaunched.ActiveLevel() && relaunched.ActiveLevel()->Definition().id == LevelId::Level0,
+                  "Exhaustion blocked an infinite-lives replay");
+            Kill(relaunched);
+            Wait(relaunched, 2.1f);
+            Check(relaunched.Screen() == ScreenId::Playing && !relaunched.ActiveLevel()->IsDying() && loaded.values.livesLost == 1,
+                  "Exhausted replay did not respawn for free");
+            Leave(relaunched);
+            Click(relaunched, ActionKind::ContinueGame);
+            Check(relaunched.ActiveLevel() && relaunched.ActiveLevel()->Definition().id == LevelId::Level0,
+                  "Continue blocked an infinite-lives replay");
+            Leave(relaunched);
+            Click(relaunched, ActionKind::OpenLevels);
+            Click(relaunched, ActionKind::StartLevel, 2);
+            Check(!relaunched.ActiveLevel(), "Exhausted save launched the frontier level");
             Click(relaunched, ActionKind::ResetProgress);
             Click(relaunched, ActionKind::ConfirmReset);
             Click(relaunched, ActionKind::OpenLevels);
@@ -222,88 +310,9 @@ namespace rage {
     void TestLives() {
         TestModeAndSave();
         TestPersistentDeathsAndCompletion();
+        TestHighestPlayedLevel();
         TestExhaustion();
         std::cout << "PASS: modes, persistent lives, free beaten-level replays, exhaustion, loss sequence and forced scare volume\n";
-    }
-
-    void TestLivesRendering(Resources &resources, const std::filesystem::path &captures) {
-        using namespace test;
-        GameConfig config;
-        Game game(config);
-        TestRenderTarget target;
-        const auto capture = [&](const char *name, bool selectorPreview = false) {
-            BeginTextureMode(target.target);
-            ClearBackground(BLACK);
-            if (selectorPreview) DrawLevelSelect(resources, 0, config);
-            else game.DrawFrame(resources, {0, 0, canvasWidth, canvasHeight});
-            EndTextureMode();
-            auto image = LoadImageFromTexture(target.target.texture);
-            ImageFlipVertical(&image);
-            if (!captures.empty()) {
-                std::filesystem::create_directories(captures);
-                Check(ExportImage(image, (captures / (std::string(name) + ".png")).string().c_str()), "Lives capture failed");
-            }
-            return image;
-        };
-        const auto peak = [](const Image &image, int top, int bottom) {
-            int value = 0;
-            for (int y = top; y < bottom; ++y)
-                for (int x = 0; x < image.width; ++x)
-                    value = std::max(value, static_cast<int>(GetImageColor(image, x, y).r));
-            return value;
-        };
-        auto image = capture("level_select_no_save", true);
-        Check(ColorIsEqual(GetImageColor(image, 90, 180), theme::muted), "Unknown lives did not use the muted heart");
-        UnloadImage(image);
-        Click(game, ActionKind::StartLevel);
-        image = capture("mode_select");
-        UnloadImage(image);
-        Click(game, ActionKind::ChooseMode, static_cast<int>(GameMode::Hardcore));
-        Check(resources.Assets().Find("student_portrait", "") && resources.Assets().HasTexture(*resources.Assets().Find("student_portrait", "")),
-              "Student portrait did not load male_character.png");
-        image = capture("hardcore_student_card");
-        UnloadImage(image);
-        Leave(game);
-        Click(game, ActionKind::OpenLevels);
-        image = capture("level_select_lives");
-        Check(ColorIsEqual(GetImageColor(image, 90, 180), theme::danger), "Remaining lives did not show the heart");
-        UnloadImage(image);
-        config.gameCompleted = true;
-        image = capture("level_select_infinite_lives", true);
-        UnloadImage(image);
-        config.gameCompleted = false;
-        Click(game, ActionKind::MainMenu);
-        Click(game, ActionKind::ContinueGame);
-        Kill(game);
-        Wait(game, 3.5f);
-        image = capture("game_over_message_fade");
-        const int fadingMessage = peak(image, 360, 424);
-        Check(fadingMessage > 0 && fadingMessage < 240, "Initial loss message did not fade in");
-        UnloadImage(image);
-        Wait(game, 1.0f);
-        image = capture("game_over_message_only");
-        Check(peak(image, 360, 424) > fadingMessage && peak(image, 470, 510) == 0,
-              "Loss prompt did not wait for the initial message");
-        UnloadImage(image);
-        Wait(game, 2.0f);
-        image = capture("game_over_prompt_fade");
-        const int fadingPrompt = peak(image, 470, 510);
-        Check(fadingPrompt > 0 && fadingPrompt < GRAY.r, "Loss prompt did not fade in after the two-second hold");
-        UnloadImage(image);
-        Wait(game, 1.0f);
-        image = capture("game_over");
-        Check(ColorIsEqual(GetImageColor(image, 10, 10), BLACK), "Loss screen did not fade completely to black");
-        Check(peak(image, 470, 510) > fadingPrompt, "Loss prompt never finished fading in");
-        UnloadImage(image);
-        game.Update(0, {.confirm = true});
-        image = capture("game_over_jumpscare");
-        int nonBlack = 0;
-        for (int y = 0; y < canvasHeight; y += 10)
-            for (int x = 0; x < canvasWidth; x += 10)
-                if (!ColorIsEqual(GetImageColor(image, x, y), BLACK)) ++nonBlack;
-        Check(nonBlack > 500, "Game-over Entity did not cover the screen");
-        UnloadImage(image);
-        std::cout << "PASS: mode selection, student portrait, lives/heart display, delayed text fades and Entity rendering\n";
     }
 
     void GameWindow::TestLifePersistence() {

@@ -6,6 +6,8 @@
 namespace rage {
     namespace {
         using CP = TutorialCheckpoint;
+        constexpr float kitchenRetreatX = 720.0f;
+        constexpr float ventAnvilFallSpeed = 1600.0f;
 
         bool OnScreen(Rectangle bounds, const Camera2D &camera)
         {
@@ -71,9 +73,7 @@ namespace rage {
     {
         static const LevelDefinition definition{
             .id = LevelId::Level0, .title = "Level 0",
-            .description = "Get out of the house and make it to class.",
-            .plannedContent = "The Entity's morning routine",
-            .intro = {.text = "", .allowReplay = false},
+            .intro = {.text = ""},
             .accent = {108, 181, 170, 255}, .backdrop = ArtId::Level0,
             .world = {-240, -96, 1136, 544}, .spawn = SafeSpawn(CP::Bed),
             .objects = {
@@ -89,7 +89,6 @@ namespace rage {
                 Fixture("laundry-blue", {136, 176, 16, 16}, {0, 7, 16, 9}),
                 Fixture("laundry-red", {188, 160, 32, 32}, {0, 7, 25, 25}), // storage shelf; hitbox is the shelf itself
                 ArtObject("entity", {0, 0, 32, 48}, ""),
-                Trigger("enter-hall", {224, 80, 16, 112}),
                 // Walls above the doorways; the 48px gap below fits the 32px player.
                 SolidPlatform("door-wall-bedroom", {220, 40, 8, 104}, ""),
                 SolidPlatform("door-wall-bathroom", {396, 40, 8, 104}, ""),
@@ -112,7 +111,7 @@ namespace rage {
                 Trigger("enter-kitchen", {800, 32, 32, 48}),
                 // Drop through the ceiling from above the camera onto the upstairs floor.
                 {.id = "vent-anvil", .type = ObjectType::Hazard, .collision = CollisionType::Hazard,
-                 .position = {610, -80}, .size = {36, 16}, .velocity = {0, 480}, .range = {0, 256},
+                 .position = {610, -80}, .size = {36, 16}, .velocity = {0, ventAnvilFallSpeed}, .range = {0, 256},
                  .falls = true, .active = false},
                 SolidPlatform("downstairs-floor", {-240, 416, 1136, 32}, ""),
                 Hazard("water-kitchen", {576, 410, 320, 6}),
@@ -228,9 +227,6 @@ namespace rage {
                 ArtObject("gas-line", {240, 312, 48, 16}, ""), // pipe along the garage ceiling, ending at the wall
                 Hazard("gas", {64, 410, 204, 6}),
                 Hazard("leaking-gas", {268, 318, 14, 10}),
-                Hazard("gas-cloud-a", {136, 392, 16, 24}),
-                Hazard("gas-cloud-b", {224, 392, 8, 24}),
-                Hazard("gas-cloud-c", {264, 392, 4, 24}),
                 Fixture("workbench", {232, 384, 32, 32}, {0, 8, 32, 24}), // tool board sits above; hitbox unchanged
                 Fixture("car-right", {152, 368, 72, 48}, {6, 0, 60, 48}), // car seen from the back; flat roof
                 ArtObject("car-left", {64, 368, 72, 48}, ""),
@@ -302,7 +298,7 @@ namespace rage {
         const auto focus = Level::CameraFocus();
         return {focus.x, focus.y - cameraLift};
     }
-    void Level0::Tell(const char *text) { Say({.text = text}, DialoguePolicy::Interrupt); }
+    void Level0::Tell(const std::string &text) { Say({.text = text}, DialoguePolicy::Interrupt); }
     void Level0::ResumeAt(CP point) { restartAt = point; Restart(); }
 
     void Level0::SetCheckpoint(CP point)
@@ -314,17 +310,23 @@ namespace rage {
                 if (showerHintUnlocked)
                     Say({.text = "Hold S, then press Space to crouch jump over the shower and onto the shelf.",
                          .speedMultiplier = 0}, DialoguePolicy::Interrupt);
-                else Tell("The water's live. Up the fixtures, into the vent.");
+                else Tell("Hmmmm... I think you should try getting to the vent up there.");
                 break;
-            case CP::Kitchen: Tell("Checkpoint. Strafe left onto the fridge. Keep moving; the furniture won't hold forever."); break;
+            case CP::Kitchen: Tell("Making progress... Let's get through the kitchen!"); break;
             case CP::LivingRoom:
-                Tell("Watch the grates and the fireballs. Hop onto the fireplace to get past it.");
+                Tell("I think there's something wrong with your furniture.");
                 break;
             case CP::Garage:
-                Tell("Pipe burst. Gas on the floor. The far door looks promising.");
+                Tell("Seems like a bunch of gas leaks. We need to find a way out of here.");
                 break;
             default: break;
         }
+    }
+
+    bool Level0::DebugJumpToCheckpoint(int number) {
+        if (number < 1 || number > 6) return false;
+        ResumeAt(static_cast<CP>(number - 1));
+        return true;
     }
 
     void Level0::OnReset()
@@ -343,9 +345,9 @@ namespace rage {
         for (auto &furniture : fragileFurniture) furniture = {.id = furniture.id};
         furnitureDebris.Clear();
         microwaveBlastAge = -1;
-        deathQuip = nullptr;
+        deathQuip.reset();
         hasKey = garageUnlocked = exitQueued = stoodOnCar = lightDropped = roofBroken = false;
-        hallEntered = ventTrapDropped = false;
+        ventTrapDropped = false;
         enteredVent = restartAt == CP::Kitchen;
         phaseStart = entityUntil = 0;
         wakePrompt.Reset();
@@ -364,17 +366,17 @@ namespace rage {
         }
     }
 
-    void Level0::Fail(const char *source, const char *quip) { deathQuip = quip; Die(source); }
+    void Level0::Fail(const char *source, const std::string &quip) { deathQuip = quip; Die(source); }
     void Level0::OnPlayerDeath()
     {
         // Fatal physics can precede OnUpdate: save a room the player has fully entered.
         UpdateRoomCheckpoints();
         for (const char *id : fireballIds) DeactivateObject(id);
-        if (deathQuip) { Tell(deathQuip); deathQuip = nullptr; return; }
+        if (deathQuip) { Tell(*deathQuip); deathQuip.reset(); return; }
         const auto &source = GetPlayer().LastDamageSource();
         if (source == "shower-trip") {
             showerHintUnlocked = true;
-            Say({.text = "I forgot comp sci students were allergic to showers.\nHold S, then press Space to crouch jump over the shower.",
+            Say({.text = "I forgot comp sci students were allergic to showers.",
                  .speedMultiplier = 0}, DialoguePolicy::Interrupt);
             return;
         }
@@ -383,25 +385,44 @@ namespace rage {
             return;
         }
         if (source.starts_with("entity-") || source == "bedroom-trip") { Tell(""); return; }
-        if (source == "hall-light" || source == "kitchen-light" || source == "key-light" || source == "vent-anvil") Tell("Heads up. Too late.");
-        else if (source.starts_with("water")) Tell("Yeah that was live.");
-        else if (source.starts_with("fire")) Tell("You're cooked.");
-        else if (source == "gas") Tell("The floor is gas. Literally.");
-        else Tell("gg.");
+        if (source == "hall-light" || source == "kitchen-light" || source == "key-light" || source == "vent-anvil") {
+            Tell(RandomDialogue({
+                "HEADS UP- oh, too late.",
+                "Maybe you should try dodging next time.",
+                "Just don't get hit in the head bruh.",
+                "Man, you suck at this."
+            }));
+        }
+        else if (source.starts_with("water")) Tell("Swimming in electric water typically doesn't bode well.");
+        else if (source.starts_with("fire")) {
+            Tell(RandomDialogue({
+                "You're cooked.",
+                "Roasted!"
+            }));
+        }
+        else if (source == "gas") {
+            Tell("Fun Fact: Humans breathe oxygen.");
+        }
+        else {
+            Tell(RandomDialogue({
+                "GG...",
+                "Embarrassing.",
+                "Aw hell nah."
+            }));
+        }
     }
 
     void Level0::OnTrigger(GameObject &object)
     {
         if (phase != Phase::Exploring) return;
         const auto &id = object.Id();
-        if (id == "enter-hall" && checkpoint == CP::Refreshed) { hallEntered = true; Tell("Bathroom's leaking. Mind the ceiling."); }
-        else if (id == "enter-bathroom" && checkpoint == CP::Refreshed) SetCheckpoint(CP::Bathroom);
+        if (id == "enter-bathroom" && checkpoint == CP::Refreshed) SetCheckpoint(CP::Bathroom);
         else if (id == "enter-kitchen" && checkpoint == CP::Bathroom) SetCheckpoint(CP::Kitchen);
         else if (id == "key-pocket" && roofBroken && !hasKey) {
             hasKey = true;
             DeactivateObject("key-pocket");
             RequestSound("key_get");
-            Notify("Key get");
+            Notify("Key get!");
         }
     }
 
@@ -504,8 +525,29 @@ namespace rage {
 
     void Level0::UpdateFireplace(float dt)
     {
-        for (const char *id : fireballIds)
-            if (Objects().IsActive(id) && Objects().Get(id)->Position().x > 568) DeactivateObject(id);
+        // Let the fireball reach a visible solid fixture instead of despawning at the doorway.
+        // If furniture has collapsed, it can keep travelling to the next fixture or the kitchen wall.
+        static constexpr std::array impactTargets{"kitchen-counter", "kitchen-sink", "kitchen-table",
+            "chair-front", "fridge", "kitchen-right-wall"};
+        for (const char *id : fireballIds) {
+            auto *ball = Objects().Get(id);
+            if (!ball->IsActive()) continue;
+            const auto bounds = ball->Bounds();
+            const float previousLeft = bounds.x - ball->Velocity().x * dt;
+            float impactX = 1e9f;
+            for (const char *targetId : impactTargets) {
+                const auto *target = Objects().Get(targetId);
+                if (!target->IsActive()) continue;
+                const auto solid = target->CollisionBounds();
+                if (bounds.y + bounds.height <= solid.y || bounds.y >= solid.y + solid.height) continue;
+                if (previousLeft < solid.x + solid.width && bounds.x + bounds.width >= solid.x)
+                    impactX = std::min(impactX, solid.x);
+            }
+            if (impactX < 1e9f) {
+                ball->SetPosition({impactX - bounds.width, bounds.y});
+                ShatterObject(id, {238, 104, 52, 255}, 416);
+            }
+        }
         if (IsDying()) return;
         // Fixed, uneven gaps between volleys; the third and fifth volleys are triples.
         static constexpr std::array gaps{2.2f, 3.7f, 2.6f, 4.1f, 3.1f};
@@ -549,12 +591,6 @@ namespace rage {
     InputFrame Level0::PlayerControls(const InputFrame &input) const
     {
         return SimulatePlayer() ? input : InputFrame{};
-    }
-
-    bool Level0::VentTrapActive() const
-    {
-        const auto* anvil = Objects().Get("vent-anvil");
-        return ventTrapDropped && !IsInvincible() && anvil->IsActive() && anvil->State() == "fall";
     }
 
     void Level0::Notify(const char *text)
@@ -640,7 +676,10 @@ namespace rage {
                 DeactivateObject("sleeper");
                 MutablePlayer().Reset(SafeSpawn(CP::Refreshed));
                 MutablePlayer().EmptyStamina();
-                Tell("A/D to move. Space to jump. S to crouch.");
+                Tell(RandomDialogue({
+                    "Wake up! You're late for school! \nIn case you forgot how to walk, it's A/D, and W to jump.",
+                    "Wakey wakey, it's time for school! Use A/D to walk, and W to jump."
+                }));
             }
             return;
         }
@@ -654,7 +693,17 @@ namespace rage {
                 phase = Phase::Exploring;
                 SetCheckpoint(CP::Refreshed);
                 MutablePlayer().Reset(RespawnPoint());
-            } else if (input.move != 0 || input.jump || input.duck || input.climb) Die("bedroom-trip");
+            } else if (input.move != 0 || input.jump || input.duck || input.climb) {
+                Die("bedroom-trip");
+                Tell(RandomDialogue({
+                    "I don't think that was the right button.",
+                    "Dude, it's not that hard.",
+                    "How are you struggling to walk?",
+                    "At this point, you may as well just keep standing there.",
+                    "JUST PRESS YOUR MOVEMENT BUTTONS TO GO!",
+                    "Hello? WASD?",
+                }));
+            }
             return;
         }
         const auto body = GetPlayer().Bounds();
@@ -662,24 +711,26 @@ namespace rage {
             exitRoomRevealed = true;
         if (exitRoomRevealed) exitRevealProgress = std::min(1.0f, exitRevealProgress + dt / 0.35f);
         if (body.x >= 680 && body.y + body.height <= 81) enteredVent = true;
-        if (enteredVent && !ventTrapDropped && !IsInvincible() && body.x < 648 && body.y + body.height <= 112) {
+        const bool ventCheckpoint = checkpoint == CP::Bathroom || checkpoint == CP::Kitchen;
+        auto* ventAnvil = Objects().Get("vent-anvil");
+        if (ventCheckpoint && enteredVent && !ventTrapDropped && !IsInvincible() &&
+            body.x < 648 && body.y + body.height <= 192.01f) {
             ventTrapDropped = true;
-            auto* anvil = Objects().Get("vent-anvil");
-            anvil->SetPosition({body.x + body.width / 2 - anvil->Size().x / 2, anvil->Position().y});
-            MutablePlayer().Stop();
             ActivateObject("vent-anvil");
             StartObjectFall("vent-anvil");
         }
-        if (VentTrapActive()) return;
+        // Follow the player while falling, like the shared punishment anvil.
+        // Never freeze movement or force a death merely for retreating inside the vent.
+        if (ventTrapDropped && ventAnvil->IsActive() && ventAnvil->State() == "fall")
+            ventAnvil->SetPosition({body.x + body.width / 2 - ventAnvil->Size().x / 2,
+                                    ventAnvil->Position().y});
         if (GetPlayer().IsDead()) return;
 
         UpdateRoomCheckpoints();
 
-        // Repositioning is allowed up to the boundary; crossing it triggers the Entity immediately.
-        const bool farBack = (checkpoint == CP::Refreshed && hallEntered && body.x < 96) ||
-            (checkpoint == CP::Bathroom && body.x < 344) ||
-            (checkpoint == CP::Kitchen && body.x < 720 && body.y + body.height <= 112) ||
-            (checkpoint == CP::LivingRoom && body.x > 648) ||
+        // Upstairs retreats are not punished by the Entity; the vent has its own anvil.
+        // Allow a deeper retreat into the kitchen from the living-room checkpoint.
+        const bool farBack = (checkpoint == CP::LivingRoom && body.x > kitchenRetreatX) ||
             (checkpoint == CP::Garage && body.x > 440);
         if (farBack) {
             StartEntityScare();

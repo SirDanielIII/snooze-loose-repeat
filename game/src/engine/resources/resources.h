@@ -22,7 +22,11 @@ namespace rage {
     // Owns font, textures and audio; destroyed before RaylibContext.
     class Resources {
     public:
-        explicit Resources(const std::filesystem::path &directory);
+        explicit Resources(const std::filesystem::path &directory, bool deferred = false);
+        bool LoadNext();
+        bool Ready() const { return loadingStage == 3; }
+        std::string LoadingStatus() const;
+
 
         ~Resources();
 
@@ -81,6 +85,9 @@ namespace rage {
         Vector2 LayoutText(std::string_view text, Vector2 position, float size, float spacing,
                            Color color, FontRole role, bool draw, Rectangle *inkBounds = nullptr) const;
         std::array<Texture2D, static_cast<std::size_t>(ArtId::Count)> artwork = {};
+        std::filesystem::path loadingDirectory;
+        int loadingStage = 0;
+        std::size_t artIndex = 0;
         AssetManager assets;
         AudioManager audio; // Unloaded with Resources, before the audio device closes.
     };

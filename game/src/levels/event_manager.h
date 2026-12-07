@@ -7,7 +7,7 @@
 #include <vector>
 
 namespace rage {
-    enum class DialogueRevealMethod { None, Natural, Enter, Instant };
+    enum class DialogueRevealMethod { None, Natural, Instant };
 
     struct EventNotification {
         std::string topic;

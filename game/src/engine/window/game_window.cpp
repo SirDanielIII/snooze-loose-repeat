@@ -1,4 +1,6 @@
 #include "engine/window/game_window.h"
+#include "ui/theme.h"
+#include "ui/text/text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -37,7 +39,7 @@ namespace rage {
     GameWindow::GameWindow(ConfigStore configuration, std::filesystem::path directory,
                            std::filesystem::path settings, bool test)
         : config(std::move(configuration)), settingsPath(std::move(settings)), smokeTest(test),
-          context(config.values, test), resources(directory), game(config.values) {
+          context(config.values, test), resources(directory, !test), game(config.values), startupComplete(test) {
         for (const auto &diagnostic: config.diagnostics) TraceLog(LOG_WARNING, "%s", diagnostic.c_str());
         // Smoke tests begin windowed; the desktop preference is restored on normal startup.
 #if !defined(PLATFORM_WEB)
@@ -99,20 +101,48 @@ namespace rage {
 
     void GameWindow::Frame(float dt, const InputFrame &input) {
         const float delta = std::isfinite(dt) ? std::clamp(dt, 0.0f, 0.1f) : 0.0f;
+        auto &audio = resources.Audio();
+        if (IsAudioDeviceReady()) SetMasterVolume(1.0f);
+        if (!startupComplete) {
+            audio.SetMasterGain(config.values.muted ? 0.0f : config.values.masterVolume);
+            audio.SetVolumes(config.values.musicVolume, config.values.sfxVolume);
+            const double now = GetTime();
+            if (loadingStartedAt < 0) loadingStartedAt = now;
+            // Render before bulk loading. Bound work per frame, keeping all GPU/audio
+            // calls on the main thread (a single large file can still exceed the budget).
+            if (loadingFrameDrawn && !resources.Ready()) {
+                const double deadline = GetTime() + 0.004;
+                for (int i = 0; i < 8 && !resources.Ready(); ++i) {
+                    resources.LoadNext();
+                    if (GetTime() >= deadline) break;
+                }
+            }
+            if (resources.Ready() && now - loadingStartedAt >= 1.2) {
+                startupComplete = true;
+                audio.SetSceneSounds({});
+                audio.Update(delta);
+            } else {
+                audio.SetSceneSounds({{"chicken_clucking", 1, 0.5f}});
+                audio.Update(delta);
+                Draw();
+                loadingFrameDrawn = true;
+                return; // Ignore game/menu input while resources are incomplete.
+            }
+            Draw();
+            return; // Do not forward loading-screen input to the menu.
+        }
         const int previousFps = config.values.EffectiveTargetFps();
         const bool previousFullscreen = config.values.fullscreen;
         game.Update(delta, input);
         if (previousFullscreen != config.values.fullscreen) ApplyFullscreenPreference();
         if (!smokeTest && previousFps != config.values.EffectiveTargetFps()) SetTargetFPS(config.values.EffectiveTargetFps());
-        if (IsAudioDeviceReady()) SetMasterVolume(1.0f);
         // Audio: volumes, pause ducking, the screen's music, then the sounds requested this frame.
-        auto &audio = resources.Audio();
         audio.SetMasterGain(config.values.muted ? 0.0f : config.values.masterVolume);
         audio.SetVolumes(config.values.musicVolume, config.values.sfxVolume);
         audio.SetPaused(game.IsLevelPaused()); // Before the click, so pausing doesn't cut its own click.
         const auto music = game.MusicTrack();
         if (music.empty()) audio.StopMusic(0);
-        else audio.PlayMusic(music);
+        else audio.PlayMusic(music, 1, music == menuMusic ? "you_win" : "");
         for (const auto &request: game.TakeSoundRequests()) {
             if (request.action == SoundAction::StopEffects) audio.StopEffects();
             else audio.Play(request.id, request.fadeInSeconds, request.fadeOutSeconds, request.maxSeconds, request.fullVolume);
@@ -141,6 +171,45 @@ namespace rage {
         preferencesPending = false;
     }
 
+    void GameWindow::DrawLoading(Rectangle physical) {
+        static constexpr const char *jokes[] = {
+            "Teaching the chicken how to cross the road...",
+            "Calculating how late you are for class...",
+            "Installing helicopter hats on the birds...",
+            "Teaching the Entity how to be annoying...",
+            "Charging the electrical wires...",
+            "Waiting for the stairs to finish construction...",
+            "Checking whether pigs can actually fly...",
+            "Downloading more academic pressure...",
+            "Loading an irresponsible number of anvils...",
+            "Giving the chicken right of way...",
+            "Preparing your next excuse for missing class...",
+            "Making sure gravity still works...",
+            "Negotiating with campus geese...",
+            "Putting the rainbow in the slide...",
+            "Looking for the snooze button...",
+            "Rendering your poor life choices..."
+        };
+        constexpr int jokeCount = sizeof(jokes) / sizeof(jokes[0]);
+        const double elapsed = std::max(0.0, GetTime() - loadingStartedAt);
+        if (loadingJoke < 0 || elapsed >= nextLoadingJokeAt) {
+            int next = GetRandomValue(0, jokeCount - 1);
+            if (next == loadingJoke) next = (next + 1) % jokeCount;
+            loadingJoke = next;
+            nextLoadingJokeAt = elapsed + 1.6;
+        }
+        resources.BeginFrame();
+        resources.SetViewport(physical);
+        const ScopedModelview viewport(ViewportMatrix(physical));
+        DrawRectangle(0, 0, canvasWidth, canvasHeight, Color{19, 25, 39, 255});
+        DrawGameTitle(resources, {0, 148, canvasWidth, 70}, 52);
+        const auto &assets = resources.Assets();
+        if (const auto *chicken = assets.Find("chicken"); chicken && assets.HasTexture(*chicken))
+            assets.Draw(*chicken, FrameAt(*chicken, elapsed), {canvasWidth / 2.0f, 420}, Facing::Right, {}, 10);
+        resources.DrawCenteredText(jokes[loadingJoke], {60, 540, canvasWidth - 120, 52}, 30, 1, theme::gold);
+        resources.DrawCenteredText(resources.LoadingStatus(), {0, 630, canvasWidth, 40}, 22, 1, theme::menuPlay);
+    }
+
     void GameWindow::Draw() {
         const Rectangle destination = Destination();
         const auto dpi = WindowPixelScale();
@@ -150,7 +219,8 @@ namespace rage {
 
         BeginDrawing();
         ClearBackground(BLACK);
-        game.DrawFrame(resources, physical);
+        if (startupComplete) game.DrawFrame(resources, physical);
+        else DrawLoading(physical);
         EndDrawing();
     }
 }

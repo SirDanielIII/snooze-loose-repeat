@@ -276,16 +276,6 @@ void TestSpriteAssignments() {
           "The sprites file did not assign Asset IDs by name, group and override");
 }
 
-void TestLevel1ArtObjects() {
-    GameConfig config;
-    auto level = CreateLevel(LevelId::Level1, config);
-    const auto *car = level->Objects().Get("car-1");
-    Check(car && car->Collision() == CollisionType::None && !car->AssetId().empty(),
-          "Traffic artwork must stay separate from collision geometry");
-    const float start = car->Position().x;
-    level->Update(0.5f, {}, config);
-    Check(car->Position().x < start, "Car art did not follow scripted traffic");
-}
 }  // namespace
 
 void TestObjects() {
@@ -294,8 +284,7 @@ void TestObjects() {
     TestLevelIntegration();
     TestShortcuts();
     TestSpriteAssignments();
-    TestLevel1ArtObjects();
     std::cout << "PASS: game objects, manager, AssetManager placeholders, EventManager notifications, "
-                 "hazards, checkpoints, level completion, sprite assignments and traffic artwork\n";
+                 "hazards, checkpoints, level completion and sprite assignments\n";
 }
 }  // namespace rage

@@ -52,17 +52,21 @@ namespace rage {
             std::uint64_t id = 0;
         };
 
+        bool DebugJumpToCheckpoint(int number) override;
         void OnReset() override;
         void OnRespawn() override;
+        void SayCheckpointHint();
         void OnPlayerDeath() override;
         void OnDeathUpdate(float dt) override { UpdateScript(dt, {}); SyncObjects(); }
         void OnUpdate(float dt, const InputFrame& input) override;
         void OnTrigger(GameObject& object) override;
         void UpdateScript(float dt, const InputFrame& input);
-        bool SimulatePlayer() const override { return crashView == CrashView::None && !sliding; }
+        bool SimulatePlayer() const override { return (crashView == CrashView::None || crashView == CrashView::Approaching) && !sliding; }
+        bool TrackIdle() const override { return crashView == CrashView::None && !sliding; }
         InputFrame PlayerControls(const InputFrame& input) const override;
         Rectangle CameraRegion() const override;
         void StartCrashView();
+        void BeginCrashPan();
         void UpdateCrashView(float dt);
         void StartRainbowSlide();
         // Every visible thing is an object (see WithArtObjects in level_1.cpp). SyncObjects
@@ -70,6 +74,7 @@ namespace rage {
         // it is on screen; it runs after every update and reset. SetUpStandIns gives each
         // its original drawing, used until its sprite exists in Game Data.
         void SyncObjects();
+        bool InCameraView(Rectangle bounds, float margin = 0) const;
         void SetUpStandIns();
         bool LightGreen(int x) const;
         Vector2 CrashImpact() const;
@@ -78,6 +83,7 @@ namespace rage {
         Rectangle WreckBody(std::size_t roof, float* progress = nullptr) const;
         // Only text: every drawing is an object now, so words stay on top of sprites.
         void DrawWorldFront(const Resources& resources) const override;
+        void DrawWorldOverlay(const Resources& resources) const override;
         void SubmitSprites(RenderQueue& queue, const Resources& resources) const override;
         void DrawHud(const Resources& resources) const override;
         std::vector<Event> CreateEvents();
@@ -98,6 +104,7 @@ namespace rage {
         std::array<Bird, 3> birds;
         std::uint64_t nextHazardId = 1;
         float pigSpawnSeconds = 0;
+        float lastBirdPushAt = -1000.0f;
         bool crashImpact = false;
         std::array<FallingStar, 9> stars = {};
         FakeTimer timer;
@@ -106,21 +113,27 @@ namespace rage {
         float collisionCooldown = 0.0f;
         float roadSpringEndsAt = 0.0f;
         float pileupSeconds = 0.0f;
+        float crashSoundSeconds = -1.0f; // Starts as the lead car emerges; impact is 2.25 seconds later.
         float slideProgress = 0.0f;
         float chickenX = 0.0f;
+        float chickenAnimationStartedAt = -1.0f;
         float furthestRoadX = 0.0f;
         Rectangle chickenRam = {};
         bool chickenRamming = false;
         bool chickenAttackUsed = false;
-        float anvilLandedAt = 0.0f;
+        bool campusChickenAttack = false;
+        bool campusChickenPushed = false;
+        bool diedToChicken = false;
+        float campusEdgeSeconds = 0.0f;
         bool roadCheckpointReached = false;
+        bool replayingCrash = false;
         bool skyCheckpointReached = false;
         bool pileupStarted = false;
         bool pileupSettled = false;
         bool sliding = false;
         bool slideFinished = false;
         bool catchingRainbow = false;
-        enum class CrashView { None, PanToChicken, Watching, PanToPlayer };
+        enum class CrashView { None, Approaching, PanToChicken, Watching, ChickenFlyingAway, PanToPlayer };
         CrashView crashView = CrashView::None;
         float crashViewSeconds = 0;
         Vector2 crashCameraFrom{};

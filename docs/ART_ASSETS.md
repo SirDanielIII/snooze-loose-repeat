@@ -30,7 +30,6 @@ At 3840×2160 the 1600×900 logical canvas scales by 2.4. Use the following 4K-r
 | `menu_settings` | `menus/settings.png` | 1600×900 | 3840×2160 |
 | `menu_level_select` | `menus/stage_select.png` | 1600×900 | 3840×2160 |
 | `menu_pause` | `menus/pause.png` | 1600×900 | 3840×2160 |
-| `menu_pause_sprite` | `menus/pause_sprite.png` | 680×510 | 1920×1440 |
 | `menu_preview_level_0` | `menus/previews/level_0.png` | 576×324 | 1920×1080 |
 | `menu_preview_level_1` | `menus/previews/level_1.png` | 576×324 | 1920×1080 |
 | `menu_preview_level_2` | `menus/previews/level_2.png` | 576×324 | 1920×1080 |
@@ -52,7 +51,7 @@ Legacy optional non-menu slots (unchanged):
 
 Missing menu backgrounds use the opaque solid `theme::background` color; other missing textures use the shape drawings in `engine/graphics/placeholder_art.cpp`. `art::DrawMenuArt` returns whether a CSV-defined menu image was drawn; `Resources::DrawArt` remains for legacy non-menu art. Character PNGs should be tightly framed; transparent padding affects the displayed size. For the main menu, export a 16:9 PNG (3840×2160) as `menus/main.png`. It fills the logical viewport behind the title, buttons and description, without any extra illustrated placeholders. The top and right side are reserved for the background artwork.
 
-The pause illustration is omitted entirely when missing. The level selector shows an empty dark preview rectangle until its corresponding PNG is present; export previews at 1920×1080 (16:9), and the transparent pause illustration at 1920×1440 (4:3). These are Game Data assets, independent of world backdrops and sprite assignments. The level selector keeps the preview at a fixed position across all four levels; descriptions are authored in `LevelPreviewDescription()` in `ui/menus/menus.cpp`, not in the CSV. The packaged test PNGs can be replaced with final art at the same dimensions, or at other dimensions with matching sheet rows.
+The pause menu draws the live student ID card instead of an illustration. The level selector shows an empty dark preview rectangle until its corresponding PNG is present; export previews at 1920×1080 (16:9). These are Game Data assets, independent of world backdrops and sprite assignments. The level selector keeps the preview at a fixed position across all four levels; descriptions are authored in `LevelPreviewDescription()` in `ui/menus/menus.cpp`, not in the CSV. The packaged test PNGs can be replaced with final art at the same dimensions, or at other dimensions with matching sheet rows.
 
 Keep labels and button text out of background images. Menus draw text, focus outlines and controls separately. Widget drawing is in `ui/`; colors are in `ui/theme.h`.
 

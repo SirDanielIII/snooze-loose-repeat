@@ -9,7 +9,10 @@
 namespace rage {
     inline constexpr int canvasWidth = 1600;
     inline constexpr int canvasHeight = 900;
-    inline constexpr Rectangle worldViewport = {0, 0, 1600, 660};
+    inline constexpr Rectangle dialogueBounds = {40, 738, 1520, 138};
+    // Equal padding above and below the dialogue panel.
+    inline constexpr Rectangle worldViewport = {0, 0, canvasWidth, 2 * dialogueBounds.y + dialogueBounds.height - canvasHeight};
+    inline constexpr float cameraLookAheadY = 32.0f; // logical screen pixels above the player
 
     inline Vector2 WindowPixelScale() {
         // GetScreenWidth/Height are truncated at fractional DPI scales. Their ratio
@@ -57,6 +60,13 @@ namespace rage {
 
     inline Matrix CameraModelview(Camera2D camera, Matrix viewport) {
         return MatrixMultiply(GetCameraMatrix2D(camera), viewport);
+    }
+
+    // Round only after the camera and display scaling have been applied. Snapping
+    // world coordinates first makes one canvas pixel jump several display pixels.
+    inline Vector2 SnapToScreenPixels(Vector2 point, Matrix modelview) {
+        const auto screen = Vector2Transform(point, modelview);
+        return Vector2Transform({std::round(screen.x), std::round(screen.y)}, MatrixInvert(modelview));
     }
 
     inline Vector2 CanvasCoordinates(Vector2 point, Rectangle destination) {

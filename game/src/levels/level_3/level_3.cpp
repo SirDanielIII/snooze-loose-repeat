@@ -8,20 +8,19 @@
 #include "levels/level_3/level_3_art.h"
 
 namespace rage {
+    namespace {
+        constexpr float roofOpeningLeft = 60.0f, roofOpeningRight = 190.0f;
+    }
     const LevelDefinition &Level3Definition() {
         static const LevelDefinition definition{
             .id = LevelId::Level3,
             .title = "Level 3",
-            .description = "Face the Entity outside the lecture hall.",
-            .plannedContent = "Final encounter ideas: shifting floors, floating furniture, paper airplanes and wall climbs.",
             .intro = {
-                .text = "Oh. You're... still here. Huh.\nThat's fine. That's totally fine.",
+                .text = "Oh. You actually made it to school.\nWell, there's still time to turn around.",
                 .speaker = "The Entity",
                 .speedMultiplier = 1.0f,
                 .startDelay = 0.0f,
                 .fontSize = 24.0f,
-                .allowSkip = true,
-                .allowReplay = true
             },
             .accent = {211, 133, 136, 255},
             .backdrop = ArtId::Level3,
@@ -31,9 +30,10 @@ namespace rage {
                 {.id = "floor", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 650}, .size = {4600, 50}, .assetId = "platform"},
                 // Hallway ceiling, up to the vent. Its underside (y 260) clears a standing jump from the
                 // highest desk; anvils fall through it. Drawn in DrawHallCeiling.
-                {.id = "hall-ceiling", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 0}, .size = {3400, 260}},
+                {.id = "hall-ceiling-left", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 0}, .size = {roofOpeningLeft, 260}},
+                {.id = "hall-ceiling", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {roofOpeningRight, 0}, .size = {3400 - roofOpeningRight, 260}},
                 // Phase 1
-                 {.id = "spikes-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {338, 580}, .size = {1134, 70}}, // thumbtacks, drawn in DrawWorldFront
+                 {.id = "spikes-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {338, 580}, .size = {1134, 70}}, // thumbtacks, drawn before anvils
                 {.id = "table-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {250, 610}, .size = {80, 40}, .assetId = "table"},
                 {.id = "book-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {370, 560}, .size = {30, 14}, .velocity = {0, 500}, .range = {0, 300}, .falls = true, .assetId = "book"},
                 {.id = "chair-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {460, 500}, .size = {40, 30}, .assetId = "chair"},
@@ -110,6 +110,8 @@ namespace rage {
         constexpr float phase1End = 1500.0f;
         constexpr float fallInterval = 1.1;
         constexpr float fallWarning = 0.8f;
+        constexpr float anvilGroundHold = 0.20f;
+        constexpr float anvilGroundFade = 0.35f;
         constexpr float fallObjectSize = 40.0f;
         constexpr int fallPoolSize = 3;
         constexpr float firstFallX = 430.0f;
@@ -159,14 +161,15 @@ namespace rage {
         entityTarget = entityPillarSpot;
         bookTimers.fill(0.0f);
         ResetFallingObjects();
-        deaths = 0;
         secondsSinceBookFell = 999.0f;
-        secondsSinceDeath = 999.0f;
+        lastBookDropUnderPlayerAt = -1000.0f;
         quietSeconds = 0.0f;
         entityVisible = true;
         entityAlpha = 1.0f;
         entityFading = false;
         seatOpen = false;
+        roofEntry = false;
+        walkingToSeat = false;
         ending = false;
         endingTime = 0.0f;
         farewellSaid = false;
@@ -175,34 +178,127 @@ namespace rage {
         ResetDroppingAnvils();
         ResetBirds();
         birdHasPushed = false;
-        birdKilledYou = false;
         secondsSinceBirdPush = 999.0f;
     }
 
     void Level3::OnPlayerDeath() {
-        if (secondsSinceBirdPush < 2.0f) birdKilledYou = true;
-        ++deaths;
-        secondsSinceDeath = 0.0f;
+        const auto& source = GetPlayer().LastDamageSource();
+        std::string line;
+        if (source == "punishment-anvil") {
+            line = RandomDialogue({
+                "Did you think I was going to let you stand there?",
+                "You snooze, you lose. Literally.",
+                "That is NOT a designated resting area.",
+                "Taking a study break before you even get to class? Bold.",
+                "Bonk! Back to class with you."
+            });
+        } else if (source.starts_with("drop-")) {
+            line = RandomDialogue({
+                "HAHAHAHA! Did you see your FACE?!",
+                "AHAHA! Oh, that one's going in my highlight reel.",
+                "Bonk! Hehehe... BONK!",
+                "I told you not to stand still!",
+                "That anvil has better aim than you have attendance.",
+                "You can dodge your assignments, but not that, apparently."
+            });
+        } else if (source.starts_with("fall-")) {
+            line = RandomDialogue({
+                "Is that... an anvil? In a school? Weird.",
+                "That is one way to drop a course.",
+                "You really felt the weight of your education there.",
+                "I guess that lecture was a little too heavy.",
+                "You know, your bed does not have any falling anvils."
+            });
+        } else if (source.starts_with("spikes-") && secondsSinceBirdPush < 2.0f) {
+            line = RandomDialogue({
+                "HAHA! Pecked right off! Good bird. Very good bird.\nHe gets an extra crumb tonight.",
+                "Bird: one. University student: zero.",
+                "My birds are doing better in school than you.",
+                "I paid that bird in breadcrumbs. Worth every crumb.",
+                "A bird just dropped you onto a thousand thumbtacks. Impressive."
+            });
+        } else if (source.starts_with("spikes-") && ElapsedSeconds() - lastBookDropUnderPlayerAt < 2.0f) {
+            line = RandomDialogue({
+                "And that concludes today's lesson on falling books.",
+                "See? Books can't hold you up.",
+                "You really fell for that textbook trap, huh?",
+                "That book was overdue anyway.",
+                "That was a cliffhanger. Without the hanging part."
+            });
+        } else if (source.starts_with("spikes-")) {
+            line = RandomDialogue({
+                "Those are THUMBTACKS, not floor decorations.",
+                "At least you got the point.",
+                "You could have just pinned a note to the board, you know.",
+                "Your performance is not exactly on point, is it?",
+                "Ouch. That looked like it hurt.\nYour bed doesn't hurt. Just saying.",
+                "The floor is lava. Well, worse than lava. Thumbtacks."
+            });
+        } else if (source.starts_with("book-")) {
+            line = RandomDialogue({
+                "Death by textbook. A university classic.",
+                "I told you books cannot hold you up!",
+                "Maybe you should have read the instructions.",
+                "Well, that chapter is closed.",
+                "And you thought buying textbooks was painful."
+            });
+        } else if (GetPlayer().LastCollision().crushed) {
+            line = RandomDialogue({
+                "I know university is stressful, but this is a bit much.",
+                "Look at you, squeezed into the curriculum.",
+                "Crushed by academic pressure. Literally.",
+                "Maybe take a lighter course load next semester."
+            });
+        } else {
+            line = RandomDialogue({
+                "Ouch. That looked like it hurt.\nYour bed doesn't hurt. Just saying.",
+                "You could still go home, you know.",
+                "I am starting to think you like doing this.",
+                "Class dismissed. For you, anyway.",
+                "It is not too late to go back to sleep."
+            });
+        }
+        Say({.text = line, .effects = {.holdSeconds = 1.5f}},
+            DialoguePolicy::Interrupt);
+    }
+
+    void Level3::EnterFromRoof() {
+        roofEntry = true;
+        MutablePlayer().Stop();
+        MutablePlayer().SetPosition({Definition().spawn.x, 0.0f});
+    }
+
+    bool Level3::DebugJumpToCheckpoint(int number) {
+        if (number == 1) return Level::DebugJumpToCheckpoint(number);
+        if (number != 2) return false;
+        Restart();
+        SetRespawnPoint(Objects().Get("checkpoint-1")->Position());
+        RestartCheckpoint();
+        return true;
     }
 
     void Level3::OnRespawn() {
+        roofEntry = false;
         anvilRestSeconds.clear();
         if (ending) {
             Restart();
             return;
         }
         ResetBooks();
+        lastBookDropUnderPlayerAt = -1000.0f;
+        secondsSinceBookFell = 999.0f;
         ResetFallingObjects();
         ResetDroppingAnvils();
         ResetBirds();
+        secondsSinceBirdPush = 999.0f;
         Level::OnRespawn();
     }
 
     // Runs every frame.
     void Level3::OnUpdate(float dt, const InputFrame &input) {
+        if (roofEntry && GetPlayer().Grounded()) roofEntry = false;
         quietSeconds = CanSay() ? quietSeconds + dt : 0.0f;
         secondsSinceBookFell += dt;
-        secondsSinceDeath += dt;
         secondsSinceBirdPush += dt;
         UpdateAnvilFades(dt);
         const auto body = GetPlayer().Bounds();
@@ -214,6 +310,10 @@ namespace rage {
         UpdateFallingObjects(dt);
         UpdateDroppingAnvils(dt);
         UpdateBirds(dt);
+        if (entityFading && !seatOpen && CanSay()) {
+            seatOpen = true;
+            ActivateObject("exit-lecture-hall", false);
+        }
         UpdateEnding(dt, input);
         if (entityFading) {
             entityAlpha -= dt;
@@ -234,8 +334,7 @@ namespace rage {
 
     // Background and the Entity.
     // Thumbtack floors: a row of tacks in rainbow order along each spike strip.
-    void Level3::DrawWorldFront(const Resources &resources) const {
-        DrawSleepingZs(resources);
+    static void DrawThumbtacks(const Resources &resources) {
         const auto *tack = resources.Assets().Find("thumbtack", "");
         if (!tack) return;
         for (const auto &[from, to] : {std::pair{330.0f, 1480.0f}, std::pair{1700.0f, 3400.0f}}) {
@@ -243,6 +342,10 @@ namespace rage {
             for (float x = from + 2; x + 32 <= to; x += 36)
                 resources.Assets().Draw(*tack, colour++ % 7, {x + 16, 650}, Facing::None, {}, 2.0f);
         }
+    }
+
+    void Level3::DrawWorldFront(const Resources &resources) const {
+        DrawSleepingZs(resources);
     }
 
     // Floor: solid #131313 with the floor tile repeated along its top at 2x, the last copy cut off.
@@ -264,11 +367,15 @@ namespace rage {
         const auto *tile = resources.Assets().Find("popcorn_ceiling", "");
         if (!tile) return;
         const float h = tile->frameHeight * 2.0f, w = tile->frameWidth * 2.0f, bottom = 260;
-        DrawRectangleRec({0, -400, endX, bottom + 400}, {19, 19, 19, 255});
-        for (float x = 0; x < endX; x += w) {
-            const float cut = std::min(w, endX - x);
-            resources.Assets().DrawFrameSlice(*tile, 0, {0, 0, cut / 2, static_cast<float>(tile->frameHeight)}, {x, bottom - h, cut, h});
-        }
+        const auto segment = [&](float left, float right) {
+            DrawRectangleRec({left, -400, right - left, bottom + 400}, {19, 19, 19, 255});
+            for (float x = left; x < right; x += w) {
+                const float cut = std::min(w, right - x);
+                resources.Assets().DrawFrameSlice(*tile, 0, {0, 0, cut / 2, static_cast<float>(tile->frameHeight)}, {x, bottom - h, cut, h});
+            }
+        };
+        segment(0, roofOpeningLeft);
+        segment(roofOpeningRight, endX);
     }
 
     // Repeats a Level 0 edge tile at 2x across `area`. Horizontal tiles show their top rows
@@ -379,11 +486,12 @@ namespace rage {
                                   && body.x < top.x + top.width;
 
             if (standing && bookTimers[i] == 0.0f) bookTimers[i] = 0.0001f;
-            if (bookTimers[i] > 0.0f) {
+            if (bookTimers[i] > 0.0f && bookTimers[i] < bookFallDelay) {
                 bookTimers[i] += dt;
                 if (bookTimers[i] >= bookFallDelay) {
-                    StartObjectFall(id);
+                    if (StartObjectFall(id)) RequestSound("book_break");
                     secondsSinceBookFell = 0.0f;
+                    if (standing) lastBookDropUnderPlayerAt = ElapsedSeconds();
                 }
             }
         }
@@ -485,11 +593,15 @@ namespace rage {
 
     void Level3::UpdateAnvilFades(float dt) {
         for (const auto& object : Objects().Objects()) {
-            if (object->AssetId() != "anvil" || !object->IsActive() || object->State() != "land") continue;
+            if (object->AssetId() != "anvil") continue;
+            if (!object->IsActive() || object->State() != "land") {
+                anvilRestSeconds.erase(object->Id());
+                continue;
+            }
             auto& rest = anvilRestSeconds[object->Id()];
             rest += dt;
-            object->SetOpacity(std::clamp(1 - (rest - 1) / 0.65f, 0.0f, 1.0f));
-            if (rest >= 1.65f) object->SetActive(false);
+            object->SetOpacity(std::clamp(1.0f - (rest - anvilGroundHold) / anvilGroundFade, 0.0f, 1.0f));
+            if (rest >= anvilGroundHold + anvilGroundFade) object->SetActive(false);
         }
     }
 
@@ -529,9 +641,19 @@ namespace rage {
 
     // Draws the birds (bird sprite if it exists, otherwise the bird drawing).
     void Level3::SubmitSprites(RenderQueue &queue, const Resources &resources) const {
-        Level::SubmitSprites(queue, resources);
-
+        const auto submit = [&](const GameObject &object) {
+            object.SubmitSprites(queue, resources.Assets(), [&resources, accent = Definition().accent](Rectangle bounds, bool) {
+                art::Platform(resources, bounds, accent);
+            });
+        };
+        for (const auto &object : Objects().Objects())
+            if (object->AssetId() != "anvil") submit(*object);
         for (const auto &bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
+
+        // Keep thumbtacks in front of the scenery, but behind the anvils and player.
+        queue.Submit(Layer::Middle, [&resources] { DrawThumbtacks(resources); });
+        for (const auto &object : Objects().Objects())
+            if (object->AssetId() == "anvil") submit(*object);
     }
 
     bool Level3::BirdOnScreen(int i) const {
@@ -585,9 +707,9 @@ namespace rage {
         return position.x >= hallX - 5 && position.x < hallX + 400 && position.y < 380.0f;
     }
 
-    // Standing on the floor inside the lecture hall.
+    // Anywhere inside the classroom, even while airborne.
     bool Level3::InLectureRoom() const {
-        return GetPlayer().Position().x >= hallX + 410 && GetPlayer().Grounded();
+        return GetPlayer().Position().x >= hallX + 400;
     }
 
     bool Level3::PlayerBetween(float left, float right) const {

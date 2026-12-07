@@ -3,6 +3,8 @@
 #include <algorithm>
 #include <cmath>
 #include "engine/graphics/layout.h"
+#include "ui/theme.h"
+#include "ui/text/text.h"
 
 // The ending: you sit down, the camera shows the empty room and the board, you fall asleep,
 // the screen goes black, the Entity says goodbye, then the credits roll.
@@ -11,9 +13,8 @@ namespace rage {
     namespace {
         constexpr float roomX = 3800.0f;
         constexpr float seatCentre = 4475.0f; // middle of "YOUR SEAT"
-        constexpr Rectangle seatArea{4440, 530, 70, 120};
-        constexpr float viewWidth = 800.0f;   // 1600 / zoom 2
-        constexpr float viewHeight = 330.0f;  // 660 / zoom 2
+        constexpr float viewWidth = worldViewport.width / 2;   // zoom 2
+        constexpr float viewHeight = worldViewport.height / 2;
         constexpr float boardViewY = 306.0f;  // view top once panned: the board's message is on screen
 
         // Timeline, in seconds after sitting down.
@@ -25,11 +26,12 @@ namespace rage {
         constexpr float farewellAt = fadeAt + fadeSeconds + 0.6f;
 
         constexpr float creditsSpeed = 70.0f; // canvas px per second
-        constexpr Rectangle dialogueBox{40, 714, 1520, 162};
 
         struct CreditLine {
             const char *text;
             float size;
+            Color color = theme::paper;
+            FontRole font = FontRole::Regular;
         };
         // Edit names here. An empty line is a gap.
         constexpr CreditLine credits[] = {
@@ -37,14 +39,55 @@ namespace rage {
             {"", 40},
             {"A game by CISC 320 Group 7", 28},
             {"", 60},
-            {"PROGRAMMING", 22},
-            {"Group 7", 28},
+            {"Project Lead", 22, theme::gold},
+            {"Daniel Zhuo", 28},
             {"", 40},
-            {"ART", 22},
-            {"Group 7", 28},
+            {"Level Architects", 22, theme::gold},
+            {"Boaz Park", 28},
+            {"Ethan See-To", 28},
+            {"Noah Segal", 28},
             {"", 40},
-            {"DESIGN AND STORY", 22},
-            {"Group 7", 28},
+            {"Assistant Programmers", 22, theme::gold},
+            {"Kavin Arasu", 28},
+            {"Keya Patel", 28},
+            {"", 40},
+            {"Art Designers", 22, theme::gold},
+            {"Kenny Devine", 28},
+            {"Hunter Anwar", 28},
+            {"", 40},
+            {"Music", 30, theme::gold, FontRole::Heading},
+            {"", 18},
+            {"LEVEL 0", 20, theme::mint},
+            {"2AM", 28},
+            {"Lud & Schlatts Musical Emporium", 22, theme::muted},
+            {"", 24},
+            {"LEVEL 1", 20, theme::mint},
+            {"At The Fair", 28},
+            {"The Green Orbs", 22, theme::muted},
+            {"", 24},
+            {"LEVEL 2", 20, theme::mint},
+            {"Sunset Pier", 28},
+            {"Lud & Schlatts Musical Emporium", 22, theme::muted},
+            {"", 24},
+            {"LEVEL 3", 20, theme::mint},
+            {"Wagner - Ride of the Valkyries", 28},
+            {"Lud & Schlatts Musical Emporium", 22, theme::muted},
+            {"", 24},
+            {"MAIN MENU", 20, theme::mint},
+            {"TipToes", 28},
+            {"Myuu", 22, theme::muted},
+            {"", 24},
+            {"PAUSE MENU", 20, theme::mint},
+            {"10AM", 28},
+            {"Lud & Schlatts Musical Emporium", 22, theme::muted},
+            {"", 60},
+            {"Sound Effects & Additional Assets", 26, theme::gold, FontRole::Heading},
+            {"Lovingly stolen from", 22, theme::muted},
+            {"Minecraft  /  Lethal Company", 26},
+            {"Trap Adventure 2  /  Untitled Goose Game", 26},
+            {"Online memes & the wider internet", 24},
+            {"", 24},
+            {"Original creations belong to their respective creators.", 20, theme::muted},
             {"", 80},
             {"Thanks for playing.", 30},
             {"Now go to class.", 22},
@@ -70,26 +113,33 @@ namespace rage {
         else Level::OnTrigger(object);
     }
 
+    std::string Level3::MusicTrack() const {
+        return creditsTime >= RollSeconds() ? "you_win" : Level::MusicTrack();
+    }
+
     void Level3::StartEnding() {
         if (ending) return;
         ending = true;
         endingTime = 0.0f;
         panFrom = {Camera().target.x - viewWidth / 2, Camera().target.y - viewHeight / 2};
-        // Sit down at your desk.
-        auto &player = MutablePlayer();
-        player.Reset({seatCentre - player.VisualBounds().width / 2, player.Position().y}); // also stops him
+        walkingToSeat = true;
+        Objects().Remove("punishment-anvil");
     }
 
     void Level3::UpdateEnding(float dt, const InputFrame &input) {
         if (!ending) {
-            // Backup for the trigger: you were already standing on the seat when it opened.
-            if (seatOpen && CheckCollisionRecs(GetPlayer().Bounds(), seatArea)) StartEnding();
+            // The confrontation has finished; the player need not reach a particular seat.
+            if (seatOpen && InLectureRoom()) StartEnding();
             return;
         }
-        // He has turned to the board: put him back on the seat, standing still.
-        if (PlayerFacing() == Facing::Left && GetPlayer().Velocity().x < 0) {
-            auto &player = MutablePlayer();
-            player.Reset({seatCentre - player.VisualBounds().width / 2, player.Position().y});
+        if (walkingToSeat) {
+            const float targetX = seatCentre - GetPlayer().VisualStandingBounds().width / 2;
+            if (!AtWalkMark(targetX)) return;
+            MutablePlayer().StopHorizontal();
+            FacePlayer(Facing::Left);
+            walkingToSeat = false;
+            panFrom = {Camera().target.x - viewWidth / 2, Camera().target.y - viewHeight / 2};
+            return;
         }
         const float before = endingTime;
         endingTime += dt;
@@ -98,11 +148,12 @@ namespace rage {
         if (passed(heavyAt))
             // Typed out a letter at a time like the Entity's lines, a bit slower since he's sleepy.
             Say({.text = "My eyes feel heavy.", .speaker = "You", .speedMultiplier = 0.6f,
-                 .effects = {.holdSeconds = 1.5f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
+                 .effects = {.holdSeconds = 1.5f}}, DialoguePolicy::Interrupt);
         if (endingTime >= farewellAt && !farewellSaid && CanSay()) {
             farewellSaid = true;
-            Say({.text = "See you tomorrow.", .speedMultiplier = 0.6f,
-                 .effects = {.holdSeconds = 2.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
+            Say({.text = "Heh... see you tomorrow.", .speedMultiplier = 0.6f,
+                 .effects = {.shakePixels = 1.5f, .shakeHz = 9.0f,
+                             .holdSeconds = 5.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
             return;
         }
         if (farewellSaid && creditsTime < 0 && CanSay()) creditsTime = 0.0f;
@@ -112,23 +163,22 @@ namespace rage {
         if (!input.confirm) return;
         if (creditsTime < RollSeconds()) creditsTime = RollSeconds(); // Enter skips the roll
         else if (creditsTime >= RollSeconds() + 1.0f) // once the prompt is up: back to the menu
-            if (auto *exit = Objects().Get("exit-lecture-hall")) Level::OnTrigger(*exit);
+            CompleteLevel();
     }
 
     InputFrame Level3::PlayerControls(const InputFrame &input) const {
-        if (!ending) return input;
+        if (!ending && !roofEntry) return input;
         InputFrame locked{};
         locked.pause = input.pause;
         locked.toggleFullscreen = input.toggleFullscreen;
-        locked.completeDialogue = input.completeDialogue;
-        // Once he's stopped at the seat, a nudge left turns him around to face the board.
-        if (PlayerFacing() != Facing::Left && std::abs(GetPlayer().Velocity().x) < 1.0f) locked.move = -1.0f;
+        if (walkingToSeat)
+            locked.move = WalkToward(seatCentre - GetPlayer().VisualStandingBounds().width / 2);
         return locked;
     }
 
     // Slides from wherever the camera was to the whole classroom, tilted up to the board.
     Rectangle Level3::CameraRegion() const {
-        if (!ending) return Definition().world;
+        if (!ending || walkingToSeat) return Definition().world;
         const float t = Ease(endingTime / panSeconds);
         return {panFrom.x + (roomX - panFrom.x) * t, panFrom.y + (boardViewY - panFrom.y) * t, viewWidth, viewHeight};
     }
@@ -162,12 +212,12 @@ namespace rage {
             DrawRectangleRec(worldViewport, Fade(BLACK, fade));
             return;
         }
-        // Black everywhere; while the Entity talks, only its text box shows through.
-        if (farewellSaid && creditsTime < 0 && !CanSay()) {
-            DrawRectangle(0, 0, canvasWidth, static_cast<int>(dialogueBox.y), BLACK);
-            DrawRectangle(0, static_cast<int>(dialogueBox.y + dialogueBox.height), canvasWidth, canvasHeight, BLACK);
-            DrawRectangle(0, 0, static_cast<int>(dialogueBox.x), canvasHeight, BLACK);
-            DrawRectangle(static_cast<int>(dialogueBox.x + dialogueBox.width), 0, canvasWidth, canvasHeight, BLACK);
+        // Black everywhere except the dialogue panel, including speaker transitions.
+        if (creditsTime < 0 && DialoguePanelVisible()) {
+            DrawRectangle(0, 0, canvasWidth, static_cast<int>(dialogueBounds.y), BLACK);
+            DrawRectangle(0, static_cast<int>(dialogueBounds.y + dialogueBounds.height), canvasWidth, canvasHeight, BLACK);
+            DrawRectangle(0, 0, static_cast<int>(dialogueBounds.x), canvasHeight, BLACK);
+            DrawRectangle(static_cast<int>(dialogueBounds.x + dialogueBounds.width), 0, canvasWidth, canvasHeight, BLACK);
             return;
         }
         DrawRectangle(0, 0, canvasWidth, canvasHeight, BLACK);
@@ -176,8 +226,11 @@ namespace rage {
         // Credits roll up from the bottom, then "THE END" stays.
         float y = canvasHeight - creditsTime * creditsSpeed;
         for (const auto &line : credits) {
-            if (*line.text && y > -line.size && y < canvasHeight)
-                resources.DrawCenteredText(line.text, {0, y, canvasWidth, line.size}, line.size, 1, RAYWHITE);
+            if (*line.text && y > -line.size && y < canvasHeight) {
+                if (std::string_view(line.text) == "SNOOZE. LOSE. REPEAT.")
+                    DrawGameTitle(resources, {0, y, canvasWidth, line.size}, line.size);
+                else resources.DrawCenteredText(line.text, {80, y, canvasWidth - 160, line.size}, line.size, 1, line.color, line.font);
+            }
             y += line.size + 12;
         }
         if (creditsTime < RollSeconds()) return;

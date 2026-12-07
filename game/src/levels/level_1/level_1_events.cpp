@@ -8,7 +8,7 @@ namespace rage {
             {
                 .id = "road-tip",
                 .condition = [this] { return GetPlayer().Position().x >= 585 && GetPlayer().Position().x < 2700 && CanSay(); },
-                .execute = [this] { Say({.text = "They'll stop for you. Keep walking."}); }
+                .execute = [this] { Say({.text = "Don't worry, you have the right of way."}); }
             },
             {
                 .id = "road-checkpoint",
@@ -23,7 +23,7 @@ namespace rage {
                     pileupStarted = true;
                     pileupSeconds = -1;
                     StartCrashView();
-                    Say({.text = "Checkpoint. Watch the chicken."}, DialoguePolicy::Interrupt);
+                    Say({.text = "Awww, look at the little chicken."}, DialoguePolicy::Interrupt);
                 }
             },
             {
@@ -35,7 +35,7 @@ namespace rage {
                     skyCheckpointReached = true;
                     checkpoint = {3720, 784};
                     SetRespawnPoint(checkpoint);
-                    Say({.text = "Yellow wires? Get on a cloud."}, DialoguePolicy::Interrupt);
+                    SayCheckpointHint();
                 }
             },
             {
@@ -50,16 +50,17 @@ namespace rage {
                     const auto cloud = Objects().Get("cloud-1")->Position();
                     checkpoint = {cloud.x, cloud.y - GetPlayer().StandingBounds().height};
                     SetRespawnPoint(checkpoint);
+                    SayCheckpointHint();
                 }
             },
             {
                 .id = "pig-warning",
                 .condition = [this] { return GetPlayer().Position().x >= 4710 && GetPlayer().Position().x < 6610 && CanSay(); },
-                .execute = [this] { Say({.text = "S to duck. Don't breathe the green stuff."}); }
+                .execute = [this] { Say({.text = "Since when did pigs fly?"}); }
             },
             {
                 .id = "slide-announcement",
-                .execute = [this] { Say({.text = "Slide down. Door on the right."}, DialoguePolicy::Interrupt); },
+                .execute = [this] { Say({.text = "Weeeeeeeeee!"}, DialoguePolicy::Interrupt); },
                 .matchesNotification = [](const EventNotification &n) { return n.topic == "level1.slide_started"; }
             }
         };

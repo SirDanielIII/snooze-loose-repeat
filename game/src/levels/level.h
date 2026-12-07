@@ -50,13 +50,14 @@ namespace rage {
         float speedMultiplier = 1.0f; // Multiplies the player's preference; 0 = instant.
         float startDelay = 0.0f;
         float fontSize = 24.0f;
-        bool allowSkip = true;
-        bool allowReplay = true;
         DialogueEffects effects = {};
         DialogueMessageId id = 0; // Assigned by Say for this request in this level run.
     };
 
     enum class DialoguePolicy { WhenAvailable, Interrupt };
+
+    // Selects a dialogue option by value; an empty list returns an empty string.
+    std::string RandomDialogue(const std::vector<std::string> &options);
 
     // Content is data; behavior belongs in the corresponding Level subclass.
     // One line of a level's sprites file: the object named `thing` is drawn with the
@@ -70,9 +71,8 @@ namespace rage {
     struct LevelDefinition {
         LevelId id;
         const char *title;
-        const char *description;
-        const char *plannedContent;
         DialogueCue intro;
+        std::vector<std::string> introOptions = {}; // Optional alternatives, selected on Restart().
         Color accent;
         ArtId backdrop;
         Rectangle world;
@@ -105,6 +105,7 @@ namespace rage {
 
         void DrawScene(const Resources &resources, const GameConfig &config) const;
         void DrawUi(const Resources &resources, const GameConfig &config) const;
+        void DrawStudentCard(const Resources &resources, const GameConfig &config) const;
 
         const LevelDefinition &Definition() const { return definition; }
         // Names in the level's sprites file that match no object (typos). The game prints
@@ -145,6 +146,9 @@ namespace rage {
         virtual bool SimulatePlayer() const { return true; }
         bool IsInvincible() const { return invincible; }
         void FacePlayer(Facing direction) { playerFacing = direction; }
+        // Proportional steering slows the normal walking physics near a cinematic mark.
+        float WalkToward(float x) const;
+        bool AtWalkMark(float x) const;
         void DropPunishmentAnvil(std::string message = {});
         virtual bool TrackIdle() const { return SimulatePlayer(); }
         virtual GameConfig PlayerTuning(const GameConfig &config) const { return config; }
@@ -173,7 +177,7 @@ namespace rage {
         // interface events use (see ObjectManager): they change the
         // object and post the matching objectEvents notification, so
         // other events can react to it in the next update.
-        bool ActivateObject(const std::string &id);
+        bool ActivateObject(const std::string &id, bool playDoorSound = true);
         bool DeactivateObject(const std::string &id);
         bool StartObjectFall(const std::string &id);
         void ShatterObject(const std::string &id, Color color, float floorY);
@@ -187,6 +191,8 @@ namespace rage {
         bool SetStandIn(const std::string &id, std::function<void(Rectangle bounds)> draw);
         bool RemoveObject(const std::string &id) { return objects.Remove(id); }
         bool CanSay() const;
+        bool DialoguePanelVisible() const;
+        void CompleteLevel() { levelComplete = true; }
         // Returns 0 if busy. Use CanSay in polling event conditions to retry.
         DialogueMessageId Say(DialogueCue cue, DialoguePolicy policy = DialoguePolicy::WhenAvailable);
 
@@ -194,10 +200,12 @@ namespace rage {
         // e.g. RequestSound("level1_slide"). Player sounds are requested automatically.
         void RequestSound(std::string soundId, float fadeInSeconds = 0, float fadeOutSeconds = 0, float maxSeconds = 0);
 
-        // Rounds a drawing position to the nearest canvas pixel, so sprites and the camera
-        // never sit between pixels (which makes pixel art shimmer while scrolling).
-        // Use it only for drawing; gameplay positions stay exact.
+        // Align a drawing position to the final display pixels using the active
+        // camera/viewport transform. Gameplay and camera follow positions stay exact.
         Vector2 SnapToPixels(Vector2 point) const;
+
+        // Number keys are routed only during gameplay and only when debug is enabled.
+        virtual bool DebugJumpToCheckpoint(int number);
 
         virtual void OnReset() {
         }
@@ -212,6 +220,10 @@ namespace rage {
         }
 
         virtual void DrawWorldFront(const Resources &) const {
+        }
+
+        // World effects that must cover all sprites, including foreground scenery.
+        virtual void DrawWorldOverlay(const Resources &) const {
         }
 
         virtual void DrawHud(const Resources &) const {
@@ -265,10 +277,15 @@ namespace rage {
         DialogueBox dialogue;
         Camera2D camera = {};
         DialogueCue currentCue;
+        DialogueBox outgoingDialogue;
+        DialogueCue outgoingCue;
+        static constexpr float speakerFadeSeconds = 0.25f;
+        float speakerFadeRemaining = 0;
         bool requestedThisFrame = false;
         bool revealStarted = false;
         bool revealCompleted = false;
         float dialogueDelay = 0;
+        float dialogueBlipCooldown = 0;
         float preferredTextSpeed = 40;
         float elapsedSeconds = 0;
         float inactivitySeconds = 0;

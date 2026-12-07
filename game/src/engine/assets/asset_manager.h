@@ -22,6 +22,7 @@
 #include <string>
 #include <string_view>
 #include <unordered_map>
+#include <vector>
 
 namespace rage {
     // Where things live, relative to the game/resources/ folder.
@@ -56,6 +57,11 @@ namespace rage {
         // Problems, such as bad values or missing files, are written to the console and
         // never stop the game. PNGs are only loaded when a raylib window exists.
         void Load(const std::filesystem::path &resourceDirectory);
+        // Startup can spread resource loading over multiple rendered frames.
+        void BeginLoad(const std::filesystem::path &resourceDirectory);
+        bool LoadNext(); // True when all rows have been processed.
+        std::size_t RowsLoaded() const { return loadIndex; }
+        std::size_t RowsToLoad() const { return loadRows.size(); }
 
         // Unloads all textures and forgets all rows.
         void Unload();
@@ -108,6 +114,10 @@ namespace rage {
         const Texture2D *TextureFor(const AnimationData &animation) const;
 
         GameData data;
+        std::filesystem::path loadDirectory;
+        std::vector<const AnimationData *> loadRows;
+        std::size_t loadIndex = 0;
+        int placeholders = 0;
         // Loaded textures by File Name. Rows that share a PNG share one texture.
         std::unordered_map<std::string, Texture2D> textures;
     };

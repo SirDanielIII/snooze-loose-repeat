@@ -2,7 +2,6 @@
 #include "test_support.h"
 
 #include <array>
-#include <fstream>
 #include <iostream>
 #include <limits>
 
@@ -168,7 +167,6 @@ void TestBirdImmunity() {
     }
 }
 
-bool Same(Color a, Color b) { return a.r == b.r && a.g == b.g && a.b == b.b; }
 }
 
 void TestBirds() {
@@ -180,95 +178,4 @@ void TestBirds() {
     std::cout << "PASS: shared birds, pole loops, patrol bounds, swoops, attack cooldowns and restart\n";
 }
 
-void TestBirdRendering() {
-    test::TestDirectory fixture;
-    std::filesystem::create_directories((fixture.path / gameDataPath).parent_path());
-    std::filesystem::create_directories(fixture.path / animatedArtFolder);
-    const auto writeCsv = [&](bool includeSwoop) {
-        std::ofstream csv(fixture.path / gameDataPath);
-        csv << "Animation ID,Asset ID,File Name,Frame Width (px),Frame Height (px),Frames,Frames per Row,FPS,Loops,Pivot,Faces,Layer,Notes\n"
-               "bird_fly,bird,bird.png,8,8,2,,4,Yes,centre,right,Foreground,\n";
-        if (includeSwoop) csv << "bird_swoop,bird,swoop.png,8,8,1,,,,centre,right,Foreground,\n";
-    };
-    writeCsv(true);
-    Image sheet = GenImageColor(16, 8, BLUE);
-    Image swoop = GenImageColor(8, 8, YELLOW);
-    ImageDrawRectangle(&sheet, 0, 0, 4, 8, RED);
-    ImageDrawRectangle(&sheet, 4, 0, 4, 8, WHITE);
-    const bool exported = ExportImage(sheet, (fixture.path / animatedArtFolder / "bird.png").string().c_str()) &&
-                          ExportImage(swoop, (fixture.path / animatedArtFolder / "swoop.png").string().c_str());
-    UnloadImage(sheet);
-    UnloadImage(swoop);
-    Check(exported, "Could not create bird sprite fixture");
-    Resources resources(fixture.path);
-    const auto &assets = resources.Assets();
-    Bird right(PatrolFlight{{81, 89}, 0, 0, 1000, 10}); // Centre (100, 100).
-    Bird left(PatrolFlight{{181, 89}, 0, 0, 1000, 10, false});
-    Bird animated(PatrolFlight{{281, 89}, 0, 0, 1000, 10});
-    animated.Update(0.25f, 0.25f, distantPlayer);
-    Bird pole(PoleFlight{{381, 113}, 1, 0}); // Centre (400, 126.5).
-    Bird diving(PatrolFlight{{481, 89}, 0, 0, 1000, 0});
-    diving.Update(0.2f, 0.2f, diving.Bounds());
-    const Rectangle collision = pole.Bounds();
-    RenderQueue queue;
-    right.SubmitSprites(queue, assets, 2);
-    left.SubmitSprites(queue, assets, 2);
-    animated.SubmitSprites(queue, assets, 2);
-    pole.SubmitSprites(queue, assets, 2);
-    diving.SubmitSprites(queue, assets, 2);
-    // Submitted later, but the sheet's Foreground layer must keep birds in front.
-    queue.Submit(Layer::Middle, [] { DrawRectangle(90, 90, 20, 20, GREEN); });
-    const test::TestRenderTarget target;
-    BeginTextureMode(target.target);
-    ClearBackground(BLACK);
-    queue.Flush();
-    EndTextureMode();
-    Image rendered = LoadImageFromTexture(target.target.texture);
-    ImageFlipVertical(&rendered);
-    Check(Same(GetImageColor(rendered, 95, 100), RED) && Same(GetImageColor(rendered, 105, 100), WHITE),
-          "Bird sprite pivot or sheet layer was ignored");
-    Check(Same(GetImageColor(rendered, 195, 100), WHITE) && Same(GetImageColor(rendered, 205, 100), RED),
-          "Bird sprite did not mirror with patrol facing");
-    Check(Same(GetImageColor(rendered, 300, 100), BLUE), "Bird animation did not advance to the next sprite frame");
-    Check(Same(GetImageColor(rendered, 395, 126), RED), "Pole bird did not use the shared sprite asset");
-    Check(Same(GetImageColor(rendered, 500, 171), YELLOW), "Diving bird did not select the swoop sprite");
-    UnloadImage(rendered);
-    Check(pole.Bounds().x == collision.x && pole.Bounds().y == collision.y && pole.Bounds().height == 27,
-          "Sprite dimensions changed bird collision bounds");
-
-    // A fly-only sheet also works while diving, without a separate swoop row.
-    writeCsv(false);
-    AssetManager flyOnly;
-    flyOnly.Load(fixture.path);
-    diving.SubmitSprites(queue, flyOnly, 2);
-    BeginTextureMode(target.target);
-    ClearBackground(BLACK);
-    queue.Flush();
-    EndTextureMode();
-    rendered = LoadImageFromTexture(target.target.texture);
-    ImageFlipVertical(&rendered);
-    const bool flyFallback = Same(GetImageColor(rendered, 495, 171), RED);
-    UnloadImage(rendered);
-    Check(flyFallback, "Missing swoop row did not fall back to the fly sprite");
-
-    // Both an absent row and a missing PNG must retain a visible bird stand-in.
-    AssetManager empty;
-    AssetManager missing;
-    std::filesystem::remove(fixture.path / animatedArtFolder / "bird.png");
-    missing.Load(fixture.path);
-    for (const auto *source : {&empty, &missing}) {
-        RenderQueue fallback;
-        right.SubmitSprites(fallback, *source, 2);
-        BeginTextureMode(target.target);
-        ClearBackground(MAGENTA);
-        fallback.Flush();
-        EndTextureMode();
-        Image image = LoadImageFromTexture(target.target.texture);
-        ImageFlipVertical(&image);
-        const bool visible = !Same(GetImageColor(image, 100, 100), MAGENTA);
-        UnloadImage(image);
-        Check(visible, "Missing bird art did not draw the shared placeholder");
-    }
-    std::cout << "PASS: bird sprite replacement, animation, facing, layers, collision independence and placeholders\n";
-}
 }

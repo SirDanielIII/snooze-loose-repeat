@@ -38,17 +38,18 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 
 set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_WORKING_DIRECTORY $<TARGET_FILE_DIR:${PROJECT_NAME}>)
 
-# Copy runtime resources on every build, including asset-only edits.
+# Stage assets and configuration on every build, including asset-only edits.
 # Desktop: beside the executable. Web: in the build root for preloading.
 if ("${PLATFORM}" STREQUAL "Web")
-    set(GAME_RESOURCE_DESTINATION "${CMAKE_BINARY_DIR}/resources")
+    set(GAME_RUNTIME_DESTINATION "${CMAKE_BINARY_DIR}")
 else()
-    set(GAME_RESOURCE_DESTINATION "$<TARGET_FILE_DIR:${PROJECT_NAME}>/resources")
+    set(GAME_RUNTIME_DESTINATION "$<TARGET_FILE_DIR:${PROJECT_NAME}>")
 endif()
 add_custom_target(stage_game_resources
-    COMMAND ${CMAKE_COMMAND} -E copy_directory
-        "${CMAKE_CURRENT_SOURCE_DIR}/resources"
-        "${GAME_RESOURCE_DESTINATION}"
+    COMMAND ${CMAKE_COMMAND}
+        "-DGAME_RESOURCE_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/resources"
+        "-DGAME_RUNTIME_DESTINATION=${GAME_RUNTIME_DESTINATION}"
+        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/stage_resources.cmake"
     VERBATIM)
 add_dependencies(${PROJECT_NAME} stage_game_resources)
 
@@ -68,7 +69,10 @@ endif()
 if ("${PLATFORM}" STREQUAL "Web")
     # Emit snooze-lose-repeat.html and preload the staged resources.
     set_target_properties(${PROJECT_NAME} PROPERTIES SUFFIX ".html")
-    target_link_options(${PROJECT_NAME} PUBLIC -sUSE_GLFW=3 PUBLIC --preload-file resources)
+    target_link_options(${PROJECT_NAME} PUBLIC -sUSE_GLFW=3
+        "SHELL:--preload-file resources"
+        "SHELL:--preload-file config.yaml"
+        "SHELL:--preload-file settings.yaml")
 endif()
 
 # Link the Apple frameworks on Apple targets.

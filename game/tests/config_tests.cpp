@@ -73,7 +73,8 @@ void TestTuningConfig() {
              << "  max_stamina: 160\n  climb_stamina_drain: 55\n  jump_stamina_cost: 24\n"
              << "  crouch_jump_stamina_cost: 42\n  crouch_stamina_drain: 3\n"
              << "  stamina_regen: 35\n  low_stamina_threshold: 0.4\n"
-             << "  exhaustion_recovery_threshold: 0.25\n  exhausted_speed_multiplier: 0.35\n";
+             << "  exhaustion_recovery_threshold: 0.25\n  exhausted_speed_multiplier: 0.35\n"
+             << "debug:\n  checkpoint_shortcuts: true\n";
     }
     ConfigStore store;
     Check(store.Load(tuning), "Custom player tuning failed to load");
@@ -81,6 +82,7 @@ void TestTuningConfig() {
     ConfigStore reloaded;
     Check(reloaded.Load(directory.path / "roundtrip.yaml"), "Saved tuning failed to load");
     const auto &c = reloaded.values;
+    Check(c.checkpointShortcuts && !GameConfig{}.checkpointShortcuts, "Debug checkpoint shortcut config did not round trip");
     Check(c.groundAcceleration == 1300 && c.counterStrafeAcceleration == 2100 && c.startSpeed == 105
           && c.groundFriction == 450 && c.standingWidth == 32 && c.standingHeight == 48
           && Near(c.crouchHeightMultiplier, 0.4f) && Near(c.crouchSpeedMultiplier, 0.12f)
@@ -119,16 +121,36 @@ void TestTuningConfig() {
 void TestConfigFiles() {
     test::TestDirectory directory;
     ConfigStore store;
+    store.values.version = "v1.2";
     store.values.lastLevel = 3; store.values.moveSpeed = -123; store.values.targetFps = 900;
     store.values.charactersPerSecond = -40; store.values.showHitboxes = true;
     Check(store.SaveFile(directory.path / "settings.yaml", ConfigFile::Settings) &&
           store.SaveFile(directory.path / "config.yaml", ConfigFile::Tuning) &&
           store.SaveFile(directory.path / "game.yaml", ConfigFile::SaveData), "Split YAML files did not save");
+    // Tuning and save comments belong on separate lines immediately above each key.
+    for (const auto *name : {"config.yaml", "game.yaml"}) {
+        std::ifstream file(directory.path / name);
+        std::string previous, line;
+        while (std::getline(file, line)) {
+            if (line.starts_with("  ") && !line.starts_with("  #")) {
+                Check(previous.starts_with("  # ") && line.find('#') == std::string::npos,
+                      "YAML key has no separate preceding comment");
+            }
+            previous = line;
+        }
+    }
     ConfigStore loaded;
     Check(loaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings), "Settings did not load");
-    Check(loaded.values.lastLevel == 0 && loaded.values.moveSpeed == GameConfig{}.moveSpeed &&
-          loaded.values.targetFps == 900 && loaded.values.charactersPerSecond == -40, "Preferences contain save/tuning data or restrict numeric values");
-    Check(loaded.LoadFile(directory.path / "config.yaml", ConfigFile::Tuning) && loaded.values.moveSpeed == -123 && loaded.values.showHitboxes, "Tuning/debug values did not load");
+    Check(loaded.values.lastLevel == 0 && loaded.values.version == "v1.0" && loaded.values.moveSpeed == GameConfig{}.moveSpeed &&
+          loaded.values.targetFps == 900 && loaded.values.charactersPerSecond == GameConfig{}.charactersPerSecond, "Preferences contain save/tuning data or restrict numeric values");
+    Check(loaded.LoadFile(directory.path / "config.yaml", ConfigFile::Tuning) && loaded.values.moveSpeed == -123 && loaded.values.showHitboxes && loaded.values.version == "v1.2" &&
+          loaded.values.charactersPerSecond == -40, "Tuning/debug/dialogue values did not load");
+    { std::ofstream f(directory.path / "settings.yaml"); f << "dialogue:\n  characters_per_second: 0\n"; }
+    Check(loaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings) && loaded.values.charactersPerSecond == -40,
+          "Legacy player settings overrode dialogue tuning");
+    Check(loaded.SaveFile(directory.path / "settings.yaml", ConfigFile::Settings), "Settings save failed");
+    { std::ifstream f(directory.path / "settings.yaml"); const std::string contents((std::istreambuf_iterator<char>(f)), {});
+      Check(contents.find("characters_per_second") == std::string::npos, "Dialogue tuning leaked into player settings"); }
     Check(loaded.LoadFile(directory.path / "game.yaml", ConfigFile::SaveData) && loaded.values.lastLevel == 3, "Save data did not load");
     { std::ofstream f(directory.path / "settings.yaml"); f << "audio:\n  master_volume: 1.1\n  music_volume: -1\n  sfx_volume: 0.3\n"; }
     Check(!loaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings) && Near(loaded.values.sfxVolume, 0.3f) &&

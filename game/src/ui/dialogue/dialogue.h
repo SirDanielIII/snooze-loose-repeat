@@ -29,6 +29,8 @@ namespace rage {
 
         void SetSpeed(float charactersPerSecond);
         void SetEffects(DialogueEffects settings);
+        void BeginFadeIn() { fadeInFrom = 0; age = 0; }
+        bool HoldComplete() const { return IsComplete() && timeFullyVisible >= effects.holdSeconds && (fadeInFrom >= 1 || age >= fadeInSeconds); }
         bool FadesOut() const { return effects.fadeSeconds > 0; }
         float Opacity() const;
         Vector2 TextOffset() const;
@@ -45,6 +47,8 @@ namespace rage {
         double fraction = 0.0;
         float speed = 40.0f;
         DialogueEffects effects;
+        static constexpr double fadeInSeconds = 0.35;
+        float fadeInFrom = 1;
         double age = 0;
         double timeFullyVisible = 0;
     };
@@ -66,6 +70,6 @@ namespace rage {
         Typewriter writer;
 
         void Draw(const Resources &resources, Rectangle bounds, const char *speaker = "The Entity", float fontSize = 20.0f,
-                  bool allowSkip = true, bool allowReplay = true) const;
+                  float opacityMultiplier = 1.0f) const;
     };
 }

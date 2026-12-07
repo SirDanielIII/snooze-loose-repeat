@@ -9,10 +9,16 @@
 #include "rlgl.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <utility>
 
 namespace rage {
+    std::string RandomDialogue(const std::vector<std::string> &options) {
+        if (options.empty()) return {};
+        return options[GetRandomValue(0, static_cast<int>(options.size()) - 1)];
+    }
+
     Level::Level(const LevelDefinition &definition) : definition(definition) {
         camera.offset = {worldViewport.width / 2, worldViewport.y + worldViewport.height / 2};
         camera.zoom = definition.cameraZoom;
@@ -77,8 +83,11 @@ namespace rage {
         footstepDistance = 0;
         playerFacing = Facing::Right;
         elapsedSeconds = 0;
+        speakerFadeRemaining = 0;
         currentCue.id = 0;
-        Say(definition.intro);
+        auto intro = definition.intro;
+        if (!definition.introOptions.empty()) intro.text = RandomDialogue(definition.introOptions);
+        Say(std::move(intro));
         OnReset();
         RefreshColliders();
         UpdateCamera();
@@ -112,27 +121,44 @@ namespace rage {
         RequestSound("respawn");
     }
 
+    bool Level::DebugJumpToCheckpoint(int number) {
+        if (number != 1) return false;
+        Restart();
+        return true;
+    }
+
     void Level::Update(float dt, const InputFrame &input, const GameConfig &config) {
         invincible = config.invincible;
         if (!std::isfinite(dt) || dt < 0) return;
+        if (config.checkpointShortcuts && input.checkpointShortcut > 0 &&
+            DebugJumpToCheckpoint(input.checkpointShortcut)) {
+            RefreshColliders();
+            UpdateCamera();
+            soundRequests.push_back({.action = SoundAction::StopEffects});
+            return;
+        }
         debris.Update(dt);
         elapsedSeconds += dt;
         requestedThisFrame = false;
         preferredTextSpeed = config.charactersPerSecond;
         const bool instant = ApplyDialogueSpeed();
-        auto revealMethod = instant ? DialogueRevealMethod::Instant : DialogueRevealMethod::Natural;
-        if (input.replayDialogue && currentCue.allowReplay) {
-            dialogue.writer.Reset();
-            dialogueDelay = instant ? 0 : currentCue.startDelay;
-        }
-        if (input.completeDialogue && currentCue.allowSkip) {
-            if (!dialogue.writer.IsComplete()) revealMethod = DialogueRevealMethod::Enter;
-            dialogue.writer.Complete();
-            dialogueDelay = 0;
-        }
-        const float revealTime = std::max(0.0f, dt - dialogueDelay);
-        dialogueDelay = std::max(0.0f, dialogueDelay - dt);
+        const auto revealMethod = instant ? DialogueRevealMethod::Instant : DialogueRevealMethod::Natural;
+        // Keep the old speaker visible while fading out; the new cue starts at zero opacity.
+        const float transitionTime = std::min(dt, speakerFadeRemaining);
+        speakerFadeRemaining = std::max(0.0f, speakerFadeRemaining - transitionTime);
+        const float dialogueDt = dt - transitionTime;
+        const float revealTime = std::max(0.0f, dialogueDt - dialogueDelay);
+        dialogueDelay = std::max(0.0f, dialogueDelay - dialogueDt);
+        const auto previousBytes = dialogue.writer.VisibleBytes();
+        dialogueBlipCooldown = std::max(0.0f, dialogueBlipCooldown - dt);
         dialogue.writer.Update(revealTime);
+        const auto printed = dialogue.writer.VisibleText().substr(previousBytes);
+        if (!instant && dialogueBlipCooldown <= 0.0001f &&
+            std::any_of(printed.begin(), printed.end(), [](unsigned char c) { return !std::isspace(c); })) {
+            if (currentCue.speaker == "The Entity") RequestSound("blip_entity");
+            else if (currentCue.speaker == "You") RequestSound("blip_player");
+            dialogueBlipCooldown = 0.1f; // At most one cue per update; never catch up with a burst.
+        }
         PublishDialogueMilestones(revealMethod);
         if (deathEffect.Active()) {
             float remaining = dt;
@@ -161,7 +187,7 @@ namespace rage {
             }
             OnDeathUpdate(dt);
             events.Update(true);
-            if (deathEffect.Finished() && !OutOfLives(config)) {
+            if (deathEffect.Finished() && !OutOfLives(config, static_cast<int>(definition.id))) {
                 RestartCheckpoint();
             }
             UpdateCamera();
@@ -169,7 +195,7 @@ namespace rage {
         }
         InputFrame playerInput = PlayerControls(input);
         const auto playerConfig = PlayerTuning(config);
-        playerInput.climb = input.climb && CanClimb();
+        playerInput.climb = playerInput.climb && CanClimb();
         // Objects and actors advance on the same clock, including long frames.
         scriptPlayerFrom = player.Bounds();
         float remaining = dt;
@@ -235,7 +261,7 @@ namespace rage {
             inactivitySeconds = 0;
         }
         if (!punishmentMessage.empty()) {
-            Say({.text = punishmentMessage, .effects = {.holdSeconds = 3, .fadeSeconds = 0.5f}}, DialoguePolicy::Interrupt);
+            Say({.text = punishmentMessage, .effects = {.holdSeconds = 3}}, DialoguePolicy::Interrupt);
             punishmentMessage.clear();
         }
         if (auto* anvil = objects.Get("punishment-anvil")) {
@@ -280,13 +306,13 @@ namespace rage {
         return true;
     }
 
-    bool Level::ActivateObject(const std::string &id) {
+    bool Level::ActivateObject(const std::string &id, bool playDoorSound) {
         if (!objects.Activate(id)) {
             return false;
         }
         if (const GameObject *object = objects.Get(id)) {
             NotifyObject(*object, objectEvents::activated);
-            if (id.starts_with("exit-") && openedDoors.insert(id).second) RequestSound("door_open");
+            if (id.starts_with("exit-") && openedDoors.insert(id).second && playDoorSound) RequestSound("door_open");
         }
         return true;
     }
@@ -412,6 +438,7 @@ namespace rage {
             : DeathEffect::FromSource(player.LastDamageSource());
         // One death cue per death, regardless of which collision/script caused it.
         if (anvil) RequestSound("death_anvil");
+        else if (player.LastDamageSource().starts_with("star-")) RequestSound("death_star");
         else switch (DeathEffect::FromSource(player.LastDamageSource())) {
             case DeathKind::Vanish: RequestSound("death_entity_jumpscare"); break;
             case DeathKind::Trip: RequestSound("death_trip"); break;
@@ -474,12 +501,23 @@ namespace rage {
     }
 
     bool Level::CanSay() const {
-        return currentCue.id == 0 || (!requestedThisFrame && revealCompleted && dialogue.writer.IsComplete()
+        return currentCue.id == 0 || (speakerFadeRemaining == 0 && !requestedThisFrame && revealCompleted && dialogue.writer.HoldComplete()
             && (!dialogue.writer.FadesOut() || dialogue.writer.Opacity() == 0));
+    }
+
+    bool Level::DialoguePanelVisible() const {
+        if (speakerFadeRemaining > 0) return outgoingDialogue.writer.Opacity() > 0;
+        return !currentCue.text.empty() && dialogue.writer.Opacity() > 0;
     }
 
     DialogueMessageId Level::Say(DialogueCue cue, DialoguePolicy policy) {
         if (policy == DialoguePolicy::WhenAvailable && !CanSay()) return 0;
+        if (speakerFadeRemaining == 0 && currentCue.id != 0 && !currentCue.text.empty()
+            && currentCue.speaker != cue.speaker && dialogue.writer.Opacity() > 0) {
+            outgoingDialogue = dialogue;
+            outgoingCue = currentCue;
+            speakerFadeRemaining = speakerFadeSeconds;
+        }
         cue.id = currentCue.id + 1;
         currentCue = std::move(cue);
         requestedThisFrame = true;
@@ -487,9 +525,11 @@ namespace rage {
         currentCue.startDelay = std::isfinite(currentCue.startDelay) ? std::max(0.0f, currentCue.startDelay) : 0.0f;
         currentCue.fontSize = std::isfinite(currentCue.fontSize) ? std::clamp(currentCue.fontSize, 12.0f, 48.0f) : 24.0f;
         dialogueDelay = currentCue.startDelay;
+        dialogueBlipCooldown = 0;
         const bool instant = ApplyDialogueSpeed();
-        dialogue.writer.SetEffects(currentCue.effects);
         dialogue.writer.Replace(currentCue.text);
+        dialogue.writer.SetEffects(currentCue.effects);
+        if (speakerFadeRemaining > 0) dialogue.writer.BeginFadeIn();
         revealStarted = false;
         revealCompleted = false;
         PublishDialogueMilestones(instant ? DialogueRevealMethod::Instant : DialogueRevealMethod::Natural);
@@ -497,8 +537,8 @@ namespace rage {
     }
 
     void Level::PublishDialogueMilestones(DialogueRevealMethod method) {
-        if (currentCue.id == 0 || dialogueDelay > 0 || revealCompleted) return;
-        // Replay resets presentation only. Each Say emits milestones once per message ID.
+        if (currentCue.id == 0 || speakerFadeRemaining > 0 || dialogueDelay > 0 || revealCompleted) return;
+        // Each Say emits milestones once per message ID.
         if (!revealStarted) {
             events.Notify({dialogueEvents::revealStarted, currentCue.id});
             revealStarted = true;
@@ -576,6 +616,14 @@ namespace rage {
         lastPlayerSpeed = speed;
     }
 
+    float Level::WalkToward(float x) const {
+        return std::clamp((x - player.Position().x) / 45.0f - player.Velocity().x / 350.0f, -1.0f, 1.0f);
+    }
+
+    bool Level::AtWalkMark(float x) const {
+        return player.Grounded() && std::abs(x - player.Position().x) <= 2.0f && std::abs(player.Velocity().x) <= 12.0f;
+    }
+
     void Level::UpdatePlayerAnimation(float dt, const InputFrame &input) {
         const auto velocity = player.Velocity();
         const float direction = input.face != 0 ? input.face : input.move;
@@ -634,12 +682,12 @@ namespace rage {
     }
 
     Vector2 Level::SnapToPixels(Vector2 point) const {
-        return {std::round(point.x * camera.zoom) / camera.zoom, std::round(point.y * camera.zoom) / camera.zoom};
+        return SnapToScreenPixels(point, rlGetMatrixModelview());
     }
 
     Vector2 Level::CameraFocus() const {
         const auto body = player.VisualStandingBounds();
-        return {body.x + body.width / 2, body.y + body.height / 2};
+        return {body.x + body.width / 2, body.y + body.height / 2 - cameraLookAheadY / camera.zoom};
     }
 
     void Level::UpdateCamera() {
@@ -649,10 +697,12 @@ namespace rage {
             if (length <= halfView * 2) return start + length / 2;
             return std::clamp(target, start + halfView, start + length - halfView);
         };
-        camera.target = SnapToPixels({
+        // Keep the follow target continuous; sprite drawing aligns to the final
+        // framebuffer instead of rounding the camera and player independently.
+        camera.target = {
             follow(focus.x, world.x, world.width, worldViewport.width / (2 * camera.zoom)),
             follow(focus.y, world.y, world.height, worldViewport.height / (2 * camera.zoom))
-        });
+        };
     }
 
     void Level::DrawScene(const Resources &resources, const GameConfig &config) const {
@@ -677,6 +727,7 @@ namespace rage {
                 queue.Submit(Layer::Middle, [&] { deathEffect.Draw(resources, playerAnimator, playerFacing, definition.playerSpriteScale); });
             else if (ShowPlayer()) SubmitPlayer(queue, resources);
             queue.Flush();
+            DrawWorldOverlay(resources);
         } // Restore the native viewport before ending world clipping.
         if (config.showHitboxes) {
             collisions.DrawDebug(resources, camera, worldViewport);
@@ -685,14 +736,20 @@ namespace rage {
         EndScissorMode();
     }
 
-    void Level::DrawUi(const Resources &resources, const GameConfig &config) const {
-        DrawRectangleRec({0, worldViewport.height, canvasWidth, canvasHeight - worldViewport.height}, theme::background);
+    void Level::DrawStudentCard(const Resources &resources, const GameConfig &config) const {
         DrawPlayerCard(resources, player, config, RecoveringStamina(),
                        HasInfiniteLives(config, static_cast<int>(definition.id)));
+    }
+
+    void Level::DrawUi(const Resources &resources, const GameConfig &config) const {
+        DrawRectangleRec({0, worldViewport.height, canvasWidth, canvasHeight - worldViewport.height}, theme::background);
+        DrawStudentCard(resources, config);
         DrawHud(resources);
-        if (!currentCue.text.empty())
-            dialogue.Draw(resources, {40, 714, 1520, 162}, currentCue.speaker.c_str(), currentCue.fontSize,
-                          currentCue.allowSkip, currentCue.allowReplay);
+        if (speakerFadeRemaining > 0)
+            outgoingDialogue.Draw(resources, dialogueBounds, outgoingCue.speaker.c_str(), outgoingCue.fontSize,
+                                  speakerFadeRemaining / speakerFadeSeconds);
+        else if (!currentCue.text.empty())
+            dialogue.Draw(resources, dialogueBounds, currentCue.speaker.c_str(), currentCue.fontSize);
         DrawOverlay(resources);
     }
 

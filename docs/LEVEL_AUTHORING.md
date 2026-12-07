@@ -15,11 +15,11 @@ Paths in this guide are relative to `game/src/` unless shown with a `game/` pref
 | Level 2 | `levels/level_2/level_2.cpp` | Climb to the top-floor classroom |
 | Level 3 | `levels/level_3/level_3.cpp` | Face the Entity outside the lecture hall |
 
-The `LevelDefinition` at the top of each file contains the title, description, intro, backdrop, world bounds, spawn and objects. The level instance owns the stage's runtime state. `main.cpp` registers definitions and factories for stage selection.
+The `LevelDefinition` at the top of each file contains the title, intro, backdrop, world bounds, spawn and objects. The level instance owns the stage's runtime state. `main.cpp` registers definitions and factories for stage selection.
 
 ## Loading and switching levels
 
-Open **Level Select** from the main menu to load a stage directly for testing. Its preview uses the player-facing `LevelPreviewDescription()` in `ui/menus/menus.cpp`, in Jersey10, above the fixed 16:9 Game Data image slot. `.description` remains the in-game objective and `.plannedContent` is development metadata. The pause menu instead offers Restart Checkpoint and a confirmed Restart Level; both preserve spent lives. `Level::RestartCheckpoint()` runs the same respawn hook and transient-state cleanup as a completed death animation without recording another death.
+Open **Level Select** from the main menu to load a stage directly for testing. Its preview uses the player-facing `LevelPreviewDescription()` in `ui/menus/menus.cpp`, in Jersey10, above the fixed 16:9 Game Data image slot. The pause menu instead offers Restart Checkpoint and a confirmed Restart Level; both preserve spent lives. `Level::RestartCheckpoint()` runs the same respawn hook and transient-state cleanup as a completed death animation without recording another death.
 
 `ui/menus/menus.cpp` creates buttons that send a `StartLevel` action with the chosen `LevelId`. `Game::Apply` in `main.cpp` handles that action: it calls `CreateLevel`, replaces the active scene, and enters the Playing screen. `CreateLevel` in `main.cpp` constructs the registered stage class and calls `Reset`.
 
@@ -210,17 +210,15 @@ Edit `.intro` to set the opening message and typewriter options:
     .speedMultiplier = 0.75f,
     .startDelay = 0.4f,
     .fontSize = 24.0f,
-    .allowSkip = true,
-    .allowReplay = true,
-    .effects = {.shakePixels = 2, .shakeHz = 9, .holdSeconds = 3, .fadeSeconds = 1}
+    .effects = {.holdSeconds = 3}
 },
 ```
 
-`speedMultiplier` multiplies the text-speed setting: 1 is normal speed, 0.5 is half speed and 2 is double speed. Zero reveals the message immediately and skips the initial delay, as does the player's Instant setting. `Say` clamps multipliers to 0-10, text sizes to 12-48 logical pixels, and negative delays to zero.
+`speedMultiplier` multiplies `dialogue.characters_per_second` in `game/resources/config.yaml`: 1 is normal speed, 0.5 is half speed and 2 is double speed. Zero reveals the message immediately and skips the initial delay, as does a configured base speed of zero. `Say` clamps multipliers to 0-10, text sizes to 12-48 logical pixels, and negative delays to zero.
 
-Enter reveals the whole message. T replays the last accepted message, even after it fades, and restarts its delay and effects. The cue's flags enable or disable those controls. Changing the text-speed setting takes effect on the current message.
+Dialogue reveals at its configured speed. Restart the game after changing the packaged tuning file.
 
-`shakePixels` sets the maximum text displacement in logical pixels (0–8) and `shakeHz` sets the shake rate (0–30). Zero displacement or frequency disables shake. A positive `fadeSeconds` holds the completed text for `holdSeconds`, then fades the panel and text over the specified duration. The default keeps the message visible. These timers use unpaused gameplay time.
+`shakePixels` sets the maximum text displacement in logical pixels (0–8) and `shakeHz` sets the shake rate (0–30). Zero displacement or frequency disables shake. A positive `fadeSeconds` holds the completed text for `holdSeconds`, then fades the panel and text over the specified duration. A zero fade duration keeps the message visible until replaced; the hold still prevents ordinary replacement. Gameplay uses non-fading cues, with shaking and fading reserved for the final Entity disappearance and farewell. These timers use unpaused gameplay time.
 
 Use `CanSay()` in an event condition so it stays eligible until the current cue finishes revealing and any hold/fade has played. Only one ordinary request can start per update. To interrupt a cue intentionally, pass `DialoguePolicy::Interrupt`.
 
@@ -228,7 +226,7 @@ Use `CanSay()` in an event condition so it stays eligible until the current cue 
 Say({.text = "The stairs do that sometimes.", .speedMultiplier = 1.5f}, DialoguePolicy::Interrupt);
 ```
 
-Each accepted request gets a new `DialogueCue::id`, even for identical text. IDs restart with the introduction on level reset. Query `CurrentDialogueId()` and `Dialogue().IsComplete()` to inspect the current presentation. The level posts `dialogueEvents::revealStarted` when the start delay expires and `dialogueEvents::revealCompleted` when the entire message becomes visible. Match both the topic and `sourceId`. A completion notification carries a `revealMethod` of `Natural`, `Enter`, or `Instant`. Replay keeps the ID and publishes each milestone at most once across all presentations of that request.
+Each accepted request gets a new `DialogueCue::id`, even for identical text. IDs restart with the introduction on level reset. Query `CurrentDialogueId()` and `Dialogue().IsComplete()` to inspect the current presentation. The level posts `dialogueEvents::revealStarted` when the start delay expires and `dialogueEvents::revealCompleted` when the entire message becomes visible. Match both the topic and `sourceId`. A completion notification carries a `revealMethod` of `Natural` or `Instant`. Each milestone is published at most once per request.
 
 ## Design notes (planned narrative)
 
@@ -265,7 +263,7 @@ Menu art uses the same CSV AssetManager as world sprites, but with fractional fi
 
 Choose `collision` independently of `type`, `assetId` and visibility: `Solid` blocks every side, `OneWay` blocks descending top crossings, `Hazard` detects contact, `Trigger` detects contact without blocking, and `None` is decorative. `collisionOffset` and `collisionSize` are independent of art; a zero size pair defaults to the object's size. `filter.layer` and `filter.mask` must match in both directions to interact. Moving colliders supply previous and current rectangles for each simulation step.
 
-`objectEvents::contactEntered` and `contactExited` report contact changes. Triggers also post `triggerEntered`, and hazards post `hazardHit`. Persistent overlap does not repeat entry or damage. Repeatable sensors rearm after exit; `triggerOnce` deactivates the object after entry. A hazard defaults to lethal; set `lethal = false` and `damage` for health damage, with `player.max_health` in config. Fatal contacts respawn at the checkpoint. Moving-solid crushes also respawn rather than leaving the player embedded.
+`objectEvents::contactEntered` and `contactExited` report contact changes. Triggers also post `triggerEntered`, and hazards post `hazardHit`. Persistent overlap does not repeat entry or damage. Repeatable sensors rearm after exit; `triggerOnce` deactivates the object after entry. A hazard defaults to lethal. The player dies on any positive damage; use `lethal = false` and `damage = 0` only for harmless hazard sensors. Fatal contacts respawn at the checkpoint. Moving-solid crushes also respawn rather than leaving the player embedded.
 
 Moving platforms carry riders, including downward motion, and release them on jump. Objects follow kinematic paths by default. Set `collideWithEnvironment = true` to resolve object motion against other solid/one-way geometry with the same solver. Falling objects then finish their action when they land on geometry, or at their configured travel limit. `OnBlocked` is a response hook for behavior such as reversing a moving obstacle; it does not implement detection.
 
@@ -276,3 +274,16 @@ Moving platforms carry riders, including downward motion, and release them on ju
 Scripted hazards publish their geometry through `Level::ScriptContact`. Shared detection and entry tracking provide named contact events and debug outlines while the script retains its response (bounce, slide, restart). Its optional `sensorShape` argument supplies at least three convex polygon vertices in perimeter order relative to the bounds' top-left, plus an optional world-space `clipX` range. Level 1 cars use six-point hitboxes that follow the roof and body shoulders, clipped at the tunnel mouths; both swept contact checks and debug outlines use that shape. Birds in every level use `Bird` for their flight and rendering and `Level::HitByBird` for the common non-solid hit response; only routes and spawn triggers belong in level scripts. Gas uses an AABB around its drawn cloud. New reusable obstacles should use object definitions. Recycled scripted objects must receive new instance IDs; pigs and gas use monotonic spawn IDs.
 
 Use `debug.show_hitboxes: true` in `game/resources/config.yaml` to inspect obstacle boxes and IDs. Solid geometry is green, one-way platforms sky blue, hazards red and explicitly marked contact obstacles yellow. Ordinary trigger zones (including exits and checkpoints), decorative objects, disabled scripted shapes and the player box are not drawn. World boundaries and fall hazards remain included. For non-blocking scripted obstacles that use `CollisionType::Trigger` (such as bird knockback), set the `obstacleSensor` argument of `ScriptContact` to `true`; this only affects debug drawing and does not change contact behavior. The automated collision tests cover all directions, thin fast crossings, one-way surfaces, overlap recovery, moving platforms, pushes/crushes, falling-object landings, filters, damage on entry, kill zones, and controlled level grounding across 30/60/144/240 FPS.
+
+### Debug checkpoint shortcuts
+
+Set `debug.checkpoint_shortcuts: true` in `game/resources/config.yaml` to jump with the top-row number keys during gameplay. Unassigned keys do nothing. Shortcuts reset level scripts without consuming a life; normal progression and tutorial checkpoint saving still apply.
+
+| Level | 1 | 2 | 3 | 4 | 5 | 6 |
+|---|---|---|---|---|---|---|
+| 0 | Bed | Refreshed | Bathroom | Kitchen | Living room | Garage |
+| 1 | Start | Chicken (after crash) | Sky ledge | First cloud | Rainbow slide | Campus |
+| 2 | Start | - | - | - | - | - |
+| 3 | Start | Phase 2 | - | - | - | - |
+
+Level 1 keys 5 and 6 are test locations only: deaths still return to the first cloud. Level 2 has no intermediate checkpoints.

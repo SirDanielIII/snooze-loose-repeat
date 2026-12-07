@@ -35,6 +35,7 @@ namespace rage {
         void Frame(float dt, const InputFrame &input);
 
         void Draw();
+        void DrawLoading(Rectangle physical);
 
         void SavePreferences();
         void TestLifePersistence();
@@ -51,6 +52,11 @@ namespace rage {
         RaylibContext context;
         Resources resources;
         Game game;
+        bool startupComplete = false;
+        bool loadingFrameDrawn = false;
+        double loadingStartedAt = -1;
+        double nextLoadingJokeAt = 0;
+        int loadingJoke = -1;
         bool preferencesPending = false;
         bool gameSavePending = false;
         bool restoreMaximized = false;

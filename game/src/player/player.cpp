@@ -32,7 +32,6 @@ namespace rage {
     void Player::Reset(Vector2 spawn, const GameConfig &config) {
         standingSize = {config.standingWidth, config.standingHeight};
         collisionOffset = {config.collisionOffsetX, config.collisionOffsetY};
-        maxHealth = config.maxHealth;
         staminaCapacity = config.maxStamina;
         bounceClimbLock = config.bounceClimbLock;
         Reset(spawn);
@@ -108,7 +107,6 @@ namespace rage {
         moveInput = std::clamp(input.move, -1.0f, 1.0f);
         standingSize = {config.standingWidth, config.standingHeight};
         collisionOffset = {config.collisionOffsetX, config.collisionOffsetY};
-        maxHealth = config.maxHealth;
         staminaCapacity = config.maxStamina;
         bounceClimbLock = config.bounceClimbLock;
         stamina = std::clamp(stamina, 0.0f, std::max(0.0f, staminaCapacity));

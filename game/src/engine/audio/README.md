@@ -21,7 +21,7 @@ The game reads a copy of `game/resources/` placed next to the executable at buil
 ## 1. Make the audio
 
 - **Sound effects:** export as **WAV** (16-bit, 44.1 or 48 kHz). WAV plays instantly with no decoding delay. Trim silence at the start, or the sound will feel late.
-- **Music:** WAV, MP3 and OGG are supported. Every supplied music row loops. For seamless loops, the end should flow straight into the start.
+- **Music:** WAV, MP3 and OGG are supported. Themes loop; `you_win` and `you_lose` play once. For seamless loops, the end should flow straight into the start.
 - **Variants:** for sounds that repeat a lot (footsteps, jumps), record a few takes and number them: `jump_1.wav`, `jump_2.wav`, `jump_3.wav`. The game picks one at random each time, so it doesn't sound robotic.
 - File names are lowercase with underscores.
 
@@ -133,7 +133,21 @@ fireball launches, anvil deaths, breaking lights, key collection and door openin
 The loss message fades in over one second, holds for two seconds, then the return
 prompt fades in. Enter shows the Entity and plays
 `death_entity_jumpscare` at full volume for 0.75 seconds, then cuts to the main menu.
-`you_win` remains reserved for a future hook.
+`you_win` crossfades in when the credits finish or are skipped. Returning to the
+main menu (including its settings) lets this track finish before `menu_theme` starts.
+`car_crash` starts when the first crash car emerges from the tunnel and brakes.
+The follower hits it and launches the pile-up at the cue's 2.25-second climax.
+Books request a random `book_break` variant as they start falling; the road spring
+requests a random `spring` variant on each bounce. Falling stars play `star_warning`
+before dropping, with no visual indicator. Fatal star hits use `death_star` instead
+of the fallback death.
+`chicken_clucking` loads first and loops on the loading screen and during the crash
+cutscene. Loading-screen clucking fades out over half a second as the main menu
+opens. Cutscene takeoff stops the loop and plays `chicken_scream`; both chicken
+ambushes also use that scream.
+Typewriter dialogue uses `blip_entity` or `blip_player` for the current speaker,
+at most ten times per second, only when non-whitespace text is newly revealed.
+Delays, speaker transitions and instant text are silent.
 `ui_fade_to_menu` is registered but currently has no playback hook.
 
 **Different music for a level:** override `MusicTrack` in the level's class. Return `""` for silence:

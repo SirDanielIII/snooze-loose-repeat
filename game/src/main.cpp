@@ -4,6 +4,7 @@
 #include "engine/window/game_window.h"
 #include "levels/progression.h"
 #include "levels/level_0/level_0.h"
+#include "levels/level_3/level_3.h"
 #include "ui/menus/menus.h"
 #include "rlgl.h"
 
@@ -118,7 +119,7 @@ namespace rage {
 
     bool Game::Update(float dt, const InputFrame &input) {
         // Consume the shortcut before any gameplay or menu action (Alt+Enter
-        // must not also confirm a button or skip dialogue).
+        // must not also confirm a button or skip credits).
         if (input.toggleFullscreen) {
             SetFullscreenPreference(!config.fullscreen);
             return false;
@@ -137,18 +138,19 @@ namespace rage {
             return false;
         }
         if (screen == ScreenId::Playing) {
-            if (input.pause && !OutOfLives(config)) {
+            if (!activeLevel) return false;
+            const int levelId = static_cast<int>(activeLevel->Definition().id);
+            if (input.pause && !OutOfLives(config, levelId)) {
                 Enter(ScreenId::Paused);
                 return true;
             }
             if (activeLevel) {
                 const auto deaths = activeLevel->DeathCount();
                 // Exhaustion locks all shortcuts until the death animation and loss sequence finish.
-                activeLevel->Update(dt, OutOfLives(config) ? InputFrame{} : input, config);
-                const int levelId = static_cast<int>(activeLevel->Definition().id);
+                activeLevel->Update(dt, OutOfLives(config, levelId) ? InputFrame{} : input, config);
                 if (activeLevel->DeathCount() != deaths && LoseLife(config, levelId)) saveDirty = true;
                 SaveTutorialCheckpoint();
-                if (OutOfLives(config) && activeLevel->DeathAnimationFinished()) {
+                if (OutOfLives(config, levelId) && activeLevel->DeathAnimationFinished()) {
                     CollectLevelSounds();
                     gameOverTime = 0;
                     Enter(ScreenId::GameOver);
@@ -156,12 +158,12 @@ namespace rage {
                 }
                 if (activeLevel->IsComplete()) {
                     // Completing a level unlocks the next one and saves.
-                    // Replaying an earlier level cannot reduce progress,
-                    // and the debug override never writes the save.
+                    // Replaying an earlier level cannot reduce progress.
+                    // Debug options do not suppress progression.
                     const int id = static_cast<int>(activeLevel->Definition().id);
                     const int count = static_cast<int>(LevelCatalog().size());
                     if (CompleteLevel(config, id, count)) settingsDirty = true;
-                    if (id + 1 < count) Apply({ActionKind::StartLevel, id + 1});
+                    if (id + 1 < count && !OutOfLives(config, id + 1)) Apply({ActionKind::StartLevel, id + 1});
                     else Enter(ScreenId::MainMenu);
                 }
             }
@@ -194,7 +196,6 @@ namespace rage {
     }
 
     void Game::SaveTutorialCheckpoint() {
-        if (config.unlockAllLevels) return;
         const auto *tutorial = dynamic_cast<const Level0 *>(activeLevel.get());
         if (!tutorial) return;
         const auto checkpoint = tutorial->IsComplete() ? TutorialCheckpoint::Bed : tutorial->Checkpoint();
@@ -206,13 +207,19 @@ namespace rage {
 
     void Game::Apply(Action action) {
         const auto startLevel = [&](int levelId, TutorialCheckpoint checkpoint = TutorialCheckpoint::Bed) {
+            const bool fromRoof = levelId == 3 && activeLevel && activeLevel->IsComplete() &&
+                                  activeLevel->Definition().id == LevelId::Level2;
             CollectLevelSounds();
             activeLevel = CreateLevel(static_cast<LevelId>(levelId), config);
-            soundRequests.push_back({"ui_start_game"});
+            if (fromRoof) {
+                static_cast<Level3 &>(*activeLevel).EnterFromRoof();
+                activeLevel->Update(0, {}, config); // Set the initial camera before drawing.
+            } else soundRequests.push_back({"ui_start_game"});
             if (checkpoint != TutorialCheckpoint::Bed)
                 if (auto *tutorial = dynamic_cast<Level0 *>(activeLevel.get())) tutorial->ResumeAt(checkpoint);
             SaveTutorialCheckpoint();
             config.lastLevel = levelId;
+            if (RecordLevelPlayed(config, levelId, static_cast<int>(LevelCatalog().size()))) saveDirty = true;
             config.gameStarted = true;
             settingsDirty = true;
             Enter(ScreenId::Playing);
@@ -220,11 +227,11 @@ namespace rage {
         switch (action.kind) {
             case ActionKind::StartLevel: {
                 // Locked levels cannot be launched, by mouse or keyboard.
-                // The debug override opens every level without touching
-                // the save.
+                // The debug override permits selecting locked levels;
+                // actually entering them records progression normally.
                 const int count = static_cast<int>(LevelCatalog().size());
                 if (!IsLevelUnlocked(config, action.value, count)) return;
-                if (OutOfLives(config)) return;
+                if (OutOfLives(config, action.value)) return;
                 if (!config.gameStarted) {
                     pendingLevel = action.value;
                     modeReturn = screen;
@@ -234,10 +241,12 @@ namespace rage {
                 startLevel(action.value);
                 return;
             }
-            case ActionKind::ContinueGame:
-                if (OutOfLives(config)) return;
-                startLevel(LastPlayedLevel(config, static_cast<int>(LevelCatalog().size())), config.tutorialCheckpoint);
+            case ActionKind::ContinueGame: {
+                const int levelId = LastPlayedLevel(config, static_cast<int>(LevelCatalog().size()));
+                if (OutOfLives(config, levelId)) return;
+                startLevel(levelId, config.tutorialCheckpoint);
                 return;
+            }
             case ActionKind::NewGame:
                 if (config.gameStarted) OpenConfirm(ConfirmKind::NewGame);
                 else {
@@ -446,7 +455,7 @@ namespace rage {
             case ScreenId::LevelSelect: DrawLevelSelect(resources, menu.Selected(), config);
                 break;
             case ScreenId::Paused:
-                if (activeLevel) DrawPauseMenu(resources, activeLevel->Definition());
+                if (activeLevel) DrawPauseMenu(resources, *activeLevel, config);
                 break;
         }
         menu.Draw(resources);
@@ -507,12 +516,10 @@ int main(int argc, char **argv) {
             }
         }
         const auto resources = rage::FindResourceDirectory();
-        if (configPath.empty()) configPath = resources / "config.yaml";
+        if (configPath.empty()) configPath = std::filesystem::path(GetApplicationDirectory()) / "config.yaml";
         if (settingsPath.empty()) settingsPath = rage::ConfigStore::DefaultSettingsPath();
         rage::ConfigStore config;
         config.LoadFile(configPath, rage::ConfigFile::Tuning);
-        config.LoadFile(resources / "settings.yaml", rage::ConfigFile::Settings);
-        config.LoadFile(resources / "game.yaml", rage::ConfigFile::SaveData);
         if (!smoke) {
             config.LoadFile(settingsPath, rage::ConfigFile::Settings, true);
             const auto gamePath = settingsPath.parent_path() / "game.yaml";

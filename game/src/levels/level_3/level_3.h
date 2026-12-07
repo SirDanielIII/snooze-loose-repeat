@@ -9,15 +9,18 @@ namespace rage {
     class Level3 final : public Level {
     public:
         Level3();
+        void EnterFromRoof();
+        std::string MusicTrack() const override;
 
     private:
         std::vector<Event> CreateEvents();
+        bool DebugJumpToCheckpoint(int number) override;
         void OnReset() override;
         void OnUpdate(float dt, const InputFrame &input) override;
         void OnPlayerDeath() override;
         void OnRespawn() override;
-        void OnDeathUpdate(float dt) override { UpdateAnvilFades(dt); }
-        bool TrackIdle() const override { return !ending; }
+        void OnDeathUpdate(float dt) override { UpdateAnvilFades(dt); UpdateBirds(dt); }
+        bool TrackIdle() const override { return !ending && !roofEntry; }
         void DrawWorld(const Resources &resources) const override;
         void DrawWorldFront(const Resources &resources) const override;
         void SetUpStandIns();
@@ -61,9 +64,8 @@ namespace rage {
         float fallTimer = 0.0f;
         int fallIndex = 0;
         std::unordered_map<std::string, float> anvilRestSeconds;
-        int deaths = 0;
         float secondsSinceBookFell = 999.0f;
-        float secondsSinceDeath = 999.0f;
+        float lastBookDropUnderPlayerAt = -1000.0f;
 
         float idleTimer = 0.0f;
         Vector2 idleSpot = {0, 0};
@@ -71,17 +73,17 @@ namespace rage {
         std::array<bool, 4> dropTurned = {};
         std::array<float, 4> dropTargetX = {};
         bool anvilHasSwerved = false;
-        int anvilDeaths = 0;
 
         std::array<Bird, 3> birds;
         bool birdHasPushed = false;
-        bool birdKilledYou = false;
         float secondsSinceBirdPush = 999.0f;
         float quietSeconds = 0.0f;
         bool entityVisible = true;
         float entityAlpha = 1.0f;
         bool entityFading = false;
         bool seatOpen = false;
+        bool roofEntry = false;
+        bool walkingToSeat = false;
         bool ending = false;
         float endingTime = 0.0f;
         Vector2 panFrom = {};

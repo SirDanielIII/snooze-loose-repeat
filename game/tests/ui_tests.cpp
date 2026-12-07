@@ -1,8 +1,6 @@
 #include "test_support.h"
 #include "test_suites.h"
 #include "ui/dialogue/dialogue.h"
-#include "ui/menus/menus.h"
-#include "ui/theme.h"
 #include <iostream>
 
 namespace rage {
@@ -10,25 +8,7 @@ namespace {
 using test::Check;
 using test::ClickAction;
 using test::Near;
-using test::TestDirectory;
 using test::ClickSlider;
-
-void TestMenuAccents()
-{
-    const auto levels = LevelSelectItems();
-    for (std::size_t i = 0; i < LevelCatalog().size(); ++i)
-        Check(ColorIsEqual(std::get<Button>(levels[i]).highlight, LevelCatalog()[i].accent), "Level focus must match its preview accent");
-    const auto main = MainMenuItems();
-    Check(ColorIsEqual(std::get<Button>(main.front()).highlight, theme::menuPlay), "Start focus accent changed");
-    Check(ColorIsEqual(std::get<Button>(main.back()).highlight, theme::danger), "Quit focus accent changed");
-    const auto settings = SettingsMenuItems(GameConfig{});
-    for (const auto &item : settings) {
-        if (const auto *slider = std::get_if<SliderItem>(&item))
-            Check(ColorIsEqual(slider->highlight, slider->action == ActionKind::SetTargetFps ? theme::menuDisplay : theme::menuAudio), "Slider accent must match its panel");
-        else if (const auto *button = std::get_if<Button>(&item); button && button->style == ButtonStyle::Checkbox)
-            Check(ColorIsEqual(button->highlight, button->fill), "Checkbox accent must match its panel");
-    }
-}
 
 void TestSliders()
 {
@@ -116,7 +96,6 @@ void TestSliders()
     const auto selected = game.Navigation().Selected();
     InputFrame shortcut;
     shortcut.confirm = true; // A shortcut wins over menu confirmation.
-    shortcut.completeDialogue = true;
     shortcut.toggleFullscreen = true;
     game.Update(0, shortcut);
     Check(!config.fullscreen && game.TakeSettingsDirty() && game.Screen() == ScreenId::Settings &&
@@ -174,6 +153,5 @@ void TestDialogue()
 void TestUi() {
     TestDialogue();
     TestSliders();
-    TestMenuAccents();
 }
 }

@@ -3,6 +3,7 @@
 #include "levels/level.h"
 #include "ui/hud/hud_entrance.h"
 #include <array>
+#include <optional>
 
 namespace rage {
     std::vector<SpriteAssignment> Level0Sprites();
@@ -22,13 +23,14 @@ namespace rage {
         enum class Phase { Sleeping, Alarm, Recovering, Exploring, Jumpscare };
         void RegisterEvents();
         void InstallStandIns();
+        bool DebugJumpToCheckpoint(int number) override;
         void OnReset() override;
         void OnUpdate(float dt, const InputFrame &input) override;
         void OnDeathUpdate(float dt) override;
         void OnTrigger(GameObject &object) override;
         void OnPlayerDeath() override;
         void OnRespawn() override { ResumeAt(checkpoint); }
-        bool SimulatePlayer() const override { return phase == Phase::Exploring && !VentTrapActive(); }
+        bool SimulatePlayer() const override { return phase == Phase::Exploring; }
         bool TrackIdle() const override { return phase != Phase::Jumpscare; }
         bool ShowPlayer() const override { return phase != Phase::Sleeping && phase != Phase::Alarm; }
         bool RecoveringStamina() const override { return phase == Phase::Recovering; }
@@ -42,8 +44,8 @@ namespace rage {
         void SubmitSprites(RenderQueue &queue, const Resources &resources) const override;
         void SetCheckpoint(TutorialCheckpoint point);
         void UpdateRoomCheckpoints();
-        void Fail(const char *source, const char *quip);
-        void Tell(const char *text);
+        void Fail(const char *source, const std::string &quip);
+        void Tell(const std::string &text);
         void UpdateEnvironment(float dt);
         void UpdateFragileFurniture(float dt);
         bool MicrowaveInReach() const;
@@ -53,7 +55,6 @@ namespace rage {
         Door FocusedDoor() const;
         void Notify(const char *text);
         void UpdateFireplace(float dt);
-        bool VentTrapActive() const;
         void StartEntityScare();
 
         static constexpr int wakePresses = 8;
@@ -86,7 +87,6 @@ namespace rage {
         bool exitQueued = false;
         bool stoodOnCar = false;
         bool lightDropped = false;
-        bool hallEntered = false;
         bool ventTrapDropped = false;
         bool enteredVent = false;
         bool roofBroken = false;
@@ -105,6 +105,6 @@ namespace rage {
         int fireballVolley = 0;
         float hallLightDropsAt = 0;
         float kitchenLightDropsAt = 0;
-        const char *deathQuip = nullptr;
+        std::optional<std::string> deathQuip;
     };
 }

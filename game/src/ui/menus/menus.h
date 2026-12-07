@@ -25,7 +25,7 @@ namespace rage {
 
     void DrawLevelSelect(const Resources &resources, int selected, const GameConfig &config = GameConfig{});
 
-    void DrawPauseMenu(const Resources &resources, const LevelDefinition &level);
+    void DrawPauseMenu(const Resources &resources, const Level &level, const GameConfig &config);
 
     // Destructive-action warning panel; its buttons are menu items.
     void DrawConfirmDialog(const Resources &resources, ConfirmKind kind);

@@ -22,6 +22,22 @@ namespace rage {
         DrawRectangle(x + 12, y + 20, 8, 4, color);
     }
 
+    void DrawLivesInfinity(Vector2 position, Color color) {
+        // Two joined loops on the same pixel grid as the heart.
+        static constexpr const char *rows[] = {
+            "01110001110",
+            "10001010001",
+            "10000100001",
+            "10001010001",
+            "01110001110"
+        };
+        const int x = static_cast<int>(std::round(position.x));
+        const int y = static_cast<int>(std::round(position.y));
+        for (int row = 0; row < 5; ++row)
+            for (int col = 0; col < 11; ++col)
+                if (rows[row][col] == '1') DrawRectangle(x + col * 3, y + row * 3, 3, 3, color);
+    }
+
     void DrawHudPanel(Rectangle bounds, Color border, Color fill)
     {
         const int x = static_cast<int>(std::round(bounds.x));
@@ -63,8 +79,13 @@ namespace rage {
 
         DrawLivesHeart({112, 72}, player.IsDead() ? theme::border : theme::danger);
         const int lives = LivesRemaining(config);
-        DrawTextFit(resources, infiniteLives ? "INF Lives" : TextFormat("%d %s", lives, lives == 1 ? "Life" : "Lives"),
-                    {156, 72, 176, 24}, 24, theme::background);
+        if (infiniteLives) {
+            DrawLivesInfinity({156, 76}, theme::background);
+            DrawTextFit(resources, "Lives", {197, 72, 135, 24}, 24, theme::background);
+        } else {
+            DrawTextFit(resources, TextFormat("%d %s", lives, lives == 1 ? "Life" : "Lives"),
+                        {156, 72, 176, 24}, 24, theme::background);
+        }
         resources.DrawText("STAMINA", {116, 108}, 16, 1, theme::border);
 
         const float stamina = std::clamp(player.StaminaPercent(), 0.0f, 1.0f);
