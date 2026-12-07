@@ -17,7 +17,6 @@ namespace rage {
         bool minimum = false;
         bool maximum = false;
         bool climb = false;
-        bool completeDialogue = false;
         Vector2 mouse = {-1.0f, -1.0f};
         bool mouseMoved = false;
         bool click = false;
@@ -60,7 +59,6 @@ namespace rage {
         input.increase = IsKeyPressed(KEY_RIGHT) || IsKeyPressed(KEY_D);
         input.minimum = IsKeyPressed(KEY_HOME);
         input.maximum = IsKeyPressed(KEY_END);
-        input.completeDialogue = enter && !input.toggleFullscreen;
         input.mouse = mouse;
         const Vector2 delta = GetMouseDelta();
         input.mouseMoved = delta.x != 0.0f || delta.y != 0.0f;

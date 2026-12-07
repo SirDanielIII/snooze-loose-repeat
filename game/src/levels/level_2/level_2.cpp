@@ -15,7 +15,6 @@ namespace rage {
                 .speedMultiplier = 1.0f,
                 .startDelay = 0.0f,
                 .fontSize = 24.0f,
-                .allowSkip = true,
                 .effects = {.holdSeconds = 2.0f}
             },
             .accent = {177, 143, 210, 255},
@@ -94,10 +93,15 @@ namespace rage {
                 {.id = "roof-ledge-2", .type = ObjectType::Static, .collision = CollisionType::Solid,
                  .position = {700, 150}, .size = {100, 20}, .assetId = "roof_ledge_2"},
 
-                {.id = "rooftop", .type = ObjectType::Static, .collision = CollisionType::Solid,
+                // Keep the original rooftop art, but leave a real opening in its collision surface.
+                {.id = "rooftop", .type = ObjectType::Static, .collision = CollisionType::None,
                  .position = {350, 70}, .size = {200, 30}, .assetId = "rooftop"},
+                {.id = "rooftop-left", .type = ObjectType::Static, .collision = CollisionType::Solid,
+                 .position = {350, 70}, .size = {55, 30}},
+                {.id = "rooftop-right", .type = ObjectType::Static, .collision = CollisionType::Solid,
+                 .position = {465, 70}, .size = {85, 30}},
                 {.id = "exit-level2", .type = ObjectType::Trigger, .collision = CollisionType::Trigger,
-                 .position = {370, 6}, .size = {90, 64}, .triggerOnce = true},
+                 .position = {405, 72}, .size = {60, 28}, .triggerOnce = true},
             },
             // Asset IDs for the objects above: level_2_sprites.cpp.
             .sprites = Level2Sprites(),
@@ -246,11 +250,14 @@ namespace rage {
         for (const auto& bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
     }
 
+    void Level2::OnTrigger(GameObject &object) {
+        if (object.Id() == "exit-level2") CompleteLevel();
+        else Level::OnTrigger(object);
+    }
+
     void Level2::DrawWorldFront(const Resources &) const {
-        const Rectangle door{370, 6, 90, 64};
-        DrawRectangleRec(door, {38, 55, 74, 255});
-        DrawRectangleLinesEx(door, 2, {223, 210, 186, 255});
-        DrawRectangleRec({445, 39, 4, 4}, GOLD);
+        // Dark opening in the roof sprite, matching the gap in the collision surface.
+        DrawRectangleRec({405, 70, 60, 30}, {19, 19, 19, 255});
     }
 
     std::unique_ptr<Level> MakeLevel2() {

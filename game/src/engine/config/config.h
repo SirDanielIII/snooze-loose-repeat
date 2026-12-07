@@ -13,6 +13,7 @@ namespace rage {
     enum class GameMode { Regular, Hardcore };
 
     struct GameConfig {
+        std::string version = "v1.0";
         int windowWidth = 1600;
         int windowHeight = 900;
         int targetFps = 60;

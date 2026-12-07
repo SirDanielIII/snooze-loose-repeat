@@ -86,11 +86,8 @@ namespace rage {
         ending = true;
         endingTime = 0.0f;
         panFrom = {Camera().target.x - viewWidth / 2, Camera().target.y - viewHeight / 2};
-        // Sit down at your desk.
-        auto &player = MutablePlayer();
-        const auto standing = player.StandingBounds();
-        const auto visual = player.VisualStandingBounds();
-        player.Reset({seatCentre - visual.width / 2, 650.0f - standing.height - (standing.y - visual.y)});
+        walkingToSeat = true;
+        Objects().Remove("punishment-anvil");
     }
 
     void Level3::UpdateEnding(float dt, const InputFrame &input) {
@@ -99,10 +96,14 @@ namespace rage {
             if (seatOpen && InLectureRoom()) StartEnding();
             return;
         }
-        // He has turned to the board: put him back on the seat, standing still.
-        if (PlayerFacing() == Facing::Left && GetPlayer().Velocity().x < 0) {
-            auto &player = MutablePlayer();
-            player.Reset({seatCentre - player.VisualBounds().width / 2, player.Position().y});
+        if (walkingToSeat) {
+            const float targetX = seatCentre - GetPlayer().VisualStandingBounds().width / 2;
+            if (!AtWalkMark(targetX)) return;
+            MutablePlayer().StopHorizontal();
+            FacePlayer(Facing::Left);
+            walkingToSeat = false;
+            panFrom = {Camera().target.x - viewWidth / 2, Camera().target.y - viewHeight / 2};
+            return;
         }
         const float before = endingTime;
         endingTime += dt;
@@ -116,7 +117,7 @@ namespace rage {
             farewellSaid = true;
             Say({.text = "Heh... see you tomorrow.", .speedMultiplier = 0.6f,
                  .effects = {.shakePixels = 1.5f, .shakeHz = 9.0f,
-                             .holdSeconds = 2.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
+                             .holdSeconds = 5.0f, .fadeSeconds = 1.0f}}, DialoguePolicy::Interrupt);
             return;
         }
         if (farewellSaid && creditsTime < 0 && CanSay()) creditsTime = 0.0f;
@@ -130,19 +131,18 @@ namespace rage {
     }
 
     InputFrame Level3::PlayerControls(const InputFrame &input) const {
-        if (!ending) return input;
+        if (!ending && !roofEntry) return input;
         InputFrame locked{};
         locked.pause = input.pause;
         locked.toggleFullscreen = input.toggleFullscreen;
-        locked.completeDialogue = input.completeDialogue;
-        // Once he's stopped at the seat, a nudge left turns him around to face the board.
-        if (PlayerFacing() != Facing::Left && std::abs(GetPlayer().Velocity().x) < 1.0f) locked.move = -1.0f;
+        if (walkingToSeat)
+            locked.move = WalkToward(seatCentre - GetPlayer().VisualStandingBounds().width / 2);
         return locked;
     }
 
     // Slides from wherever the camera was to the whole classroom, tilted up to the board.
     Rectangle Level3::CameraRegion() const {
-        if (!ending) return Definition().world;
+        if (!ending || walkingToSeat) return Definition().world;
         const float t = Ease(endingTime / panSeconds);
         return {panFrom.x + (roomX - panFrom.x) * t, panFrom.y + (boardViewY - panFrom.y) * t, viewWidth, viewHeight};
     }

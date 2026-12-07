@@ -42,17 +42,19 @@ void TestLevelScripts()
     scene.Update(0.5f, {}, config);
     Check(scene.Dialogue().VisibleBytes() == 2, "Level typewriter speed did not multiply user speed");
     Check(scene.updates == 2, "Level update hook was not called once per update");
-    const InputFrame skip{.completeDialogue = true};
-    scene.Update(0, skip, config);
-    Check(scene.Dialogue().IsComplete(), "Skip did not complete the intro");
+    const InputFrame enter{.confirm = true};
+    scene.Update(0, enter, config);
+    Check(scene.Dialogue().VisibleBytes() == 2 && !scene.Dialogue().IsComplete(), "Enter skipped the intro");
+    scene.Update(1.5f, {}, config);
+    Check(scene.Dialogue().IsComplete(), "Intro did not complete naturally");
     scene.Say({.text = "A new message from level code.", .speedMultiplier = 2});
     scene.Update(0.25f, {}, config);
     Check(scene.Dialogue().VisibleBytes() == 4, "Replacement dialogue lost its style");
-    scene.Say({.text = "Locked message", .allowSkip = false}, DialoguePolicy::Interrupt);
-    scene.Update(0, skip, config);
-    Check(scene.Dialogue().VisibleBytes() == 0, "Disabled skip was ignored");
+    scene.Say({.text = "Another message"}, DialoguePolicy::Interrupt);
+    scene.Update(0, enter, config);
+    Check(scene.Dialogue().VisibleBytes() == 0, "Enter skipped replacement dialogue");
     scene.Update(0.25f, {}, config);
-    Check(scene.Dialogue().VisibleBytes() == 2, "Locked message did not reveal naturally");
+    Check(scene.Dialogue().VisibleBytes() == 2, "Replacement message did not reveal naturally");
     scene.Reset(config);
     Check(scene.resets == 2 && scene.updates == 0 && scene.ElapsedSeconds() == 0, "Level reset did not reset the whole level");
     config.charactersPerSecond = 0;
@@ -98,12 +100,12 @@ void TestDialogueEvents()
     scene.Update(0.375f, {}, config);
     Check(completions == 1, "Natural reveal did not publish completion");
     scene.Update(0.5f, {}, config);
-    scene.Update(0, {.completeDialogue = true}, config);
+    scene.Update(0, {.confirm = true}, config);
     Check(starts == 1 && completions == 1 && scene.CurrentDialogueId() == watched, "Completed dialogue published duplicate milestones");
 
     watched = scene.Say({.text = "abcd", .startDelay = 1.0f});
     const auto replacement = scene.Say({.text = "abcd", .startDelay = 1.0f}, DialoguePolicy::Interrupt);
-    scene.Update(0, {.completeDialogue = true}, config);
+    scene.Update(0, {.confirm = true}, config);
     Check(replacement != watched && starts == 1 && completions == 1, "Identical replacement text published milestones for the wrong message");
     expectedMethod = DialogueRevealMethod::Instant;
     watched = scene.Say({.text = "abcd", .speedMultiplier = 0, .startDelay = 1.0f});
@@ -111,10 +113,13 @@ void TestDialogueEvents()
     scene.Update(0, {}, config);
     Check(starts == 2 && completions == 2, "Instant reveal did not publish both milestones");
 
-    expectedMethod = DialogueRevealMethod::Enter;
+    expectedMethod = DialogueRevealMethod::Natural;
     watched = scene.Say({.text = "Read me", .startDelay = 1});
-    scene.Update(0, {.completeDialogue = true}, config);
-    Check(starts == 3 && completions == 3, "Enter during the delay did not publish manual completion");
+    scene.Update(0, {.confirm = true}, config);
+    Check(starts == 2 && completions == 2 && scene.Dialogue().VisibleBytes() == 0,
+          "Enter bypassed the dialogue delay");
+    scene.Update(2.0f, {.confirm = true}, config);
+    Check(starts == 3 && completions == 3, "Delayed message did not complete naturally");
 
     watched = scene.Say({.text = "Pending", .speedMultiplier = 0});
     expectedMethod = DialogueRevealMethod::Instant;
@@ -341,7 +346,7 @@ void TestCampusAndRooftopProgression(float dt)
           "The rooftop exit did not advance and save Level 3");
 }
 
-void TestRooftopDoorTransitions(float dt)
+void TestRooftopFallTransitions(float dt)
 {
     test::TestDirectory directory;
     enum class Approach { Left, Right, Above };
@@ -359,18 +364,18 @@ void TestRooftopDoorTransitions(float dt)
                 game.Update(0, ClickAction(game, ActionKind::StartLevel, 2));
                 auto *level = const_cast<Level *>(game.ActiveLevel());
                 Check(level && level->Definition().id == LevelId::Level2, "Rooftop fixture did not load Level 2");
-                const auto door = level->Objects().Get("exit-level2")->Bounds();
+                const auto opening = level->Objects().Get("exit-level2")->Bounds();
                 const auto roof = level->Objects().Get("rooftop")->Bounds();
                 auto &player = const_cast<Player &>(level->GetPlayer());
                 const auto body = player.Bounds();
                 const float x = approach == Approach::Left ? roof.x - body.width / 2 :
                     approach == Approach::Right ? roof.x + roof.width - body.width :
-                    door.x + (door.width - body.width) / 2;
-                const float y = approach == Approach::Above ? door.y - body.height - 40 : roof.y - body.height;
+                    opening.x + (opening.width - body.width) / 2;
+                const float y = approach == Approach::Above ? opening.y - body.height - 40 : roof.y - body.height;
                 player.Reset({x, y}, config);
                 game.Update(0, {});
                 Check(game.ActiveLevel()->Definition().id == LevelId::Level2,
-                      "The rooftop door completed before the player reached it");
+                      "The rooftop handoff completed before the player reached the opening");
                 game.TakeSettingsDirty();
                 game.TakeSoundRequests();
                 const float move = approach == Approach::Left ? 1.0f : approach == Approach::Right ? -1.0f : 0.0f;
@@ -378,13 +383,21 @@ void TestRooftopDoorTransitions(float dt)
                      game.ActiveLevel()->Definition().id == LevelId::Level2; ++i)
                     game.Update(dt, {.move = move, .duck = approach == Approach::Right});
                 Check(game.Screen() == ScreenId::Playing && game.ActiveLevel()->Definition().id == LevelId::Level3,
-                      "Entering the rooftop door from the side or above did not load Level 3");
+                      "Falling into the rooftop opening from the side or above did not load Level 3");
                 Check(config.lastLevel == 3 && config.highestUnlockedLevel == (debugUnlock ? 0 : 3) &&
                       !config.gameCompleted && config.livesLost == 0 && config.gameMode == mode && game.TakeSettingsDirty(),
                       "The rooftop handoff lost progress, mode or lives, or incorrectly completed the game");
                 const auto sounds = game.TakeSoundRequests();
-                Check(std::ranges::count_if(sounds, [](const auto &sound) { return sound.id == "door_open"; }) == 1,
-                      "The rooftop door opening sound was lost or repeated during the handoff");
+                Check(std::ranges::none_of(sounds, [](const auto &sound) {
+                    return sound.id == "door_open" || sound.id == "ui_start_game";
+                }), "The rooftop handoff played a door or menu sound");
+                const auto &fallingPlayer = game.ActiveLevel()->GetPlayer();
+                Check(!fallingPlayer.Grounded() && fallingPlayer.Position().y < 260,
+                      "The roof handoff placed the player on the hallway floor");
+                for (int i = 0; i < static_cast<int>(2 / dt) && !fallingPlayer.Grounded(); ++i)
+                    game.Update(dt, {.move = 1, .jump = true});
+                Check(fallingPlayer.Grounded() && test::Near(fallingPlayer.Bounds().y + fallingPlayer.Bounds().height, 650),
+                      "The player did not land in the hallway after falling through the roof");
 
                 Check(store.SaveFile(directory.path / "game.yaml", ConfigFile::SaveData), "Rooftop progress did not save");
                 ConfigStore loaded;
@@ -393,7 +406,7 @@ void TestRooftopDoorTransitions(float dt)
                 Game continued(loaded.values);
                 continued.Update(0, ClickAction(continued, ActionKind::ContinueGame));
                 Check(continued.ActiveLevel() && continued.ActiveLevel()->Definition().id == LevelId::Level3,
-                      "Continue after entering the rooftop door did not resume Level 3");
+                      "Continue after falling through the roof did not resume Level 3");
                 continued.Update(dt, {});
                 Check(!continued.ActiveLevel()->IsDying() && !continued.ActiveLevel()->IsComplete() &&
                       continued.ActiveLevel()->GetPlayer().Grounded() && continued.MusicTrack() == "level_3_theme",
@@ -401,6 +414,24 @@ void TestRooftopDoorTransitions(float dt)
             }
         }
     }
+}
+
+void TestChickenApproach(float dt)
+{
+    GameConfig config;
+    config.invincible = true;
+    auto level = CreateLevel(LevelId::Level1, config);
+    auto &player = const_cast<Player &>(level->GetPlayer());
+    player.Reset({2735, 1436}, config);
+    level->Update(0, {}, config);
+    Check(test::Near(player.Position().x, 2735), "The chicken event teleported the player");
+    for (int i = 0; i < static_cast<int>(3 / dt); ++i) {
+        const float before = player.Position().x;
+        level->Update(dt, {.move = 1, .jump = true}, config);
+        Check(std::abs(player.Position().x - before) <= config.moveSpeed * dt + 2.0f,
+              "The chicken cutscene jumped to its viewing mark");
+    }
+    Check(std::abs(player.Position().x - 2700.0f) <= 3.0f, "The chicken cutscene did not walk to its viewing mark");
 }
 
 void TestFinalLevelTransition(float dt, float roomX)
@@ -421,15 +452,24 @@ void TestFinalLevelTransition(float dt, float roomX)
     Check(!level->IsComplete() && !config.gameCompleted, "The closed final seat bypassed the ending");
     game.TakeSettingsDirty();
     game.TakeSoundRequests();
-    // Remain at the chosen classroom location through the encounter; Enter skips credits.
+    // No directional input: the player walks to the seat, then Enter skips credits.
+    float lastX = player.Position().x;
+    bool reachedSeat = false;
     for (int i = 0; i < static_cast<int>(60 / dt) && game.Screen() == ScreenId::Playing; ++i) {
         Check(game.ActiveLevel()->Definition().id == LevelId::Level3 && !game.ActiveLevel()->IsDying(),
               "The ending left Level 3 or killed the player");
-        game.Update(dt, {.confirm = true, .completeDialogue = true});
+        game.Update(dt, {.confirm = true});
+        if (game.ActiveLevel()) {
+            const auto x = game.ActiveLevel()->GetPlayer().Position().x;
+            Check(std::abs(x - lastX) <= config.moveSpeed * dt + 2.0f, "The ending teleported the player to the seat");
+            reachedSeat |= std::abs(x + player.VisualStandingBounds().width / 2 - 4475.0f) <= 3.0f;
+            lastX = x;
+        }
         Check(std::ranges::none_of(game.TakeSoundRequests(), [](const auto &sound) {
             return sound.id == "door_open";
         }), "The final cutscene requested a door sound");
     }
+    Check(reachedSeat, "The player did not walk automatically to the seat");
     Check(game.Screen() == ScreenId::MainMenu && !game.ActiveLevel() && config.gameCompleted &&
           config.highestUnlockedLevel == 3 && config.lastLevel == 3 && game.TakeSettingsDirty(),
           "The final encounter and credits did not save completion and return to the main menu");
@@ -446,7 +486,8 @@ void TestLevelAuthoring()
     TestLevel0();
     for (const int fps : {30, 60, 144}) {
         TestCampusAndRooftopProgression(1.0f / fps);
-        TestRooftopDoorTransitions(1.0f / fps);
+        TestRooftopFallTransitions(1.0f / fps);
+        TestChickenApproach(1.0f / fps);
         for (const float x : {3815.0f, 4120.0f, 4440.0f})
             TestFinalLevelTransition(1.0f / fps, x);
     }

@@ -128,16 +128,11 @@ namespace rage {
         requestedThisFrame = false;
         preferredTextSpeed = config.charactersPerSecond;
         const bool instant = ApplyDialogueSpeed();
-        auto revealMethod = instant ? DialogueRevealMethod::Instant : DialogueRevealMethod::Natural;
+        const auto revealMethod = instant ? DialogueRevealMethod::Instant : DialogueRevealMethod::Natural;
         // Keep the old speaker visible while fading out; the new cue starts at zero opacity.
         const float transitionTime = std::min(dt, speakerFadeRemaining);
         speakerFadeRemaining = std::max(0.0f, speakerFadeRemaining - transitionTime);
         const float dialogueDt = dt - transitionTime;
-        if (speakerFadeRemaining == 0 && input.completeDialogue && currentCue.allowSkip) {
-            if (!dialogue.writer.IsComplete()) revealMethod = DialogueRevealMethod::Enter;
-            dialogue.writer.Complete();
-            dialogueDelay = 0;
-        }
         const float revealTime = std::max(0.0f, dialogueDt - dialogueDelay);
         dialogueDelay = std::max(0.0f, dialogueDelay - dialogueDt);
         dialogue.writer.Update(revealTime);
@@ -177,7 +172,7 @@ namespace rage {
         }
         InputFrame playerInput = PlayerControls(input);
         const auto playerConfig = PlayerTuning(config);
-        playerInput.climb = input.climb && CanClimb();
+        playerInput.climb = playerInput.climb && CanClimb();
         // Objects and actors advance on the same clock, including long frames.
         scriptPlayerFrom = player.Bounds();
         float remaining = dt;
@@ -596,6 +591,14 @@ namespace rage {
         lastPlayerSpeed = speed;
     }
 
+    float Level::WalkToward(float x) const {
+        return std::clamp((x - player.Position().x) / 45.0f - player.Velocity().x / 350.0f, -1.0f, 1.0f);
+    }
+
+    bool Level::AtWalkMark(float x) const {
+        return player.Grounded() && std::abs(x - player.Position().x) <= 2.0f && std::abs(player.Velocity().x) <= 12.0f;
+    }
+
     void Level::UpdatePlayerAnimation(float dt, const InputFrame &input) {
         const auto velocity = player.Velocity();
         const float direction = input.face != 0 ? input.face : input.move;
@@ -712,9 +715,9 @@ namespace rage {
         DrawHud(resources);
         if (speakerFadeRemaining > 0)
             outgoingDialogue.Draw(resources, dialogueBounds, outgoingCue.speaker.c_str(), outgoingCue.fontSize,
-                                  outgoingCue.allowSkip, speakerFadeRemaining / speakerFadeSeconds);
+                                  speakerFadeRemaining / speakerFadeSeconds);
         else if (!currentCue.text.empty())
-            dialogue.Draw(resources, dialogueBounds, currentCue.speaker.c_str(), currentCue.fontSize, currentCue.allowSkip);
+            dialogue.Draw(resources, dialogueBounds, currentCue.speaker.c_str(), currentCue.fontSize);
         DrawOverlay(resources);
     }
 

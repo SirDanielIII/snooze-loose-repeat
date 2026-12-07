@@ -1,5 +1,7 @@
-# Supported YAML subset: sections with two-space-indented number/bool settings.
+# Supported YAML subset: sections with two-space-indented scalar settings.
 # Units: pixels, seconds, pixels/second, pixels/second^2, characters/second.
+game:
+  version: v1.0
 player:
   move_speed: 220
   ground_acceleration: 1000

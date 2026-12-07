@@ -1,5 +1,6 @@
 #include "test_support.h"
 #include "levels/level_0/level_0.h"
+#include "engine/graphics/layout.h"
 #include "ui/menus/menus.h"
 #include <algorithm>
 #include <array>
@@ -85,6 +86,31 @@ void TestHouseHazards(float dt) {
         Check(test::Near(shots[i], expected[i], dt + 0.002f), "Fireball singles/triples lost their fixed uneven timing");
 }
 
+void TestFireballImpacts(float dt) {
+    GameConfig config;
+    config.invincible = true;
+    for (bool counterIntact : {true, false}) {
+        Level0 level;
+        level.Reset(config);
+        level.ResumeAt(CP::Garage);
+        if (!counterIntact) level.Objects().Get("kitchen-counter")->SetActive(false);
+        auto* ball = level.Objects().Get("fireball-0");
+        const auto target = level.Objects().Get(counterIntact ? "kitchen-counter" : "kitchen-sink")->CollisionBounds();
+        bool launched = false, impacted = false;
+        for (int i = 0; i < static_cast<int>(5 / dt); ++i) {
+            level.Update(dt, {}, config);
+            if (ball->IsActive()) launched = true;
+            else if (launched) {
+                Check(test::Near(ball->Bounds().x + ball->Bounds().width, target.x),
+                      "Fireball vanished before reaching an intact kitchen fixture");
+                impacted = true;
+                break;
+            }
+        }
+        Check(launched && impacted, "Fireball did not travel to and burst at a kitchen fixture");
+    }
+}
+
 void TestHouseBacktracking(float dt) {
     GameConfig config;
     for (const auto& [checkpoint, retreat] : std::array{
@@ -124,7 +150,7 @@ void TestStairwellRespawnDialogue() {
           level->Dialogue().Text() == intro, "Level 2 did not show the climbing intro");
     constexpr float dt = 1.0f / 60.0f;
     for (int i = 0; i < 1200 && level->Dialogue().Text() == intro; ++i)
-        level->Update(dt, {.completeDialogue = true}, config);
+        level->Update(dt, {}, config);
     Check(level->Dialogue().Text() != intro, "Level 2 banter did not start");
     level->RestartCheckpoint();
     Check(level->Dialogue().Text() == intro, "Level 2 respawn retained old dialogue");
@@ -258,6 +284,10 @@ void TestCrashCamera(float dt) {
     Check(test::Near(level->RespawnPoint().x, 2700), "Chicken cutscene started before recording the road checkpoint");
     const auto held = player.Position();
     bool panned = false, crashed = false, returned = false;
+    bool flewLeft = false, leftScreen = false;
+    const auto* chicken = level->Objects().Get("chicken");
+    auto previousChicken = chicken->Bounds();
+    bool wasVisible = chicken->IsVisible();
     float furthestCameraX = cameraBefore.x;
     for (int i = 0; i < static_cast<int>(15 / dt); ++i) {
         level->Update(dt, {.move = 1, .jump = true}, config);
@@ -265,6 +295,18 @@ void TestCrashCamera(float dt) {
         for (const auto& sound : level->TakeSoundRequests()) if (sound.id == "car_crash") crashed = true;
         furthestCameraX = std::min(furthestCameraX, level->Camera().target.x);
         panned |= level->Camera().target.x < cameraBefore.x - 150;
+        const auto chickenBounds = chicken->Bounds();
+        if (crashed && chicken->IsVisible() && wasVisible &&
+            chickenBounds.x < previousChicken.x && chickenBounds.y < previousChicken.y)
+            flewLeft = true;
+        if (flewLeft && wasVisible && !chicken->IsVisible()) {
+            const float leftEdge = level->Camera().target.x - worldViewport.width / (2 * level->Camera().zoom);
+            Check(chickenBounds.x + chickenBounds.width <= leftEdge + 1,
+                  "Chicken disappeared before flying off screen");
+            leftScreen = true;
+        }
+        previousChicken = chickenBounds;
+        wasVisible = chicken->IsVisible();
         if (std::abs(player.Position().x - held.x) > 0.1f) {
             Check(crashed && level->Objects().IsActive("pileup-step-1") &&
                   level->Camera().target.x > furthestCameraX + 150,
@@ -276,6 +318,7 @@ void TestCrashCamera(float dt) {
               "Movement or jumping escaped the safe crash pose");
     }
     Check(panned && crashed && returned, "Crash sequence did not pan, crash, return and resume gameplay");
+    Check(flewLeft && leftScreen, "Chicken did not fly away to the left after the crash");
 }
 
 void ReachCampus(Level& level, const GameConfig& config, float dt) {
@@ -412,6 +455,7 @@ void TestGameplayRegressions() {
         const float dt = 1.0f / fps;
         TestOpeningCamera(dt);
         TestHouseHazards(dt);
+        TestFireballImpacts(dt);
         TestHouseBacktracking(dt);
         TestSchoolRespawn(dt);
         TestChickenRetreat(dt);

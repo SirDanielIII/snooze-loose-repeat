@@ -70,6 +70,6 @@ namespace rage {
         Typewriter writer;
 
         void Draw(const Resources &resources, Rectangle bounds, const char *speaker = "The Entity", float fontSize = 20.0f,
-                  bool allowSkip = true, float opacityMultiplier = 1.0f) const;
+                  float opacityMultiplier = 1.0f) const;
     };
 }

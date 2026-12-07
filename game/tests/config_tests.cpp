@@ -119,6 +119,7 @@ void TestTuningConfig() {
 void TestConfigFiles() {
     test::TestDirectory directory;
     ConfigStore store;
+    store.values.version = "v1.2";
     store.values.lastLevel = 3; store.values.moveSpeed = -123; store.values.targetFps = 900;
     store.values.charactersPerSecond = -40; store.values.showHitboxes = true;
     Check(store.SaveFile(directory.path / "settings.yaml", ConfigFile::Settings) &&
@@ -126,9 +127,9 @@ void TestConfigFiles() {
           store.SaveFile(directory.path / "game.yaml", ConfigFile::SaveData), "Split YAML files did not save");
     ConfigStore loaded;
     Check(loaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings), "Settings did not load");
-    Check(loaded.values.lastLevel == 0 && loaded.values.moveSpeed == GameConfig{}.moveSpeed &&
+    Check(loaded.values.lastLevel == 0 && loaded.values.version == "v1.0" && loaded.values.moveSpeed == GameConfig{}.moveSpeed &&
           loaded.values.targetFps == 900 && loaded.values.charactersPerSecond == -40, "Preferences contain save/tuning data or restrict numeric values");
-    Check(loaded.LoadFile(directory.path / "config.yaml", ConfigFile::Tuning) && loaded.values.moveSpeed == -123 && loaded.values.showHitboxes, "Tuning/debug values did not load");
+    Check(loaded.LoadFile(directory.path / "config.yaml", ConfigFile::Tuning) && loaded.values.moveSpeed == -123 && loaded.values.showHitboxes && loaded.values.version == "v1.2", "Tuning/debug values did not load");
     Check(loaded.LoadFile(directory.path / "game.yaml", ConfigFile::SaveData) && loaded.values.lastLevel == 3, "Save data did not load");
     { std::ofstream f(directory.path / "settings.yaml"); f << "audio:\n  master_volume: 1.1\n  music_volume: -1\n  sfx_volume: 0.3\n"; }
     Check(!loaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings) && Near(loaded.values.sfxVolume, 0.3f) &&

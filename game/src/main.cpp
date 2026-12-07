@@ -4,6 +4,7 @@
 #include "engine/window/game_window.h"
 #include "levels/progression.h"
 #include "levels/level_0/level_0.h"
+#include "levels/level_3/level_3.h"
 #include "ui/menus/menus.h"
 #include "rlgl.h"
 
@@ -118,7 +119,7 @@ namespace rage {
 
     bool Game::Update(float dt, const InputFrame &input) {
         // Consume the shortcut before any gameplay or menu action (Alt+Enter
-        // must not also confirm a button or skip dialogue).
+        // must not also confirm a button or skip credits).
         if (input.toggleFullscreen) {
             SetFullscreenPreference(!config.fullscreen);
             return false;
@@ -206,9 +207,14 @@ namespace rage {
 
     void Game::Apply(Action action) {
         const auto startLevel = [&](int levelId, TutorialCheckpoint checkpoint = TutorialCheckpoint::Bed) {
+            const bool fromRoof = levelId == 3 && activeLevel && activeLevel->IsComplete() &&
+                                  activeLevel->Definition().id == LevelId::Level2;
             CollectLevelSounds();
             activeLevel = CreateLevel(static_cast<LevelId>(levelId), config);
-            soundRequests.push_back({"ui_start_game"});
+            if (fromRoof) {
+                static_cast<Level3 &>(*activeLevel).EnterFromRoof();
+                activeLevel->Update(0, {}, config); // Set the initial camera before drawing.
+            } else soundRequests.push_back({"ui_start_game"});
             if (checkpoint != TutorialCheckpoint::Bed)
                 if (auto *tutorial = dynamic_cast<Level0 *>(activeLevel.get())) tutorial->ResumeAt(checkpoint);
             SaveTutorialCheckpoint();

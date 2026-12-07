@@ -50,7 +50,6 @@ namespace rage {
         float speedMultiplier = 1.0f; // Multiplies the player's preference; 0 = instant.
         float startDelay = 0.0f;
         float fontSize = 24.0f;
-        bool allowSkip = true;
         DialogueEffects effects = {};
         DialogueMessageId id = 0; // Assigned by Say for this request in this level run.
     };
@@ -146,6 +145,9 @@ namespace rage {
         virtual bool SimulatePlayer() const { return true; }
         bool IsInvincible() const { return invincible; }
         void FacePlayer(Facing direction) { playerFacing = direction; }
+        // Proportional steering slows the normal walking physics near a cinematic mark.
+        float WalkToward(float x) const;
+        bool AtWalkMark(float x) const;
         void DropPunishmentAnvil(std::string message = {});
         virtual bool TrackIdle() const { return SimulatePlayer(); }
         virtual GameConfig PlayerTuning(const GameConfig &config) const { return config; }

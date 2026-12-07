@@ -519,8 +519,29 @@ namespace rage {
 
     void Level0::UpdateFireplace(float dt)
     {
-        for (const char *id : fireballIds)
-            if (Objects().IsActive(id) && Objects().Get(id)->Position().x > 568) DeactivateObject(id);
+        // Let the fireball reach a visible solid fixture instead of despawning at the doorway.
+        // If furniture has collapsed, it can keep travelling to the next fixture or the kitchen wall.
+        static constexpr std::array impactTargets{"kitchen-counter", "kitchen-sink", "kitchen-table",
+            "chair-front", "fridge", "kitchen-right-wall"};
+        for (const char *id : fireballIds) {
+            auto *ball = Objects().Get(id);
+            if (!ball->IsActive()) continue;
+            const auto bounds = ball->Bounds();
+            const float previousLeft = bounds.x - ball->Velocity().x * dt;
+            float impactX = 1e9f;
+            for (const char *targetId : impactTargets) {
+                const auto *target = Objects().Get(targetId);
+                if (!target->IsActive()) continue;
+                const auto solid = target->CollisionBounds();
+                if (bounds.y + bounds.height <= solid.y || bounds.y >= solid.y + solid.height) continue;
+                if (previousLeft < solid.x + solid.width && bounds.x + bounds.width >= solid.x)
+                    impactX = std::min(impactX, solid.x);
+            }
+            if (impactX < 1e9f) {
+                ball->SetPosition({impactX - bounds.width, bounds.y});
+                ShatterObject(id, {238, 104, 52, 255}, 416);
+            }
+        }
         if (IsDying()) return;
         // Fixed, uneven gaps between volleys; the third and fifth volleys are triples.
         static constexpr std::array gaps{2.2f, 3.7f, 2.6f, 4.1f, 3.1f};

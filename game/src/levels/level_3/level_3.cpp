@@ -8,6 +8,9 @@
 #include "levels/level_3/level_3_art.h"
 
 namespace rage {
+    namespace {
+        constexpr float roofOpeningLeft = 60.0f, roofOpeningRight = 190.0f;
+    }
     const LevelDefinition &Level3Definition() {
         static const LevelDefinition definition{
             .id = LevelId::Level3,
@@ -18,7 +21,6 @@ namespace rage {
                 .speedMultiplier = 1.0f,
                 .startDelay = 0.0f,
                 .fontSize = 24.0f,
-                .allowSkip = true
             },
             .accent = {211, 133, 136, 255},
             .backdrop = ArtId::Level3,
@@ -28,7 +30,8 @@ namespace rage {
                 {.id = "floor", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 650}, .size = {4600, 50}, .assetId = "platform"},
                 // Hallway ceiling, up to the vent. Its underside (y 260) clears a standing jump from the
                 // highest desk; anvils fall through it. Drawn in DrawHallCeiling.
-                {.id = "hall-ceiling", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 0}, .size = {3400, 260}},
+                {.id = "hall-ceiling-left", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {0, 0}, .size = {roofOpeningLeft, 260}},
+                {.id = "hall-ceiling", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {roofOpeningRight, 0}, .size = {3400 - roofOpeningRight, 260}},
                 // Phase 1
                  {.id = "spikes-1", .type = ObjectType::Hazard, .collision = CollisionType::Hazard, .position = {338, 580}, .size = {1134, 70}}, // thumbtacks, drawn in DrawWorldFront
                 {.id = "table-1", .type = ObjectType::Static, .collision = CollisionType::Solid, .position = {250, 610}, .size = {80, 40}, .assetId = "table"},
@@ -163,6 +166,8 @@ namespace rage {
         entityAlpha = 1.0f;
         entityFading = false;
         seatOpen = false;
+        roofEntry = false;
+        walkingToSeat = false;
         ending = false;
         endingTime = 0.0f;
         farewellSaid = false;
@@ -255,7 +260,14 @@ namespace rage {
             DialoguePolicy::Interrupt);
     }
 
+    void Level3::EnterFromRoof() {
+        roofEntry = true;
+        MutablePlayer().Stop();
+        MutablePlayer().SetPosition({Definition().spawn.x, 0.0f});
+    }
+
     void Level3::OnRespawn() {
+        roofEntry = false;
         anvilRestSeconds.clear();
         if (ending) {
             Restart();
@@ -273,6 +285,7 @@ namespace rage {
 
     // Runs every frame.
     void Level3::OnUpdate(float dt, const InputFrame &input) {
+        if (roofEntry && GetPlayer().Grounded()) roofEntry = false;
         quietSeconds = CanSay() ? quietSeconds + dt : 0.0f;
         secondsSinceBookFell += dt;
         secondsSinceBirdPush += dt;
@@ -340,11 +353,15 @@ namespace rage {
         const auto *tile = resources.Assets().Find("popcorn_ceiling", "");
         if (!tile) return;
         const float h = tile->frameHeight * 2.0f, w = tile->frameWidth * 2.0f, bottom = 260;
-        DrawRectangleRec({0, -400, endX, bottom + 400}, {19, 19, 19, 255});
-        for (float x = 0; x < endX; x += w) {
-            const float cut = std::min(w, endX - x);
-            resources.Assets().DrawFrameSlice(*tile, 0, {0, 0, cut / 2, static_cast<float>(tile->frameHeight)}, {x, bottom - h, cut, h});
-        }
+        const auto segment = [&](float left, float right) {
+            DrawRectangleRec({left, -400, right - left, bottom + 400}, {19, 19, 19, 255});
+            for (float x = left; x < right; x += w) {
+                const float cut = std::min(w, right - x);
+                resources.Assets().DrawFrameSlice(*tile, 0, {0, 0, cut / 2, static_cast<float>(tile->frameHeight)}, {x, bottom - h, cut, h});
+            }
+        };
+        segment(0, roofOpeningLeft);
+        segment(roofOpeningRight, endX);
     }
 
     // Repeats a Level 0 edge tile at 2x across `area`. Horizontal tiles show their top rows

@@ -9,6 +9,7 @@ namespace rage {
     class Level3 final : public Level {
     public:
         Level3();
+        void EnterFromRoof();
 
     private:
         std::vector<Event> CreateEvents();
@@ -17,7 +18,7 @@ namespace rage {
         void OnPlayerDeath() override;
         void OnRespawn() override;
         void OnDeathUpdate(float dt) override { UpdateAnvilFades(dt); }
-        bool TrackIdle() const override { return !ending; }
+        bool TrackIdle() const override { return !ending && !roofEntry; }
         void DrawWorld(const Resources &resources) const override;
         void DrawWorldFront(const Resources &resources) const override;
         void SetUpStandIns();
@@ -79,6 +80,8 @@ namespace rage {
         float entityAlpha = 1.0f;
         bool entityFading = false;
         bool seatOpen = false;
+        bool roofEntry = false;
+        bool walkingToSeat = false;
         bool ending = false;
         float endingTime = 0.0f;
         Vector2 panFrom = {};

@@ -137,7 +137,7 @@ Up/Down navigation is spatial: it moves to the nearest item in that direction, p
 | Climb (Level 2) | Hold W/Up near a wall |
 | Fullscreen (desktop) | F11 or Alt+Enter |
 | Pause | Esc/P |
-| Dialogue | Enter to reveal, when enabled |
+| Credits | Enter to skip the roll / return to the main menu |
 | Interact | E |
 | Restart checkpoint | Restart Checkpoint in the pause menu |
 | Restart level | Restart Level in the pause menu, then confirm |
@@ -163,7 +163,7 @@ With packaged `config.yaml`, stamina costs 18 per ordinary jump or 50 per crouch
 
 `ui/dialogue/dialogue.h` declares both the reveal state and dialogue panel. `Typewriter` stores the full message and fractional reveal progress. `DialogueBox` wraps the full text, reserves word positions while revealing, clips overflowing lines and follows the latest revealed line. UTF-8 codepoints reveal together; the loaded font supplies glyph coverage.
 
-Each `DialogueCue` specifies text, speaker, speed multiplier, delay, size and skip controls. `Say` replaces the current cue. The Instant setting skips both reveal time and delay.
+Each `DialogueCue` specifies text, speaker, speed multiplier, delay, size and effects. `Say` replaces the current cue. The Instant setting skips both reveal time and delay.
 
 ## Preferences
 

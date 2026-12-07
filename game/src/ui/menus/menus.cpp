@@ -280,7 +280,7 @@ namespace rage {
             row("CROUCH", {"S", "DOWN", "SHIFT"});
             row("CLIMB", {"W", "UP"});
             row("PAUSE", {"ESC", "P"});
-            row("SKIP DIALOGUE", {"ENTER"});
+            row("SKIP CREDITS", {"ENTER"});
             row("INTERACT", {"E"});
             row("MENU NAV", {"W", "S", "UP", "DOWN", "TAB"});
             row("MENU CONFIRM", {"ENTER"});
@@ -321,11 +321,12 @@ namespace rage {
         };
     }
 
-    void DrawSettingsMenu(const Resources &resources, const GameConfig &) {
+    void DrawSettingsMenu(const Resources &resources, const GameConfig &config) {
         using namespace theme;
         art::MenuBackdrop(resources, "menu_settings");
         DrawTextFit(resources, "SETTINGS", {270, 65, 1200, 44}, 44, paper, FontRole::Heading);
         DrawTextFit(resources, "Display, audio and controls.", {272, 123, 1200, 23}, 23, muted);
+        resources.DrawCenteredText(config.version, {1320, 65, 205, 44}, 24, 1, muted);
         for (int i = 0; i < 3; ++i) {
             const float x = settingsPanelX + i * settingsPanelStep;
             DrawRectangleRec({x, settingsPanelY, settingsPanelWidth, settingsPanelHeight}, panel);

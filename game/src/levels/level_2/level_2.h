@@ -15,6 +15,7 @@ namespace rage {
 
     private:
         void OnReset() override;
+        void OnTrigger(GameObject &object) override;
         void OnPlayerDeath() override;
         void OnRespawn() override;
         void UpdateBanter(float dt);

@@ -369,8 +369,9 @@ void TestMenuAudio()
     Check(exit != nullptr, "Test level exit missing");
     const_cast<Player &>(game.ActiveLevel()->GetPlayer()).Reset(exit->Position(), config);
     game.Update(0, {});
-    Check(game.ActiveLevel()->Definition().id == LevelId::Level3 && Contains(game.TakeSoundRequests(), "door_open"),
-          "Level transition discarded the outgoing door cue");
+    const auto handoffSounds = game.TakeSoundRequests();
+    Check(game.ActiveLevel()->Definition().id == LevelId::Level3 && !Contains(handoffSounds, "door_open") &&
+          !Contains(handoffSounds, "ui_start_game"), "The roof fall played an unwanted door or menu cue");
     game.Update(0, {.pause = true});
     Check(game.MusicTrack() == "pause_theme" && Contains(game.TakeSoundRequests(), "ui_pause"), "Pause audio missing");
     game.Update(0, ClickAction(game, ActionKind::OpenSettings));

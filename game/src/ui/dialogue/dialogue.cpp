@@ -122,11 +122,8 @@ namespace rage {
         return lines;
     }
 
-    void DialogueBox::Draw(const Resources &resources, Rectangle bounds, const char *speaker, float fontSize, bool allowSkip, float opacityMultiplier) const {
+    void DialogueBox::Draw(const Resources &resources, Rectangle bounds, const char *speaker, float fontSize, float opacityMultiplier) const {
         const float opacity = writer.Opacity() * opacityMultiplier;
-        const Vector2 hintPosition{bounds.x + 18, bounds.y + bounds.height - 26};
-        const Color hintColor{167, 181, 198, 255};
-        const char *hint = !writer.IsComplete() && allowSkip ? "Enter: reveal entire message" : "";
         if (opacity == 0) return;
         if (!resources.DrawArt(ArtId::DialoguePanel, bounds, ArtFit::Stretch, Fade(WHITE, opacity)))
             DrawRectangleRec(bounds, Fade({28, 26, 42, 255}, opacity));
@@ -138,22 +135,23 @@ namespace rage {
             return resources.MeasureText(text, fontSize, 1.0f, FontRole::Typewriter).x;
         });
         const float lineHeight = fontSize + 7.0f;
-        const int capacity = std::max(1, static_cast<int>((bounds.height - 76.0f) / lineHeight));
+        constexpr float textTop = 42.0f, bottomPadding = 12.0f;
+        const float textHeight = std::max(lineHeight, bounds.height - textTop - bottomPadding);
+        const int capacity = std::max(1, static_cast<int>(textHeight / lineHeight));
         int currentLine = 0;
         for (int i = 0; i < static_cast<int>(lines.size()); ++i)
             if (lines[i].begin <= writer.VisibleBytes()) currentLine = i;
         const int first = std::max(0, currentLine - capacity + 1);
         const auto offset = writer.TextOffset();
-        resources.BeginClip({bounds.x + 8, bounds.y + 34, width + 20, std::max(lineHeight, bounds.height - 70.0f)});
+        resources.BeginClip({bounds.x + 8, bounds.y + textTop - 8, width + 20, textHeight + 8});
         for (int i = first; i < std::min(first + capacity, static_cast<int>(lines.size())); ++i) {
             const auto line = lines[i];
             if (writer.VisibleBytes() < line.begin) break;
             const auto end = std::min(line.end, writer.VisibleBytes());
             const auto visible = std::string_view(writer.Text()).substr(line.begin, end - line.begin);
-            resources.DrawText(visible, {bounds.x + 18 + offset.x, bounds.y + 42 + (i - first) * lineHeight + offset.y},
+            resources.DrawText(visible, {bounds.x + 18 + offset.x, bounds.y + textTop + (i - first) * lineHeight + offset.y},
                                fontSize, 1, Fade(RAYWHITE, opacity), FontRole::Typewriter);
         }
         EndScissorMode();
-        resources.DrawText(hint, hintPosition, 16, 1, Fade(hintColor, opacity));
     }
 }

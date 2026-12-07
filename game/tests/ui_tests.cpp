@@ -116,7 +116,6 @@ void TestSliders()
     const auto selected = game.Navigation().Selected();
     InputFrame shortcut;
     shortcut.confirm = true; // A shortcut wins over menu confirmation.
-    shortcut.completeDialogue = true;
     shortcut.toggleFullscreen = true;
     game.Update(0, shortcut);
     Check(!config.fullscreen && game.TakeSettingsDirty() && game.Screen() == ScreenId::Settings &&

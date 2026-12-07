@@ -18,7 +18,7 @@ CTest invokes the same window-free checks as `--self-test`. The smoke suite crea
 | `ui_tests.cpp`, `session_tests.cpp` | Dialogue, sliders, menus, progression, reset/continue, checkpoint preservation and credits |
 | `lives_tests.cpp` | Modes, persisted deaths, infinite replays, exhausted saves, loss sequence and real disk writes |
 | `player_tests.cpp`, `crouch_jump_tests.cpp` | Movement, stamina, health, crouching, takeoff events and particles |
-| `level_tests.cpp`, `level0_tests.cpp` | Level events, death simulation, checkpoints, keyed doors/traps and all level handoffs at 30/60/144 FPS; rooftop door approaches, save/Continue and final credits |
+| `level_tests.cpp`, `level0_tests.cpp` | Level events, death simulation, checkpoints, keyed doors/traps and all level handoffs at 30/60/144 FPS; rooftop fall approaches, save/Continue and final credits |
 | `object_tests.cpp`, `collision_tests.cpp`, `event_manager_tests.cpp`, `bird_tests.cpp` | Shared world behavior, collision/contact rules and event lifecycles |
 | `asset_tests.cpp`, `audio_tests.cpp` | Data import, animation, texture placement, audio requests and playback |
 | `presentation_tests.cpp`, `collision_render_tests.cpp`, `sign_render_tests.cpp` | Native fonts, scaling, clipping, sign alignment and death/Entity rendering |

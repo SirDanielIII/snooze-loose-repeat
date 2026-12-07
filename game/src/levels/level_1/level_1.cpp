@@ -770,7 +770,6 @@ namespace rage {
                 .speedMultiplier = 1.0f,
                 .startDelay = 0.0f,
                 .fontSize = 24.0f,
-                .allowSkip = true,
                 .effects = {.holdSeconds = 3.0f}
             },
             .accent = {119, 167, 209, 255},
@@ -1211,8 +1210,11 @@ namespace rage {
                                           / (traffic[i].bounds.width + 80), 0.0f, 1.0f));
             }
         }
-        show("chicken", chickenRamming || (!pileupSettled && !chickenAttackUsed),
-             chickenRamming ? chickenRam : ChickenBounds(chickenX));
+        const bool chickenFlyingAway = crashView == CrashView::ChickenFlyingAway;
+        auto chickenBounds = ChickenBounds(chickenX);
+        if (chickenFlyingAway) chickenBounds.y -= 90.0f * crashViewSeconds;
+        show("chicken", chickenRamming || chickenFlyingAway || (!pileupSettled && !chickenAttackUsed),
+             chickenRamming ? chickenRam : chickenBounds);
         Objects().Get("chicken")->SetFacing(chickenRamming ? Facing::Right : Facing::Left);
         show("sign-chicken", !pileupSettled && pileupStarted && !crashImpact, ChickenSignBounds(chickenX));
         for (std::size_t k = 0; k < ScrapPieces().size(); ++k) {
@@ -1259,6 +1261,10 @@ namespace rage {
     }
 
     void Level1::UpdateScript(float dt, const InputFrame&) {
+        if (crashView == CrashView::Approaching) {
+            UpdateCrashView(dt);
+            return;
+        }
         if (crashView == CrashView::None) timer.Update(dt);
         for (auto& bird : birds) bird.Update(dt, ElapsedSeconds(), GetPlayer().Bounds());
         dt = std::min(dt, 0.1f); // Match the physics engine maximum step.
@@ -1412,6 +1418,7 @@ namespace rage {
     }
 
     InputFrame Level1::PlayerControls(const InputFrame& input) const {
+        if (crashView == CrashView::Approaching) return {.move = WalkToward(checkpoint.x)};
         if (!SimulatePlayer()) return {};
         if (!catchingRainbow) return input;
         InputFrame falling{};
@@ -1420,13 +1427,18 @@ namespace rage {
     }
 
     void Level1::StartCrashView() {
+        crashView = CrashView::Approaching;
+        crashViewSeconds = 0;
+        // Let the player walk and land at the checkpoint instead of snapping there.
+    }
+
+    void Level1::BeginCrashPan() {
         crashView = CrashView::PanToChicken;
         crashViewSeconds = 0;
         crashCameraFrom = crashCameraPosition = Camera().target;
         auto& player = MutablePlayer();
         player.Stop();
-        crashPlayerPosition = checkpoint;
-        player.SetPosition(crashPlayerPosition);
+        crashPlayerPosition = player.Position();
         FacePlayer(chickenX < crashPlayerPosition.x ? Facing::Left : Facing::Right);
         furthestRoadX = std::min(crashPlayerPosition.x, tunnelEntranceX);
         const auto focus = CameraFocus();
@@ -1438,6 +1450,10 @@ namespace rage {
     }
 
     void Level1::UpdateCrashView(float dt) {
+        if (crashView == CrashView::Approaching) {
+            if (AtWalkMark(checkpoint.x)) BeginCrashPan();
+            return;
+        }
         constexpr float panSeconds = 0.85f;
         MutablePlayer().Stop();
         MutablePlayer().SetPosition(crashPlayerPosition);
@@ -1445,6 +1461,18 @@ namespace rage {
         crashViewSeconds += dt;
         if (crashView == CrashView::Watching) {
             if (pileupSettled) {
+                crashView = CrashView::ChickenFlyingAway;
+                crashViewSeconds = 0;
+            }
+            return;
+        }
+        if (crashView == CrashView::ChickenFlyingAway) {
+            // Keep the camera on the wreck until the chicken has flown entirely off the left edge.
+            const float speed = 520.0f * std::min(1.0f, crashViewSeconds / 0.25f);
+            chickenX -= speed * dt;
+            const auto bounds = ChickenBounds(chickenX);
+            const float leftEdge = crashCameraPosition.x - worldViewport.width / (2 * Camera().zoom);
+            if (bounds.x + bounds.width <= leftEdge) {
                 crashView = CrashView::PanToPlayer;
                 crashCameraFrom = crashCameraPosition;
                 crashViewSeconds = 0;
@@ -1479,7 +1507,7 @@ namespace rage {
     }
 
     Rectangle Level1::CameraRegion() const {
-        if (crashView == CrashView::None) return Definition().world;
+        if (crashView == CrashView::None || crashView == CrashView::Approaching) return Definition().world;
         const float width = worldViewport.width / Camera().zoom, height = worldViewport.height / Camera().zoom;
         return {crashCameraPosition.x - width / 2, crashCameraPosition.y - height / 2, width, height};
     }

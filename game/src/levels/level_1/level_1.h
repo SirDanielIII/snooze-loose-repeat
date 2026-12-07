@@ -60,10 +60,12 @@ namespace rage {
         void OnUpdate(float dt, const InputFrame& input) override;
         void OnTrigger(GameObject& object) override;
         void UpdateScript(float dt, const InputFrame& input);
-        bool SimulatePlayer() const override { return crashView == CrashView::None && !sliding; }
+        bool SimulatePlayer() const override { return (crashView == CrashView::None || crashView == CrashView::Approaching) && !sliding; }
+        bool TrackIdle() const override { return crashView == CrashView::None && !sliding; }
         InputFrame PlayerControls(const InputFrame& input) const override;
         Rectangle CameraRegion() const override;
         void StartCrashView();
+        void BeginCrashPan();
         void UpdateCrashView(float dt);
         void StartRainbowSlide();
         // Every visible thing is an object (see WithArtObjects in level_1.cpp). SyncObjects
@@ -122,7 +124,7 @@ namespace rage {
         bool sliding = false;
         bool slideFinished = false;
         bool catchingRainbow = false;
-        enum class CrashView { None, PanToChicken, Watching, PanToPlayer };
+        enum class CrashView { None, Approaching, PanToChicken, Watching, ChickenFlyingAway, PanToPlayer };
         CrashView crashView = CrashView::None;
         float crashViewSeconds = 0;
         Vector2 crashCameraFrom{};

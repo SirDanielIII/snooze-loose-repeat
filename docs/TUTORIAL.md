@@ -20,7 +20,7 @@ Side exit <- bait doors <- cars / hidden key <- fireplace <- kitchen
 | Use a door | E while grounded in front of it. Every door requires the key. |
 | Use the microwave | E while close to it; it explodes once per kitchen attempt. |
 | Leave the house | Unlock the far-left side door with E, then press E again. |
-| Dialogue | Enter reveals the current line. |
+| Credits | Enter skips the credits or returns to the main menu. |
 | Pause / restart | Esc or P pauses. R or Restart begins Level 0 in bed. |
 
 W/Up always jumps. E handles the microwave and door interactions, including leaving through the real exit.

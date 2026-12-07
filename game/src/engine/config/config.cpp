@@ -119,7 +119,7 @@ namespace rage {
             const std::string value = Trim(line.substr(colon + 1));
             if (indent == 0) {
                 section = key;
-                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "lives" && key != "dialogue" && key != "session" && key != "progress" && key != "debug")) {
+                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "lives" && key != "dialogue" && key != "session" && key != "progress" && key != "debug" && key != "game")) {
                     section.clear();
                     reject();
                 }
@@ -128,15 +128,19 @@ namespace rage {
             const std::string fullKey = section + "." + key;
             // Old settings files included gameplay values. They must not mask tuning edits.
             const auto kind = preferencesOnly ? ConfigFile::Settings : fileKind;
-            if (kind == ConfigFile::Settings && (section == "player" || section == "lives" || section == "debug" || section == "session" || section == "progress")) continue;
-            if (kind == ConfigFile::Tuning && section != "player" && section != "lives" && section != "debug") continue;
+            if (kind == ConfigFile::Settings && (section == "game" || section == "player" || section == "lives" || section == "debug" || section == "session" || section == "progress")) continue;
+            if (kind == ConfigFile::Tuning && section != "player" && section != "lives" && section != "debug" && section != "game") continue;
             if (kind == ConfigFile::SaveData && section != "session" && section != "progress") continue;
             if (section.empty() || !seen.insert(fullKey).second) {
                 reject();
                 continue;
             }
             bool accepted = false;
-            if (fullKey == "window.width") accepted = Number(value, values.windowWidth);
+            if (fullKey == "game.version") {
+                accepted = !value.empty() && value.size() <= 32;
+                if (accepted) values.version = value;
+            }
+            else if (fullKey == "window.width") accepted = Number(value, values.windowWidth);
             else if (fullKey == "window.height") accepted = Number(value, values.windowHeight);
             else if (fullKey == "window.target_fps") accepted = Number(value, values.targetFps);
             else if (fullKey == "window.unlimited_fps") accepted = Boolean(value, values.unlimitedFps);
@@ -219,6 +223,7 @@ namespace rage {
                  << "\ndialogue:\n  characters_per_second: " << values.charactersPerSecond << '\n';
         }
         if (kind == ConfigFile::All || kind == ConfigFile::Tuning) {
+            file << "game:\n  version: " << values.version << '\n';
             file << "player:\n  max_health: " << values.maxHealth;
             for (const auto &setting : playerSettings) file << "\n  " << setting.key << ": " << values.*(setting.field);
             file << "\nlives:\n  regular: " << values.regularLives << "\n  hardcore: " << values.hardcoreLives << '\n';

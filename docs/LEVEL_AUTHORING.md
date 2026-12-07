@@ -210,14 +210,13 @@ Edit `.intro` to set the opening message and typewriter options:
     .speedMultiplier = 0.75f,
     .startDelay = 0.4f,
     .fontSize = 24.0f,
-    .allowSkip = true,
     .effects = {.holdSeconds = 3}
 },
 ```
 
 `speedMultiplier` multiplies the text-speed setting: 1 is normal speed, 0.5 is half speed and 2 is double speed. Zero reveals the message immediately and skips the initial delay, as does the player's Instant setting. `Say` clamps multipliers to 0-10, text sizes to 12-48 logical pixels, and negative delays to zero.
 
-Enter reveals the whole message when the cue allows skipping. Changing the text-speed setting takes effect on the current message.
+Dialogue reveals at its configured speed. Changing the text-speed setting takes effect on the current message.
 
 `shakePixels` sets the maximum text displacement in logical pixels (0–8) and `shakeHz` sets the shake rate (0–30). Zero displacement or frequency disables shake. A positive `fadeSeconds` holds the completed text for `holdSeconds`, then fades the panel and text over the specified duration. A zero fade duration keeps the message visible until replaced; the hold still prevents ordinary replacement. Gameplay uses non-fading cues, with shaking and fading reserved for the final Entity disappearance and farewell. These timers use unpaused gameplay time.
 
@@ -227,7 +226,7 @@ Use `CanSay()` in an event condition so it stays eligible until the current cue 
 Say({.text = "The stairs do that sometimes.", .speedMultiplier = 1.5f}, DialoguePolicy::Interrupt);
 ```
 
-Each accepted request gets a new `DialogueCue::id`, even for identical text. IDs restart with the introduction on level reset. Query `CurrentDialogueId()` and `Dialogue().IsComplete()` to inspect the current presentation. The level posts `dialogueEvents::revealStarted` when the start delay expires and `dialogueEvents::revealCompleted` when the entire message becomes visible. Match both the topic and `sourceId`. A completion notification carries a `revealMethod` of `Natural`, `Enter`, or `Instant`. Each milestone is published at most once per request.
+Each accepted request gets a new `DialogueCue::id`, even for identical text. IDs restart with the introduction on level reset. Query `CurrentDialogueId()` and `Dialogue().IsComplete()` to inspect the current presentation. The level posts `dialogueEvents::revealStarted` when the start delay expires and `dialogueEvents::revealCompleted` when the entire message becomes visible. Match both the topic and `sourceId`. A completion notification carries a `revealMethod` of `Natural` or `Instant`. Each milestone is published at most once per request.
 
 ## Design notes (planned narrative)
 

@@ -43,7 +43,7 @@ namespace rage {
             // Phase 2
             {
                 .id = "phase-2-start",
-                .condition = [this] { return !InLectureRoom() && GetPlayer().Position().x >= 1500.0f; },
+                .condition = [this] { return PlayerBetween(0.0f, 3100.0f) && GetPlayer().Position().x >= 1500.0f; },
                 .execute = [this] {
                     Say({.text = "Wait. You actually made it past all that?\n"
                                  "Okay. I might have underestimated you.",
@@ -52,7 +52,7 @@ namespace rage {
             },
             {
                 .id = "taunt-start",
-                .condition = [this] { return !InLectureRoom() && quietSeconds >= 0.5f && CanSay(); },
+                .condition = [this] { return PlayerBetween(0.0f, 3100.0f) && quietSeconds >= 0.5f && CanSay(); },
                 .execute = [this] {
                     Say({.text = "Fine. You want to go to class that badly?\n"
                                  "Let's see how badly you want it.",
@@ -69,7 +69,7 @@ namespace rage {
             },
             {
                 .id = "anvil-swerve",
-                .condition = [this] { return !InLectureRoom() && anvilHasSwerved && quietSeconds >= 0.3f && CanSay(); },
+                .condition = [this] { return PlayerBetween(0.0f, 3100.0f) && anvilHasSwerved && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
                     Say({.text = "Oh, did that one just change direction?\n"
                                  "Keep moving. Or stand still for three seconds. Your choice.",
@@ -78,7 +78,7 @@ namespace rage {
             },
             {
                 .id = "bird-1-arrives",
-                .condition = [this] { return !InLectureRoom() && BirdOnScreen(0) && CanSay(); },
+                .condition = [this] { return PlayerBetween(0.0f, 3100.0f) && BirdOnScreen(0) && CanSay(); },
                 .execute = [this] {
                     Say({.text = "Oh look, a bird! How did he get inside?\n"
                                  "Anyway, he's on my side.",
@@ -87,7 +87,7 @@ namespace rage {
             },
             {
                 .id = "birds-2-3-arrive",
-                .condition = [this] { return !InLectureRoom() && BirdOnScreen(1) && quietSeconds >= 0.3f && CanSay(); },
+                .condition = [this] { return PlayerBetween(0.0f, 3100.0f) && BirdOnScreen(1) && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
                     Say({.text = "I called for backup. Do you know how cheap birds are to hire?\n"
                                  "A handful of crumbs. No tuition required.",
@@ -97,7 +97,7 @@ namespace rage {
             },
             {
                 .id = "bird-push",
-                .condition = [this] { return !InLectureRoom() && birdHasPushed && quietSeconds >= 0.3f && CanSay(); },
+                .condition = [this] { return PlayerBetween(0.0f, 3100.0f) && birdHasPushed && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
                     Say({.text = "My birds seem to like you.\n"
                                  "They really want you to drop out. Literally.",
@@ -107,26 +107,29 @@ namespace rage {
             // The Entity gets more nervous the closer you get.
             {
                 .id = "nervous-1",
-                .condition = [this] { return PlayerBetween(2150.0f, 3400.0f) && quietSeconds >= 0.3f && CanSay(); },
+                .condition = [this] { return PlayerBetween(2150.0f, 3100.0f) && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
                     Say({.text = "Okay. You can jump. Congratulations. Can we go home now?",
-                         .effects = {.holdSeconds = 1.5f}});
+                         .speedMultiplier = 1.65f,
+                         .effects = {.holdSeconds = 0.8f}});
                 }
             },
             {
                 .id = "nervous-2",
-                .condition = [this] { return PlayerBetween(2550.0f, 3400.0f) && quietSeconds >= 0.3f && CanSay(); },
+                .condition = [this] { return PlayerBetween(2550.0f, 3100.0f) && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
                     Say({.text = "Hey, you're looking a little tired.\nFive minutes wouldn't hurt, right?",
-                         .effects = {.holdSeconds = 1.5f}});
+                         .speedMultiplier = 1.65f,
+                         .effects = {.holdSeconds = 0.8f}});
                 }
             },
             {
                 .id = "nervous-3",
-                .condition = [this] { return PlayerBetween(2850.0f, 3400.0f) && quietSeconds >= 0.3f && CanSay(); },
+                .condition = [this] { return PlayerBetween(2720.0f, 3100.0f) && quietSeconds >= 0.3f && CanSay(); },
                 .execute = [this] {
-                    Say({.text = "You're not seriously going to make it to your 8:30, are you?\nCome on. Nobody likes an 8:30.",
-                         .effects = {.holdSeconds = 1.5f}});
+                    Say({.text = "You're not seriously going to make it to your 8:30am, are you?\nCome on. Nobody likes an 8:30am.",
+                         .speedMultiplier = 1.65f,
+                         .effects = {.holdSeconds = 0.8f}});
                 }
             },
             {
