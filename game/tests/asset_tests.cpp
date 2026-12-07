@@ -167,6 +167,16 @@ void TestFramesAndPlayback()
     const Vector2 focus = Vector2Transform(camera.target, CameraModelview(camera, ViewportMatrix(destination)));
     const Vector2 expected = Vector2Transform(camera.offset, ViewportMatrix(destination));
     Check(test::Near(focus.x, expected.x) && test::Near(focus.y, expected.y), "Native camera composition failed");
+    for (const float scale : {1.0f, 1.25f, 1.75f, 2.4f}) {
+        const Matrix modelview = CameraModelview({{800, 357}, {2345.123f, 1412.321f}, 0, 2},
+            ViewportMatrix({0, 0, canvasWidth * scale, canvasHeight * scale}));
+        const Vector2 point{2360.25f, 1450.75f};
+        const auto actual = Vector2Transform(SnapToScreenPixels(point, modelview), modelview);
+        const auto ideal = Vector2Transform(point, modelview);
+        Check(test::Near(actual.x, std::round(actual.x), 0.002f) && test::Near(actual.y, std::round(actual.y), 0.002f)
+              && std::abs(actual.x - ideal.x) <= 0.502f && std::abs(actual.y - ideal.y) <= 0.502f,
+              "Sprite alignment snapped to canvas pixels instead of physical display pixels");
+    }
     Check(ShouldFlip(Facing::Right, Facing::Left) && !ShouldFlip(Facing::Right, Facing::Right) &&
           !ShouldFlip(Facing::None, Facing::Left), "Facing flip rule failed");
 

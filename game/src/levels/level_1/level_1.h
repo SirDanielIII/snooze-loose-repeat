@@ -82,6 +82,7 @@ namespace rage {
         Rectangle WreckBody(std::size_t roof, float* progress = nullptr) const;
         // Only text: every drawing is an object now, so words stay on top of sprites.
         void DrawWorldFront(const Resources& resources) const override;
+        void DrawWorldOverlay(const Resources& resources) const override;
         void SubmitSprites(RenderQueue& queue, const Resources& resources) const override;
         void DrawHud(const Resources& resources) const override;
         std::vector<Event> CreateEvents();

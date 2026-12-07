@@ -62,6 +62,13 @@ namespace rage {
         return MatrixMultiply(GetCameraMatrix2D(camera), viewport);
     }
 
+    // Round only after the camera and display scaling have been applied. Snapping
+    // world coordinates first makes one canvas pixel jump several display pixels.
+    inline Vector2 SnapToScreenPixels(Vector2 point, Matrix modelview) {
+        const auto screen = Vector2Transform(point, modelview);
+        return Vector2Transform({std::round(screen.x), std::round(screen.y)}, MatrixInvert(modelview));
+    }
+
     inline Vector2 CanvasCoordinates(Vector2 point, Rectangle destination) {
         if (destination.width <= 0 || destination.height <= 0) return {-1, -1};
         return {

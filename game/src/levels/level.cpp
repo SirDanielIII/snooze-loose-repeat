@@ -669,7 +669,7 @@ namespace rage {
     }
 
     Vector2 Level::SnapToPixels(Vector2 point) const {
-        return {std::round(point.x * camera.zoom) / camera.zoom, std::round(point.y * camera.zoom) / camera.zoom};
+        return SnapToScreenPixels(point, rlGetMatrixModelview());
     }
 
     Vector2 Level::CameraFocus() const {
@@ -684,10 +684,12 @@ namespace rage {
             if (length <= halfView * 2) return start + length / 2;
             return std::clamp(target, start + halfView, start + length - halfView);
         };
-        camera.target = SnapToPixels({
+        // Keep the follow target continuous; sprite drawing aligns to the final
+        // framebuffer instead of rounding the camera and player independently.
+        camera.target = {
             follow(focus.x, world.x, world.width, worldViewport.width / (2 * camera.zoom)),
             follow(focus.y, world.y, world.height, worldViewport.height / (2 * camera.zoom))
-        });
+        };
     }
 
     void Level::DrawScene(const Resources &resources, const GameConfig &config) const {
@@ -712,6 +714,7 @@ namespace rage {
                 queue.Submit(Layer::Middle, [&] { deathEffect.Draw(resources, playerAnimator, playerFacing, definition.playerSpriteScale); });
             else if (ShowPlayer()) SubmitPlayer(queue, resources);
             queue.Flush();
+            DrawWorldOverlay(resources);
         } // Restore the native viewport before ending world clipping.
         if (config.showHitboxes) {
             collisions.DrawDebug(resources, camera, worldViewport);

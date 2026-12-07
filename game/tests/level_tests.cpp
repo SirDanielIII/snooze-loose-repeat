@@ -209,6 +209,35 @@ void TestDeathWorldMotion()
           "Level 1 traffic stopped during the death animation");
 }
 
+void TestJumpCameraMotion()
+{
+    GameConfig config;
+    auto definition = Level1Definition();
+    definition.spawn = {2000, 1436};
+    definition.objects = {SolidPlatform("floor", {0, 1480, 7550, 120})};
+    definition.sprites.clear();
+    for (const int fps : {30, 60, 144, 1000}) {
+        ScriptedTestLevel scene(definition);
+        scene.Reset(config);
+        scene.Update(0, {}, config);
+        const float dt = 1.0f / fps;
+        float anchor = 0;
+        int followed = 0;
+        for (int i = 0; i < fps; ++i) {
+            scene.Update(dt, {.move = 1, .jump = i == 0}, config);
+            const auto body = scene.GetPlayer().VisualStandingBounds();
+            const auto& camera = scene.Camera();
+            // During the freely followed part of the jump the player stays at a
+            // fixed screen height, even as scenery scrolls through fractional pixels.
+            if (body.y > 1400 || scene.GetPlayer().Grounded()) continue;
+            const auto feet = GetWorldToScreen2D({body.x + body.width / 2, body.y + body.height}, camera);
+            if (followed++ == 0) anchor = feet.y;
+            Check(test::Near(feet.y, anchor, 0.002f), "Camera rounding made the player bob during a followed jump");
+        }
+        Check(followed > 2, "Jump camera fixture did not reach the freely followed region");
+    }
+}
+
 // Drive the real controller toward a landing. Tap jump only on takeoff and brake
 // near the target so the next jump starts from a reproducible position.
 template <typename Update>
@@ -426,6 +455,7 @@ void TestLevelAuthoring()
     TestDialogueEvents();
     TestAirborneCrush();
     TestDeathWorldMotion();
+    TestJumpCameraMotion();
     TestLevel0();
     for (const int fps : {30, 60, 144}) {
         TestCampusAndRooftopProgression(1.0f / fps);

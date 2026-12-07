@@ -1790,22 +1790,23 @@ namespace rage {
             });
         }
         for (const auto& bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
-        // The wall is on the foreground layer; submit the spring after it so the
-        // animated launch is visible. Use native art if the sprite is unavailable.
+    }
+
+    void Level1::DrawWorldOverlay(const Resources& resources) const {
+        // Draw after the complete sprite queue, so fences and other foreground
+        // assets cannot cover the launch animation regardless of their sheet layer.
         const auto* spring = Objects().Get("spring-floor");
         if (spring && spring->IsActive() && spring->IsVisible() && InCameraView(spring->Bounds(), 256)) {
             const Rectangle bounds = spring->Bounds();
             const float remaining = std::clamp((roadSpringEndsAt - ElapsedSeconds()) / roadSpringDuration, 0.0f, 1.0f);
             const auto* sprite = resources.Assets().Find(spring->AssetId(), "");
-            queue.Submit(Layer::Foreground, [&resources, sprite, bounds, remaining] {
-                if (sprite && resources.Assets().HasTexture(*sprite)) {
-                    const int frame = FrameAt(*sprite, roadSpringDuration * (1.0f - remaining));
-                    resources.Assets().Draw(*sprite, frame,
-                        {bounds.x + bounds.width / 2, bounds.y + bounds.height / 2});
-                } else {
-                    DrawRoadSpring(bounds, remaining);
-                }
-            });
+            if (sprite && resources.Assets().HasTexture(*sprite)) {
+                const int frame = FrameAt(*sprite, roadSpringDuration * (1.0f - remaining));
+                resources.Assets().Draw(*sprite, frame,
+                    {bounds.x + bounds.width / 2, bounds.y + bounds.height / 2});
+            } else {
+                DrawRoadSpring(bounds, remaining);
+            }
         }
     }
 
@@ -1888,7 +1889,8 @@ namespace rage {
         for (std::size_t i = 0; i < carIds.size(); ++i) {
             stand(carIds[i], [this, i](Rectangle) {
                 const auto& car = traffic[i];
-                if (pileupStarted && pileupSeconds >= 0) DrawCrashCar(car.bounds, car.color, wreckSteps[i - 1].width, 0);
+                if (pileupStarted && pileupSeconds >= 0)
+                    DrawCrashCar(car.bounds, i == 1 ? traffic[0].color : car.color, wreckSteps[i - 1].width, 0);
                 else DrawCar(car.bounds, car.color);
             });
             Objects().Get(carIds[i])->SetFacing(Facing::Left);

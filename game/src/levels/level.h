@@ -200,9 +200,8 @@ namespace rage {
         // e.g. RequestSound("level1_slide"). Player sounds are requested automatically.
         void RequestSound(std::string soundId, float fadeInSeconds = 0, float fadeOutSeconds = 0, float maxSeconds = 0);
 
-        // Rounds a drawing position to the nearest canvas pixel, so sprites and the camera
-        // never sit between pixels (which makes pixel art shimmer while scrolling).
-        // Use it only for drawing; gameplay positions stay exact.
+        // Align a drawing position to the final display pixels using the active
+        // camera/viewport transform. Gameplay and camera follow positions stay exact.
         Vector2 SnapToPixels(Vector2 point) const;
 
         virtual void OnReset() {
@@ -218,6 +217,10 @@ namespace rage {
         }
 
         virtual void DrawWorldFront(const Resources &) const {
+        }
+
+        // World effects that must cover all sprites, including foreground scenery.
+        virtual void DrawWorldOverlay(const Resources &) const {
         }
 
         virtual void DrawHud(const Resources &) const {
