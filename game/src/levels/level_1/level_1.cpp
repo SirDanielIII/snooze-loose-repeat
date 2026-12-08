@@ -895,6 +895,7 @@ namespace rage {
 
     void Level1::OnTrigger(GameObject& object) {
         if (object.Id() == roadSpringId) {
+            if (poleFall != PoleFall::None) poleFall = PoleFall::BirdSpring;
             roadSpringEndsAt = ElapsedSeconds() + roadSpringDuration;
             RequestSound("spring");
             MutablePlayer().Bounce({760.0f, -400.0f});
@@ -935,7 +936,7 @@ namespace rage {
         pigs.clear();
         gasPuffs.clear();
         pigSpawnSeconds = 1.0f;
-        lastBirdPushAt = -1000.0f;
+        poleFall = PoleFall::None;
         checkpoint = Definition().spawn;
         SetRespawnPoint(checkpoint);
         collisionCooldown = 0.0f;
@@ -963,7 +964,28 @@ namespace rage {
         std::string line;
 
         // Several hazards share a DeathKind, so check their actual source IDs first.
-        if (GetPlayer().Exhausted()) {
+        const bool fellIntoVoid = source == "sky-fall" || source == "world-fall";
+        if (source.starts_with("pole-bird-") || (fellIntoVoid && poleFall != PoleFall::None)) {
+            if (poleFall == PoleFall::BirdSpring) {
+                line = RandomDialogue({
+                    "Happy feet! Wombo combo!",
+                    "This might be a sign to head back home.",
+                    "That was a one-way spring ticket to the void.",
+                    "The bird and the spring have better teamwork than you."
+                });
+            } else {
+                line = RandomDialogue({
+                    "Apparently the birds don't like you either.",
+                    "You just got evicted from a telephone pole.",
+                    "Bird: 1. You: 0.",
+                    "The bird says this pole is occupied.",
+                    "Imagine getting bullied off a pole by a bird.",
+                    "I guess that bird wasn't offering you a lift.",
+                    "The bird can fly. You, unfortunately, cannot.",
+                    "All that climbing just to get sent back down by a bird."
+                });
+            }
+        } else if (GetPlayer().Exhausted()) {
             line = RandomStaminaDeathDialogue();
         } else if (source.starts_with("star-")) {
             line = RandomDialogue({
@@ -1006,18 +1028,6 @@ namespace rage {
                 "The chicken has a better sense of direction than you.",
                 "Bro just got yeeted.",
                 "WATCH WHERE YOU'RE GOING!"
-            });
-        } else if (source.starts_with("pole-bird-") ||
-                   (source == "sky-fall" && ElapsedSeconds() - lastBirdPushAt < 2.0f)) {
-            line = RandomDialogue({
-                "Apparently the birds don't like you either.",
-                "You just got evicted from a telephone pole.",
-                "Bird: 1. You: 0.",
-                "The bird says this pole is occupied.",
-                "GG...",
-                "Cookeddddd...",
-                "Aw hell nah.",
-                "Come on buddy, get back up."
             });
         } else if (source == "doorway-anvil") {
             line = RandomDialogue({
@@ -1168,7 +1178,7 @@ namespace rage {
         pigs.clear();
         gasPuffs.clear();
         pigSpawnSeconds = 1.0f;
-        lastBirdPushAt = -1000.0f;
+        poleFall = PoleFall::None;
         timer.Reset(60.0f, false); // Reset the countdown without repeating the entrance on each death.
         if (replayCrash) {
             pileupStarted = true;
@@ -1285,6 +1295,8 @@ namespace rage {
     }
 
     void Level1::OnUpdate(float dt, const InputFrame& input) {
+        // A safe landing ends the bird's involvement. Bounce() leaves the player airborne.
+        if (GetPlayer().Grounded()) poleFall = PoleFall::None;
         UpdateScript(dt, input);
         SyncObjects(); // After the script, whichever way it returned, so sprites never lag.
     }
@@ -1703,7 +1715,7 @@ namespace rage {
     void Level1::CheckHazards() {
         for (auto& bird : birds) {
             if (HitByBird(bird, "pole-bird-" + std::to_string(&bird - birds.data())))
-                lastBirdPushAt = ElapsedSeconds();
+                poleFall = PoleFall::Bird;
         }
         // Sidewalk: two stationary objects to jump over.
         const bool trashHit = ScriptContact("trash-can", trashCan);

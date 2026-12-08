@@ -104,7 +104,9 @@ namespace rage {
         std::array<Bird, 3> birds;
         std::uint64_t nextHazardId = 1;
         float pigSpawnSeconds = 0;
-        float lastBirdPushAt = -1000.0f;
+        // Keep attribution through the entire fall, including a spring bounce.
+        enum class PoleFall { None, Bird, BirdSpring };
+        PoleFall poleFall = PoleFall::None;
         bool crashImpact = false;
         std::array<FallingStar, 9> stars = {};
         FakeTimer timer;

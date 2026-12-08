@@ -229,6 +229,7 @@ void TestFragileFurniture(float dt)
 void TestShower(float dt)
 {
     auto config = HouseConfig();
+    config.charactersPerSecond = 40;
     // Packaged movement values: the existing route uses the 1.5x crouch jump.
     config.jumpSpeed = 620;
     config.crouchJumpMultiplier = 1.5f;
@@ -242,6 +243,8 @@ void TestShower(float dt)
     Check(level.IsDying() && player.LastDamageSource() == "shower-trip" &&
           DeathEffect::FromSource(player.LastDamageSource()) == DeathKind::Trip,
           "Touching the shower did not cause a trip death");
+    Check(level.Dialogue().Text() == "I forgot comp sci students were allergic to showers." &&
+          !level.Dialogue().IsComplete(), "Shower death dialogue skipped the typewriter");
     const auto sounds = level.TakeSoundRequests();
     Check(std::any_of(sounds.begin(), sounds.end(), [](const auto &sound) { return sound.id == "death_trip"; }),
           "Shower death did not use the trip sound");

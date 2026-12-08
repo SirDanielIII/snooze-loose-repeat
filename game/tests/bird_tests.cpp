@@ -1,6 +1,7 @@
 #include "objects/bird.h"
 #include "test_support.h"
 
+#include <algorithm>
 #include <array>
 #include <iostream>
 #include <limits>
@@ -141,6 +142,69 @@ void TestBirdKnockback() {
     Check(!scene.SnapToWall(player, 4), "A bird sensor could be climbed like a wall");
 }
 
+// Use real bird and spring contacts, then place the airborne player on the
+// intended fall path so the test isolates attribution from movement timing.
+void TestPoleBirdDeathDialogue() {
+    const std::array<std::string_view, 8> birdLines{
+        "Apparently the birds don't like you either.",
+        "You just got evicted from a telephone pole.",
+        "Bird: 1. You: 0.",
+        "The bird says this pole is occupied.",
+        "Imagine getting bullied off a pole by a bird.",
+        "I guess that bird wasn't offering you a lift.",
+        "The bird can fly. You, unfortunately, cannot.",
+        "All that climbing just to get sent back down by a bird."
+    };
+    const std::array<std::string_view, 4> springLines{
+        "Happy feet! Wombo combo!",
+        "This might be a sign to head back home.",
+        "That was a one-way spring ticket to the void.",
+        "The bird and the spring have better teamwork than you."
+    };
+    constexpr float dt = 1.0f / 60;
+    for (const bool springBounce : {false, true}) {
+        for (const bool worldFall : {false, true}) {
+            GameConfig config;
+            auto level = CreateLevel(LevelId::Level1, config);
+            auto& player = const_cast<Player&>(level->GetPlayer());
+            Bird bird(PoleFlight{{3240, 1120}, 2.2f, 0.4f});
+            bird.Update(dt, dt, distantPlayer);
+            player.Reset({bird.Bounds().x, bird.Bounds().y}, config);
+            level->Update(dt, {}, config);
+            Check(Near(std::abs(player.Velocity().x), 320.0f), "Pole bird did not hit the player");
+            if (springBounce) {
+                const auto spring = level->Objects().Get("road-edge-spring")->Bounds();
+                player.Stop();
+                player.SetPosition({spring.x + 5, spring.y - player.StandingBounds().height});
+                level->Update(0.1f, {}, config);
+                const auto sounds = level->TakeSoundRequests();
+                Check(std::ranges::any_of(sounds, [](const auto& sound) { return sound.id == "spring"; }),
+                      "Bird-to-spring test did not trigger the spring");
+            }
+            // The old two-second timer lost the cause while the player was airborne.
+            config.gravity = 0;
+            player.Stop();
+            player.SetPosition({4000, 1300});
+            for (int i = 0; i < 25; ++i) level->Update(0.1f, {}, config);
+            player.EmptyStamina(); // Bird-specific dialogue must beat the generic stamina pool.
+            player.SetPosition({4000, worldFall ? 1710.0f : 1565.0f});
+            level->Update(dt, {}, config);
+            Check(level->IsDying() && player.LastDamageSource() == (worldFall ? "world-fall" : "sky-fall"),
+                  "Pole bird fall did not reach the intended void hazard");
+            const auto& line = level->Dialogue().Text();
+            Check(springBounce ? std::ranges::find(springLines, line) != springLines.end()
+                               : std::ranges::find(birdLines, line) != birdLines.end(),
+                  "Pole bird fall lost its hazard-specific death dialogue");
+            level->RestartCheckpoint();
+            player.SetPosition({4000, 1565});
+            for (int i = 0; i < 30 && !level->IsDying(); ++i) level->Update(dt, {}, config);
+            Check(level->IsDying() && std::ranges::find(birdLines, level->Dialogue().Text()) == birdLines.end() &&
+                  std::ranges::find(springLines, level->Dialogue().Text()) == springLines.end(),
+                  "Checkpoint retry retained the previous bird death attribution");
+        }
+    }
+}
+
 void TestBirdImmunity() {
     for (const auto id : {LevelId::Level1, LevelId::Level2}) {
         for (const bool invincible : {false, true}) {
@@ -175,6 +239,7 @@ void TestBirds() {
     TestSwoopsAndAttacks();
     TestBirdKnockback();
     TestBirdImmunity();
+    TestPoleBirdDeathDialogue();
     std::cout << "PASS: shared birds, pole loops, patrol bounds, swoops, attack cooldowns and restart\n";
 }
 

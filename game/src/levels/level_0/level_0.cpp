@@ -377,8 +377,7 @@ namespace rage {
         const auto &source = GetPlayer().LastDamageSource();
         if (source == "shower-trip") {
             showerHintUnlocked = true;
-            Say({.text = "I forgot comp sci students were allergic to showers.",
-                 .speedMultiplier = 0}, DialoguePolicy::Interrupt);
+            Tell("I forgot comp sci students were allergic to showers.");
             return;
         }
         if (source == "microwave-explosion") {
@@ -411,12 +410,14 @@ namespace rage {
             }));
         }
         else if (source.starts_with("fire")) {
-            Tell(RandomDialogue({
+            std::vector<std::string> options{
                 "You're cooked.",
                 "Roasted!",
-                "The fireplace is supposed to warm the room, not you.",
-                "Nice reflexes. The fireball really had to work for that one."
-            }));
+                "The fireplace is supposed to warm the room, not you."
+            };
+            if (source.starts_with("fireball-"))
+                options.push_back("Nice reflexes. The fireball really had to work for that one.");
+            Tell(RandomDialogue(options));
         }
         else if (source == "gas") {
             Tell(RandomDialogue({
@@ -661,7 +662,7 @@ namespace rage {
                     Objects().Get(door == Door::GarageTrap ? "garage-door" : "doors-trap")->SetState("open");
                     ActivateObject(door == Door::GarageTrap ? "garage-door-gas" : "side-gas");
                     Fail("side-room", RandomDialogue({
-                        "Gas. More gas.",
+                        "Congrats, you unlocked premium air poisoning.",
                         "Lovely air quality though.",
                         "You found the exit! Just not the one you wanted."
                     }));
