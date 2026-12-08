@@ -1194,15 +1194,18 @@ namespace rage {
             Say({.text = "Oh look, a door! Quick, go inside!"}, DialoguePolicy::Interrupt);
         } else if (skyCheckpointReached || checkpoint.x >= firstCloud.x) {
             Say({.text = RandomDialogue({
-                "We're almost at the building! Look for the rainbow slide.",
-                "I think I can see the school from here. Find that rainbow slide!",
-                "We're so close! Just keep going until you see a rainbow."
+                "We're almost at the building!",
+                "I think I can see the school from here.",
+                "I think I can see my house from here.",
+                "We're so close!"
             })}, DialoguePolicy::Interrupt);
         } else if (roadCheckpointReached) {
             Say({.text = RandomDialogue({
                 "Maybe we can try climbing the cars?",
                 "Allllright then, let's keep heading forward.",
-                "I think I see something near the edge of the light pole..."
+                "I think I see something near the edge of the light pole...",
+                "We could try heading back instead.",
+                "What if we just went back home?",
             })}, DialoguePolicy::Interrupt);
         } else {
             Say({.text = "According to Google Maps, school is just down the road!"},
