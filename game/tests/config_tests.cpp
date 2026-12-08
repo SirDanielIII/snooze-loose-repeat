@@ -143,7 +143,7 @@ void TestConfigFiles() {
     }
     ConfigStore loaded;
     Check(loaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings), "Settings did not load");
-    Check(loaded.values.lastLevel == 0 && loaded.values.version == "v1.0" && loaded.values.moveSpeed == GameConfig{}.moveSpeed &&
+    Check(loaded.values.lastLevel == 0 && loaded.values.version == "v1.1" && loaded.values.moveSpeed == GameConfig{}.moveSpeed &&
           loaded.values.targetFps == 900 && loaded.values.charactersPerSecond == GameConfig{}.charactersPerSecond &&
           !loaded.values.infiniteStamina, "Preferences contain save/tuning data or restrict numeric values");
     Check(loaded.LoadFile(directory.path / "config.yaml", ConfigFile::Tuning) && loaded.values.moveSpeed == -123 && loaded.values.showHitboxes && loaded.values.version == "v1.2" &&

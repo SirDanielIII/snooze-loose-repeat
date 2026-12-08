@@ -308,7 +308,7 @@ namespace rage {
         switch (point) {
             case CP::Bathroom:
                 if (showerHintUnlocked)
-                    Say({.text = "Hold S, then press Space to crouch jump over the shower and onto the shelf.",
+                    Say({.text = "Hold S, Down or Shift, then press Space, W or Up to crouch jump over the shower and onto the shelf.",
                          .speedMultiplier = 0}, DialoguePolicy::Interrupt);
                 else Tell("Hmmmm... I think you should try getting to the vent up there.");
                 break;
@@ -347,6 +347,8 @@ namespace rage {
         microwaveBlastAge = -1;
         deathQuip.reset();
         hasKey = garageUnlocked = exitQueued = stoodOnCar = lightDropped = roofBroken = false;
+        lockedDoorHints.fill(false);
+        bedroomCrouchHint = false;
         ventTrapDropped = false;
         enteredVent = restartAt == CP::Kitchen;
         phaseStart = entityUntil = 0;
@@ -371,7 +373,6 @@ namespace rage {
     {
         // Fatal physics can precede OnUpdate: save a room the player has fully entered.
         UpdateRoomCheckpoints();
-        for (const char *id : fireballIds) DeactivateObject(id);
         if (deathQuip) { Tell(*deathQuip); deathQuip.reset(); return; }
         const auto &source = GetPlayer().LastDamageSource();
         if (source == "shower-trip") {
@@ -381,33 +382,56 @@ namespace rage {
             return;
         }
         if (source == "microwave-explosion") {
-            Tell("I think you need a new microwave.");
+            Tell(RandomDialogue({
+                "I think you need a new microwave.",
+                "Pretty sure that was the wrong cooking setting.",
+                "Well, at least breakfast is ready."
+            }));
             return;
         }
         if (source.starts_with("entity-") || source == "bedroom-trip") { Tell(""); return; }
-        if (source == "hall-light" || source == "kitchen-light" || source == "key-light" || source == "vent-anvil") {
-            Tell(RandomDialogue({
+        if (GetPlayer().Exhausted()) { Tell(RandomStaminaDeathDialogue()); return; }
+        const bool hitByLight = source == "hall-light" || source == "kitchen-light" || source == "key-light";
+        if (hitByLight || source == "vent-anvil") {
+            std::vector<std::string> options{
                 "HEADS UP- oh, too late.",
                 "Maybe you should try dodging next time.",
                 "Just don't get hit in the head bruh.",
-                "Man, you suck at this."
+                "Man, you suck at this.",
+                "Maybe try moving your head out of the way?"
+            };
+            if (hitByLight) options.push_back("That was a very expensive light bulb.");
+            Tell(RandomDialogue(options));
+        }
+        else if (source.starts_with("water")) {
+            Tell(RandomDialogue({
+                "Swimming in electric water typically doesn't bode well.",
+                "Water and electricity. What a great combination.",
+                "You look fully charged now."
             }));
         }
-        else if (source.starts_with("water")) Tell("Swimming in electric water typically doesn't bode well.");
         else if (source.starts_with("fire")) {
             Tell(RandomDialogue({
                 "You're cooked.",
-                "Roasted!"
+                "Roasted!",
+                "The fireplace is supposed to warm the room, not you.",
+                "Nice reflexes. The fireball really had to work for that one."
             }));
         }
         else if (source == "gas") {
-            Tell("Fun Fact: Humans breathe oxygen.");
+            Tell(RandomDialogue({
+                "Fun Fact: Humans breathe oxygen.",
+                "Maybe don't inhale the mystery gas?",
+                "Ah yes, the forbidden air."
+            }));
         }
         else {
             Tell(RandomDialogue({
                 "GG...",
                 "Embarrassing.",
-                "Aw hell nah."
+                "Aw hell nah.",
+                "I was expecting a little more from you.",
+                "Did you do that on purpose?"
             }));
         }
     }
@@ -423,6 +447,10 @@ namespace rage {
             DeactivateObject("key-pocket");
             RequestSound("key_get");
             Notify("Key get!");
+            Tell(RandomDialogue({
+                "You found the key! Now find a door and press E.",
+                "A key! Surely ONE of those doors leads outside. Press E to try."
+            }));
         }
     }
 
@@ -548,7 +576,6 @@ namespace rage {
                 ShatterObject(id, {238, 104, 52, 255}, 416);
             }
         }
-        if (IsDying()) return;
         // Fixed, uneven gaps between volleys; the third and fifth volleys are triples.
         static constexpr std::array gaps{2.2f, 3.7f, 2.6f, 4.1f, 3.1f};
         fireballCooldown -= dt;
@@ -614,7 +641,15 @@ namespace rage {
         const Door door = FocusedDoor();
         if (door != Door::None && !hasKey) {
             exitQueued = false;
-            if (input.interact) Notify("Locked");
+            auto &hintShown = lockedDoorHints[static_cast<std::size_t>(door)];
+            if (!hintShown) {
+                hintShown = true;
+                Tell(RandomDialogue({
+                    "Locked. Maybe there is a key somewhere in the garage?",
+                    "You know doors usually need keys, right? Look around.",
+                    "No key, no exit. Try looking around the car."
+                }));
+            }
             return;
         }
         switch (door) {
@@ -625,7 +660,11 @@ namespace rage {
                     RequestSound(door == Door::GarageTrap ? "door_open_garage" : "door_open");
                     Objects().Get(door == Door::GarageTrap ? "garage-door" : "doors-trap")->SetState("open");
                     ActivateObject(door == Door::GarageTrap ? "garage-door-gas" : "side-gas");
-                    Fail("side-room", "Gas. More gas.");
+                    Fail("side-room", RandomDialogue({
+                        "Gas. More gas.",
+                        "Lovely air quality though.",
+                        "You found the exit! Just not the one you wanted."
+                    }));
                 }
                 break;
             case Door::SideExit:
@@ -638,6 +677,10 @@ namespace rage {
                     ActivateObject("exit-garage");
                     Objects().Get("side-door")->SetState("open");
                     notification.clear();
+                    Tell(RandomDialogue({
+                        "Finally, the right door! Press E again to leave.",
+                        "An actual exit! Press E again and get out of here."
+                    }));
                 }
                 if (exitQueued && ElapsedSeconds() - doorOpenedAt >= garageOpeningSeconds)
                     Level::OnTrigger(*Objects().Get("exit-garage"));
@@ -677,8 +720,9 @@ namespace rage {
                 MutablePlayer().Reset(SafeSpawn(CP::Refreshed));
                 MutablePlayer().EmptyStamina();
                 Tell(RandomDialogue({
-                    "Wake up! You're late for school! \nIn case you forgot how to walk, it's A/D, and W to jump.",
-                    "Wakey wakey, it's time for school! Use A/D to walk, and W to jump."
+                    "Wake up! You're late for school! \nWalk with A/D or Left/Right; jump with W, Up or Space.",
+                    "Wakey wakey, it's time for school! Use A/D or the arrow keys to move. Jump with W, Up or Space.",
+                    "Rise and shine! A/D or Left/Right to walk, W, Up or Space to jump. You're late!"
                 }));
             }
             return;
@@ -707,6 +751,13 @@ namespace rage {
             return;
         }
         const auto body = GetPlayer().Bounds();
+        if (checkpoint == CP::Refreshed && !bedroomCrouchHint && body.x + body.width >= 136) {
+            bedroomCrouchHint = true;
+            Tell(RandomDialogue({
+                "Bit of a tight squeeze ahead. Hold S, Down or Shift to crouch.",
+                "Try crouching under that doorway. Hold S, Down or Shift."
+            }));
+        }
         if (body.x + body.width / 2 <= -96 && std::abs(body.y + body.height - 416) < 3)
             exitRoomRevealed = true;
         if (exitRoomRevealed) exitRevealProgress = std::min(1.0f, exitRevealProgress + dt / 0.35f);

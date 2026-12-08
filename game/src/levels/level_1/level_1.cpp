@@ -963,12 +963,15 @@ namespace rage {
         std::string line;
 
         // Several hazards share a DeathKind, so check their actual source IDs first.
-        if (source.starts_with("star-")) {
+        if (GetPlayer().Exhausted()) {
+            line = RandomStaminaDeathDialogue();
+        } else if (source.starts_with("star-")) {
             line = RandomDialogue({
                 "Did you remember to make a wish?",
                 "You're supposed to dodge the shooting stars, not catch them.",
                 "Congrats! You finally got a star.",
                 "Wow, even the universe has it out for you.",
+                "I spy with my little eyes- oh you're dead",
                 "Bro just got yeeted.",
                 "WATCH WHERE YOU'RE GOING!"
             });
@@ -977,7 +980,8 @@ namespace rage {
                 "Should've held your breath.",
                 "Shiiii that was stinky.",
                 "Imagine putting pig fart as your cause of death.",
-                "Who knew bacon could be so deadly?"
+                "Who knew bacon could be so deadly?",
+                "That pig really cleared the air. Of you."
             });
         } else if (source.starts_with("pig-")) {
             line = RandomDialogue({
@@ -985,6 +989,7 @@ namespace rage {
                 "DUCK! Oh... too late.",
                 "Maybe try holding S or Shift next time?",
                 "That pig has better flight control than you.",
+                "Outplayed by airborne bacon.",
                 "Bro just got yeeted.",
                 "WATCH WHERE YOU'RE GOING!"
             });
@@ -998,6 +1003,7 @@ namespace rage {
                 "I think the chicken wants us to keep moving forward.",
                 "Bro lost a fight to a chicken.",
                 "You really thought that chicken was done with you?",
+                "The chicken has a better sense of direction than you.",
                 "Bro just got yeeted.",
                 "WATCH WHERE YOU'RE GOING!"
             });
@@ -1007,6 +1013,7 @@ namespace rage {
                 "Apparently the birds don't like you either.",
                 "You just got evicted from a telephone pole.",
                 "Bird: 1. You: 0.",
+                "The bird says this pole is occupied.",
                 "GG...",
                 "Cookeddddd...",
                 "Aw hell nah.",
@@ -1017,26 +1024,30 @@ namespace rage {
                 "bonk.",
                 "So close to school, yet so flat.",
                 "Apparently you do need a hard hat for school.",
-                "You almost made it through the door! Almost."
+                "You almost made it through the door! Almost.",
+                "The entrance exam was apparently a physics demonstration."
             });
         } else if (source == "punishment-anvil") {
             line = RandomDialogue({
                 "That's what happens when you stand around.",
                 "Come on, we don't have all day!",
                 "AFK privileges revoked.",
+                "Standing still is a bold strategy. How did that work out?",
                 "bonk."
             });
         } else if (source == "trash-can") {
             line = RandomDialogue({
                 "Took yourself out with the trash.",
                 "Trash, just like you.",
-                "The garbage can is not a shortcut."
+                "The garbage can is not a shortcut.",
+                "At least you sorted yourself into the right bin."
             });
         } else if (source == "hydrant") {
             line = RandomDialogue({
                 "It wasn't even moving...",
                 "A fire hydrant? Really?",
                 "You lost to municipal infrastructure.",
+                "That hydrant has a flawless win record against you.",
                 "GG...",
                 "Cookeddddd...",
                 "Aw hell nah.",
@@ -1048,6 +1059,7 @@ namespace rage {
                 "That's a long way down...",
                 "Gravity is a thing, you know.",
                 "Maybe aim for the clouds next time?",
+                "You had one job: land somewhere.",
                 "GG...",
                 "Cookeddddd...",
                 "Aw hell nah.",
@@ -1058,6 +1070,7 @@ namespace rage {
                 "The school is RIGHT THERE.",
                 "I said go inside, not off the edge.",
                 "How did you manage to fall here?",
+                "Imagine making it to school and missing the school.",
                 "GG...",
                 "Cookeddddd...",
                 "Aw hell nah.",
@@ -1067,20 +1080,29 @@ namespace rage {
             // Keep the existing death-kind dialogue as a fallback for other hazards.
             switch (DeathEffect::FromSource(source)) {
                 case DeathKind::Crush:
-                    line = RandomDialogue({"bonk.", "Flat as a pancake.", "That looked painful."});
+                    line = RandomDialogue({"bonk.", "Flat as a pancake.", "That looked painful.",
+                                           "Well, you're a little shorter now."});
                     break;
-                case DeathKind::Impact:
-                    line = RandomDialogue({
+                case DeathKind::Impact: {
+                    std::vector<std::string> options{
                         "I'm sure you had right of way, right?",
                         "Bro just got yeeted.",
                         "WATCH WHERE YOU'RE GOING!",
                         "\"I TURN LEFT NOW, GOOD LUCK EVERYBODY!\"",
                         "I think that's the wrong direction to school buddy.",
                         "Look both ways next time. Or don't."
-                    });
+                    };
+                    if (source.starts_with("traffic-")) {
+                        options.push_back("Oh right, crouch jumping exists. Forgot about that, did we?");
+                        options.push_back("Apparently the crouch jump tutorial was optional.");
+                        options.push_back("Good news: the car made it across safely.");
+                    }
+                    line = RandomDialogue(options);
                     break;
+                }
                 case DeathKind::Gas:
-                    line = RandomDialogue({"Should've held your breath.", "Shiiii that was stinky."});
+                    line = RandomDialogue({"Should've held your breath.", "Shiiii that was stinky.",
+                                           "Breathing was an interesting choice."});
                     break;
                 case DeathKind::Electric:
                     line = RandomDialogue({
@@ -1088,11 +1110,13 @@ namespace rage {
                         "Well, you *can* step on them.",
                         "Seems like you don't possess the power of a bird.",
                         "That's one way to charge your batteries.",
-                        "Maybe wait until the sparks stop?"
+                        "Maybe wait until the sparks stop?",
+                        "You are not a qualified electrician, are you?"
                     });
                     break;
                 default:
-                    line = RandomDialogue({"GG...", "Cookeddddd...", "Aw hell nah.", "Come on buddy, get back up."});
+                    line = RandomDialogue({"GG...", "Cookeddddd...", "Aw hell nah.", "Come on buddy, get back up.",
+                                           "School is starting to look optional for you."});
                     break;
             }
         }

@@ -444,8 +444,12 @@ void TestDoorControls()
         for (const char *id : {"side-door", "garage-door", "doors-trap"}) {
             level.Reset(config);
             level.ResumeAt(CP::Garage);
+            const auto beforeHint = level.CurrentDialogueId();
             StandAtDoor(level, config, id);
+            Check(level.CurrentDialogueId() != beforeHint, "Approaching a locked door did not give a hint");
+            const auto hint = level.CurrentDialogueId();
             level.Update(0, {.interact = true}, config);
+            Check(level.CurrentDialogueId() == hint, "Standing at a locked door repeated the hint");
             Check(!level.IsDying() && !level.IsComplete() &&
                   level.Objects().Get(id)->State() != "open", "A door opened without its key");
         }
@@ -458,8 +462,11 @@ void TestDoorControls()
             level.Update(0, {}, config);
             Wait(level, config, 0.6f, dt);
             Check(level.Objects().IsActive("key-pocket"), "The door fixture did not expose the key");
+            const auto beforeKey = level.CurrentDialogueId();
             player.SetPosition({96, 368});
             level.Update(0, {}, config);
+            Check(level.CurrentDialogueId() != beforeKey && level.Dialogue().Text().find("E") != std::string::npos,
+                  "Collecting the key did not give the interaction hint");
             const auto sounds = level.TakeSoundRequests();
             Check(!level.Objects().IsActive("key-pocket") &&
                   std::any_of(sounds.begin(), sounds.end(), [](const auto &sound) { return sound.id == "key_get"; }),
@@ -470,6 +477,8 @@ void TestDoorControls()
             level.Update(dt, {.interact = true}, config);
             Check(level.Objects().Get("side-door")->State() == "open" && !level.IsComplete(),
                   "The first E press must unlock the door without leaving");
+            Check(level.Dialogue().Text().find("Press E again") != std::string::npos,
+                  "Opening the correct door did not remind the player to press E again");
             const auto doorSounds = level.TakeSoundRequests();
             Check(std::count_if(doorSounds.begin(), doorSounds.end(), [](const auto &sound) { return sound.id == "door_open"; }) == 1,
                   "Opening the Level 0 exit did not play exactly one door sound");

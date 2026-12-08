@@ -140,11 +140,15 @@ namespace rage {
             "That was a rather heavy bird dropping.",
             "The geese have called in an air strike.",
             "You cannot just waddle around forever.",
-            "I warned you about the overhead luggage."
-        }) : RandomDialogue({
+            "I warned you about the overhead luggage.",
+            "That goose delivery was a little too punctual.",
+            "Even the sky is telling you to keep moving."
+        }) : GetPlayer().Exhausted() ? RandomStaminaDeathDialogue() : RandomDialogue({
             "Well, that flight did not go as planned.",
             "Goose eggs for that attempt.",
-            "Looks like your wings need work."
+            "Looks like your wings need work.",
+            "Geese make this look easy. You make it look impossible.",
+            "You have been downgraded to carry-on luggage."
         });
         Say({.text = line}, DialoguePolicy::Interrupt);
     }

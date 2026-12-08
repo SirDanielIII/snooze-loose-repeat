@@ -53,6 +53,8 @@ namespace rage {
         void UpdateGarage(const InputFrame &input);
         enum class Door { None, SideExit, GarageTrap, TrapDoor };
         Door FocusedDoor() const;
+        std::array<bool, 4> lockedDoorHints{};
+        bool bedroomCrouchHint = false;
         void Notify(const char *text);
         void UpdateFireplace(float dt);
         void StartEntityScare();

@@ -19,6 +19,16 @@ namespace rage {
         return options[GetRandomValue(0, static_cast<int>(options.size()) - 1)];
     }
 
+    std::string RandomStaminaDeathDialogue() {
+        return RandomDialogue({
+            "Stamina is a limited resource, genius.",
+            "Maybe let that stamina bar refill before trying that again?",
+            "Bro ran out of stamina AND luck.",
+            "That stamina bar is not just decoration, you know.",
+            "You used up all your energy just to do that?"
+        });
+    }
+
     Level::Level(const LevelDefinition &definition) : definition(definition) {
         camera.offset = {worldViewport.width / 2, worldViewport.y + worldViewport.height / 2};
         camera.zoom = definition.cameraZoom;
