@@ -48,6 +48,7 @@ The game uses **C++20**, **CMake 3.24 or newer**, and **raylib**. This guide cov
     - [CMake cannot download raylib](#cmake-cannot-download-raylib)
     - [VS Code is using the wrong CMake](#vs-code-is-using-the-wrong-cmake)
     - [CLion is using the wrong CMake or compiler](#clion-is-using-the-wrong-cmake-or-compiler)
+    - [CLion fails to reload after successful CMake configuration](#clion-fails-to-reload-after-successful-cmake-configuration)
     - [VS Code hides `.exe` files](#vs-code-hides-exe-files)
     - [Wrong build directory](#wrong-build-directory)
     - [PowerShell `where cmake` does nothing](#powershell-where-cmake-does-nothing)
@@ -100,7 +101,7 @@ The version commands should print compiler information, and the paths should poi
 
 ## CMake
 
-Download the Windows x64 ZIP binary distribution of **CMake 3.24 or newer** from the [CMake download page](https://cmake.org/download/). The `3.30` in `cmake_minimum_required(VERSION 3.24...3.30)` sets the policy compatibility level, not a maximum supported CMake version.
+Download the Windows x64 ZIP binary distribution of a **stable CMake release (3.24 or newer)** from the [CMake download page](https://cmake.org/download/). The `3.30` in `cmake_minimum_required(VERSION 3.24...3.30)` sets the policy compatibility level, not a maximum supported CMake version.
 
 Extract the ZIP into your "Tools" directory.
 
@@ -145,7 +146,7 @@ Confirm that the reported version is at least 3.24 and that the selected executa
 > C:\Tools\cmake\bin\cmake.exe
 > ```
 >
-> Use this standalone CMake installation in both VS Code and CLion, as well as for command-line builds. Keep GCC and G++ from WinLibs. The CMake bundled with WinLibs has encountered TLS certificate verification errors when downloading raylib.
+> Use this standalone CMake installation in VS Code and for command-line builds. In CLion, use its bundled CMake if the standalone version fails to reload the project (see [CLion reload troubleshooting](#clion-fails-to-reload-after-successful-cmake-configuration)). Keep GCC and G++ from WinLibs. The CMake bundled with WinLibs has encountered TLS certificate verification errors when downloading raylib.
 
 With the example layout used throughout this guide:
 
@@ -395,7 +396,7 @@ Add or select a MinGW toolchain using the separately installed WinLibs compiler.
 | Setting | Value |
 | --- | --- |
 | Toolset | `C:\Tools\mingw64` |
-| CMake | Custom: `C:\Tools\cmake\bin\cmake.exe` |
+| CMake | Bundled (recommended for CLion); standalone Kitware CMake if compatible |
 | Build Tool | Bundled Ninja |
 | C Compiler | `C:\Tools\mingw64\bin\gcc.exe` |
 | C++ Compiler | `C:\Tools\mingw64\bin\g++.exe` |
@@ -404,17 +405,11 @@ Add or select a MinGW toolchain using the separately installed WinLibs compiler.
 > [!IMPORTANT]
 > CLion's bundled GCC 15.2.0 encountered static linking errors (`__intrinsic_setjmpex` and `__ms_vsnprintf`) when building the portable executable. Use the separately installed WinLibs GCC 16.2.0 (x86_64, UCRT, POSIX, SEH) instead.
 >
-> In the CMake field, select the standalone Kitware executable installed in [Prerequisites](#cmake), not the CMake executable shipped with WinLibs. The standalone installation has been confirmed to work. CLion's bundled CMake also worked as a fallback, but the standalone installation is the recommended choice throughout this guide. Do not disable TLS certificate verification.
+> In the CMake field, select **Bundled** if the standalone Kitware executable installed in [Prerequisites](#cmake) fails to reload the project. Standalone CMake has successfully generated build files, but CLion has failed to import them, including with CMake 4.5.0-rc3 and after updating CMake. Bundled CMake previously worked with the external compiler. Do not use the CMake executable shipped with WinLibs or disable TLS certificate verification. See [CLion reload troubleshooting](#clion-fails-to-reload-after-successful-cmake-configuration).
 
 Select this toolchain in the active profile under **Settings → Build, Execution, Deployment → CMake**. After switching compilers, select **Tools → CMake → Reset Cache and Reload Project**. A fresh build directory is recommended when changing toolchains to avoid mixing compiled libraries.
 
-Confirm the CMake configuration command uses:
-
-```text
-C:/Tools/cmake/bin/cmake.exe
-```
-
-and the configuration output identifies the intended compiler:
+Confirm the CMake configuration command uses the selected executable (CLion bundled or standalone Kitware CMake), not the WinLibs copy. The configuration output should identify the intended compiler:
 
 ```text
 -- The C compiler identification is GNU 16.2.0
@@ -707,7 +702,7 @@ SSL Trust Anchors:
 SSL certificate verification failed
 ```
 
-CMake could not find the trusted certificates needed to verify the download. Check which CMake executable the IDE is using. In CLion, set the CMake field to the standalone Kitware executable in the toolchain settings. In VS Code and the terminal, use that same standalone installation. Do not disable TLS certificate verification.
+CMake could not find the trusted certificates needed to verify the download. Check which CMake executable the IDE is using. In CLion, set the CMake field to Bundled or a compatible standalone Kitware executable. In VS Code and the terminal, use the standalone Kitware installation. Do not disable TLS certificate verification.
 
 Check available CMake executables:
 
@@ -757,7 +752,7 @@ C:/Tools/cmake/bin/cmake.exe
 Open **Settings → Build, Execution, Deployment → Toolchains** and check that the active MinGW toolchain uses:
 
 ```text
-CMake:        C:\Tools\cmake\bin\cmake.exe
+CMake:        Bundled (or compatible standalone Kitware CMake)
 C compiler:   C:\Tools\mingw64\bin\gcc.exe
 C++ compiler: C:\Tools\mingw64\bin\g++.exe
 ```
@@ -765,6 +760,36 @@ C++ compiler: C:\Tools\mingw64\bin\g++.exe
 If static linking fails with `__intrinsic_setjmpex` or `__ms_vsnprintf`, check that CLion is not using its bundled GCC 15.2.0. Use the standalone WinLibs compiler recommended above.
 
 Select the correct toolchain in the active CMake profile, then run **Tools → CMake → Reset Cache and Reload Project**. Use a fresh build directory when switching compilers. Check the configuration output before rebuilding.
+
+---
+
+## CLion fails to reload after successful CMake configuration
+
+If the output ends with:
+
+```text
+-- Configuring done
+-- Generating done
+-- Build files have been written to: ...
+CMake File API: Index: 0
+[Failed to reload]
+```
+
+CMake generated the build files successfully, but CLion could not import the project. This is distinct from a compiler, linker or raylib download failure. A similar CMake File API compatibility issue is reported in [JetBrains CPP-53085](https://youtrack.jetbrains.com/issue/CPP-53085). The exact cause in this project has not been confirmed from the IDE log.
+
+This symptom occurred with standalone CMake 4.5.0-rc3 and persisted after updating CMake. Updating CMake, resetting caches and using a fresh build directory alone are not guaranteed fixes.
+
+1. In **Settings → Build, Execution, Deployment → Toolchains**, switch only CMake to **Bundled**. Keep the external WinLibs GCC/G++ and Ninja.
+2. Select **Tools → CMake → Reset Cache and Reload Project**.
+3. If the reload still fails, open **Help → Show Log in Explorer** and inspect `idea.log` for `CMakeApiTargetReader`, `IndexOutOfBoundsException` or `CMake File API`. Record the CLion version and both CMake versions when reporting the issue.
+
+To check the generated build independently of CLion, run from the repository root (adjust the build directory to match your profile):
+
+```powershell
+& "C:\Tools\cmake\bin\cmake.exe" --build build/clion --target snooze-lose-repeat --parallel 8
+```
+
+A successful command-line build isolates the failure to the IDE reload. If it fails, inspect its compiler or linker output separately. Do not modify the game source or CMakeLists.txt solely because CLion cannot reload the project.
 
 ---
 
