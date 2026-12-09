@@ -4,6 +4,8 @@
 
 Group C++ project for CISC 320 Group 7 (2026 Fall).
 
+![Snooze. Lose. Repeat. — Cover Art](game/resources/art/menus/cover_image.png)
+
 ## Credits
 
 - **Project Lead:** Daniel Zhuo
@@ -13,14 +15,14 @@ Group C++ project for CISC 320 Group 7 (2026 Fall).
 
 ### Music
 
-| Location | Track | Artist |
-| --- | --- | --- |
-| Level 0 | 2AM | Lud & Schlatts Musical Emporium |
-| Level 1 | At The Fair | The Green Orbs |
-| Level 2 | Sunset Pier | Lud & Schlatts Musical Emporium |
-| Level 3 | Wagner - Ride of the Valkyries | Lud & Schlatts Musical Emporium |
-| Main Menu | TipToes | Myuu |
-| Pause Menu | 10AM | Lud & Schlatts Musical Emporium |
+| Location   | Track                          | Artist                          |
+|------------|--------------------------------|---------------------------------|
+| Level 0    | 2AM                            | Lud & Schlatts Musical Emporium |
+| Level 1    | At The Fair                    | The Green Orbs                  |
+| Level 2    | Sunset Pier                    | Lud & Schlatts Musical Emporium |
+| Level 3    | Wagner - Ride of the Valkyries | Lud & Schlatts Musical Emporium |
+| Main Menu  | TipToes                        | Myuu                            |
+| Pause Menu | 10AM                           | Lud & Schlatts Musical Emporium |
 
 ### Sound Effects & Additional Assets
 
