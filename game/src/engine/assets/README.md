@@ -50,7 +50,7 @@ Every PNG must follow these rules:
 3. **Animations go in one image, frames side by side**, left to right in play order, all the same size, with **no gaps or borders** between them. Four 32×32 frames make one 128×32 PNG.
 4. **Grids** (for example a tile set) fill each row left to right, then the next row down. Every cell is one frame of the same size.
 5. **Draw characters facing right** (or consistently left). The game mirrors them when they turn around, so never draw a separate left-facing version.
-6. **Size:** export at **100%** and enter the PNG's actual frame dimensions. Standard world sprites default to `pixelScale` 2 with camera zoom 2. Level 0 instead uses native-size furniture/player art with zoom 4; its cars are fitted at 1.5x size. Both approaches keep art pixels on a whole logical screen grid. Keep source PNGs at native size and control placement through the level's sprite scale or fitted bounds. See [the supplied house sprites](../../../../docs/ART_ASSETS.md#level-0-supplied-sprites).
+6. **Size:** export at **100%** and enter the PNG's actual frame dimensions. Standard world sprites default to `pixelScale` 2 with camera zoom 2. Level 0 instead uses native-size furniture/player art with zoom 4; its cars are fitted at 1.5x size. Both approaches keep art pixels on a whole logical screen grid. Keep source PNGs at native size and control placement through the level's sprite scale or fitted bounds. See the [asset loader reference](../../../../docs/engine/assets.md).
 
 Where to find this in common programs:
 

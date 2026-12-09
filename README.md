@@ -2,7 +2,7 @@
 
 ## About
 
-Group project for CISC 320 Group 7 (2026 Fall).
+Group C++ project for CISC 320 Group 7 (2026 Fall).
 
 ## Credits
 
@@ -51,8 +51,7 @@ build/                Generated builds and captures; do not commit
 ```
 
 - [Build and run](BUILDING.md): Windows prerequisites, VS Code and CLion setup.
-- [Code guide](docs/CODE_GUIDE.md): where to edit each feature and how the game runs.
-- [House tutorial walkthrough, checkpoints and art handoff](docs/TUTORIAL.md)
-- [Level development](docs/LEVEL_AUTHORING.md): layout, dialogue, events and adding levels.
-- [Assets](docs/ART_ASSETS.md): fonts, images and runtime files.
+- [Developer documentation](docs/README.md): architecture, systems, APIs and tests.
+- [Level class](docs/gameplay/levels.md): lifecycle and extension hooks.
+- [Assets](docs/engine/assets.md) and [audio](docs/engine/audio.md): resource authoring.
 - [Code conventions](game/CONVENTIONS.md): naming and organization.
