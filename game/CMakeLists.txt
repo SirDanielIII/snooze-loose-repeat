@@ -64,6 +64,15 @@ add_subdirectory(src)
 if (GAME_PORTABLE_BUILD)
     # Include libstdc++, libgcc and winpthread in the executable.
     target_link_options(${PROJECT_NAME} PRIVATE -static)
+    # GCC 15's MinGW runtime archives can reference CRT helpers after the
+    # providing archive has already been searched. Request them up front.
+    if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU"
+        AND CMAKE_CXX_COMPILER_VERSION VERSION_GREATER_EQUAL "15"
+        AND CMAKE_SIZEOF_VOID_P EQUAL 8)
+        target_link_options(${PROJECT_NAME} PRIVATE
+            "LINKER:--undefined=__intrinsic_setjmpex"
+            "LINKER:--undefined=__ms_vsnprintf")
+    endif()
 endif()
 
 # Register window-free desktop self-tests when BUILD_TESTING is enabled.

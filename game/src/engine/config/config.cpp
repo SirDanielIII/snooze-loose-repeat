@@ -299,6 +299,47 @@ namespace rage {
         return saved;
     }
 
+    void ConfigStore::LoadStartupFiles(const std::filesystem::path &configPath,
+                                       const std::filesystem::path &settingsPath, bool smoke) {
+        // Do not treat an unreadable file, directory or dangling symlink as missing.
+        const auto missing = [](const std::filesystem::path &path) {
+            std::error_code error;
+            return std::filesystem::symlink_status(path, error).type() == std::filesystem::file_type::not_found;
+        };
+        if (missing(configPath)) {
+            // Match the shipped gameplay tuning, not the older generic GameConfig fallbacks.
+            values = GameConfig{};
+            values.groundAcceleration = 1000.0f;
+            values.counterStrafeAcceleration = 2000.0f;
+            values.jumpSpeed = 620.0f;
+            values.crouchJumpMultiplier = 1.5f;
+            values.crouchJumpStaminaCost = 50.0f;
+            // GameConfig defaults all developer debug flags to false.
+            if (!smoke) SaveFile(configPath, ConfigFile::Tuning);
+        } else {
+            LoadFile(configPath, ConfigFile::Tuning);
+        }
+        if (smoke) return;
+
+        if (missing(settingsPath)) {
+            // Match the shipped preferences for a fresh installation.
+            values.targetFps = 120;
+            values.masterVolume = 1.0f;
+            values.musicVolume = 1.0f;
+            SaveFile(settingsPath, ConfigFile::Settings);
+        } else {
+            LoadFile(settingsPath, ConfigFile::Settings, true);
+        }
+        const auto gamePath = settingsPath.parent_path() / "game.yaml";
+        if (missing(gamePath)) {
+            // Preserve legacy session/progress sections before creating the separate save.
+            LoadFile(settingsPath, ConfigFile::SaveData, true);
+            SaveFile(gamePath, ConfigFile::SaveData);
+        } else {
+            LoadFile(gamePath, ConfigFile::SaveData, true);
+        }
+    }
+
     std::filesystem::path ConfigStore::DefaultGamePath() {
 #if defined(PLATFORM_WEB)
         return "/game.yaml";

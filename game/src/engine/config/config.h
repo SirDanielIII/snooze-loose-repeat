@@ -126,6 +126,9 @@ namespace rage {
 
         bool LoadFile(const std::filesystem::path &path, ConfigFile kind, bool optional = false);
         bool SaveFile(const std::filesystem::path &path, ConfigFile kind);
+        // Normal startup seeds absent files; smoke tests only read tuning.
+        void LoadStartupFiles(const std::filesystem::path &configPath,
+                              const std::filesystem::path &settingsPath, bool smoke = false);
         static std::filesystem::path DefaultSettingsPath();
         static std::filesystem::path DefaultGamePath();
     private:

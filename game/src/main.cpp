@@ -546,15 +546,7 @@ int main(int argc, char **argv) {
 #endif
         if (settingsPath.empty()) settingsPath = rage::ConfigStore::DefaultSettingsPath();
         rage::ConfigStore config;
-        config.LoadFile(configPath, rage::ConfigFile::Tuning);
-        if (!smoke) {
-            config.LoadFile(settingsPath, rage::ConfigFile::Settings, true);
-            const auto gamePath = settingsPath.parent_path() / "game.yaml";
-            // Migrate the old session section once, before preferences are rewritten.
-            if (!std::filesystem::exists(gamePath))
-                config.LoadFile(settingsPath, rage::ConfigFile::SaveData, true);
-            else config.LoadFile(gamePath, rage::ConfigFile::SaveData, true);
-        }
+        config.LoadStartupFiles(configPath, settingsPath, smoke);
 #if defined(PLATFORM_WEB)
         // Desktop remains the verified build; browser persistence needs an IDBFS mount.
         if (smoke) {

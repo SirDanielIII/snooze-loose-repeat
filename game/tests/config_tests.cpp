@@ -161,10 +161,85 @@ void TestConfigFiles() {
     Check(!loaded.LoadFile(directory.path / "settings.yaml", ConfigFile::Settings) && Near(loaded.values.sfxVolume, 0.3f) &&
           loaded.values.masterVolume == GameConfig{}.masterVolume && loaded.values.musicVolume == GameConfig{}.musicVolume, "Volume validation did not preserve valid values");
 }
+void TestStartupConfigFiles() {
+    TestDirectory directory;
+    const auto tuning = directory.path / "config.yaml";
+    const auto settings = directory.path / "settings.yaml";
+    const auto save = directory.path / "game.yaml";
+    ConfigStore smoke;
+    smoke.LoadStartupFiles(tuning, settings, true);
+    Check(!std::filesystem::exists(tuning) && !std::filesystem::exists(settings) &&
+          !std::filesystem::exists(save), "Smoke test created runtime files");
+    ConfigStore fresh;
+    fresh.LoadStartupFiles(tuning, settings);
+    Check(std::filesystem::is_regular_file(tuning) && std::filesystem::is_regular_file(settings) &&
+          std::filesystem::is_regular_file(save), "Startup did not create all three files");
+    Check(fresh.diagnostics.empty() && fresh.values.version == "v1.1" &&
+          fresh.values.jumpSpeed == 620 && fresh.values.groundAcceleration == 1000 &&
+          fresh.values.counterStrafeAcceleration == 2000 && Near(fresh.values.crouchJumpMultiplier, 1.5f) &&
+          fresh.values.crouchJumpStaminaCost == 50 && fresh.values.targetFps == 120 &&
+          fresh.values.masterVolume == 1 && fresh.values.musicVolume == 1 && !fresh.values.gameStarted,
+          "Fresh startup did not use release defaults");
+    for (const auto &option : debugOptions)
+        Check(!(fresh.values.*option.tuning), "Fresh startup enabled a developer cheat");
+    ConfigStore reload;
+    reload.LoadStartupFiles(tuning, settings);
+    Check(reload.diagnostics.empty() && reload.values.jumpSpeed == fresh.values.jumpSpeed &&
+          reload.values.targetFps == fresh.values.targetFps, "Generated files did not reload");
+
+    const auto read = [](const auto &path) {
+        std::ifstream input(path, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(input)), {});
+    };
+    { std::ofstream f(tuning); f << "player:\n  jump_speed: 555\n"; }
+    { std::ofstream f(settings); f << "window:\n  target_fps: 90\n"; }
+    { std::ofstream f(save); f << "progress:\n  game_started: true\n  highest_unlocked_level: 2\n"; }
+    const auto tuningBefore = read(tuning), settingsBefore = read(settings), saveBefore = read(save);
+    ConfigStore existing;
+    existing.LoadStartupFiles(tuning, settings);
+    Check(existing.values.jumpSpeed == 555 && existing.values.targetFps == 90 &&
+          existing.values.gameStarted && existing.values.highestUnlockedLevel == 2 &&
+          read(tuning) == tuningBefore && read(settings) == settingsBefore && read(save) == saveBefore,
+          "Startup rewrote existing files or lost saved values");
+    std::filesystem::remove(settings);
+    ConfigStore missingSettings;
+    missingSettings.LoadStartupFiles(tuning, settings);
+    Check(missingSettings.values.targetFps == 120 && missingSettings.values.jumpSpeed == 555 &&
+          missingSettings.values.highestUnlockedLevel == 2 && read(save) == saveBefore,
+          "Missing preferences reset tuning or progress");
+    std::filesystem::remove(tuning);
+    ConfigStore missingTuning;
+    missingTuning.LoadStartupFiles(tuning, settings);
+    Check(missingTuning.values.jumpSpeed == 620 && missingTuning.values.highestUnlockedLevel == 2 &&
+          read(save) == saveBefore, "Missing tuning reset progress");
+    std::filesystem::remove(save);
+    { std::ofstream f(settings); f << "window:\n  target_fps: 75\nsession:\n  last_level: 2\n"
+                                    "progress:\n  game_started: true\n  highest_unlocked_level: 2\n"; }
+    const auto legacyBefore = read(settings);
+    ConfigStore migrated;
+    migrated.LoadStartupFiles(tuning, settings);
+    ConfigStore migratedReload;
+    Check(migratedReload.LoadFile(save, ConfigFile::SaveData) && migratedReload.values.gameStarted &&
+          migratedReload.values.lastLevel == 2 && migratedReload.values.highestUnlockedLevel == 2 &&
+          read(settings) == legacyBefore, "Legacy save migration lost progression or changed preferences");
+    { std::ofstream f(tuning); f << "invalid config\n"; }
+    const auto invalidBefore = read(tuning);
+    ConfigStore malformed;
+    malformed.LoadStartupFiles(tuning, settings);
+    Check(!malformed.diagnostics.empty() && read(tuning) == invalidBefore,
+          "Malformed existing tuning was overwritten");
+    std::filesystem::remove(tuning);
+    std::filesystem::create_directory(tuning);
+    ConfigStore blocked;
+    blocked.LoadStartupFiles(tuning, settings);
+    Check(std::filesystem::is_directory(tuning), "Startup replaced an existing directory");
+    std::cout << "PASS: startup configuration generation, preservation and migration\n";
+}
 }
 void TestConfigData() {
     TestConfig();
     TestTuningConfig();
     TestConfigFiles();
+    TestStartupConfigFiles();
 }
 }
