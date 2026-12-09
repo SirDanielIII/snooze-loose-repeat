@@ -17,7 +17,9 @@ namespace rage {
                 Button{"START GAME", {ActionKind::StartLevel, 0}, {84, 438, 540, 82}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 30, theme::menuPlay},
                 Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {84, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels, true},
                 Button{"SETTINGS", {ActionKind::OpenSettings}, {366, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 24, theme::menuDisplay},
+#if !defined(PLATFORM_WEB)
                 Button{"QUIT", {ActionKind::Quit}, {84, 630, 540, 60}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 22, theme::danger}
+#endif
             };
         }
         // A save exists: Continue replaces Start Game as the full-width
@@ -28,7 +30,9 @@ namespace rage {
             Button{"NEW GAME", {ActionKind::NewGame}, {84, 542, 189, 66}, theme::panel, ButtonStyle::Filled, false, 20, theme::danger},
             Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {273, 542, 351, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels},
             Button{"SETTINGS", {ActionKind::OpenSettings}, {84, 630, 540, 60}, theme::panel, ButtonStyle::Filled, false, 24, theme::menuDisplay},
+#if !defined(PLATFORM_WEB)
             Button{"QUIT", {ActionKind::Quit}, {84, 702, 540, 60}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 22, theme::danger}
+#endif
         };
     }
 

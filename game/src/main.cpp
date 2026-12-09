@@ -18,6 +18,14 @@
 
 #if defined(PLATFORM_WEB)
 #include <emscripten/emscripten.h>
+
+// Read DOM mouse coordinates rather than relying on GLFW's CSS/DPI scaling.
+EM_JS(int, ReadBrowserMouse, (float *x, float *y, int width, int height), {
+    const mouse = Module['rageReadMouse'](width, height);
+    HEAPF32[x >> 2] = mouse[0];
+    HEAPF32[y >> 2] = mouse[1];
+    return mouse[2];
+});
 #endif
 
 namespace rage {
@@ -505,13 +513,22 @@ namespace rage {
         owner = std::move(application);
         emscripten_set_main_loop_arg([](void *pointer) {
             auto &instance = *static_cast<std::unique_ptr<GameWindow> *>(pointer);
-            if (instance->game.WantsQuit() || WindowShouldClose()) {
+            // Raylib 6.0 WindowShouldClose() sleeps on web; the browser owns this loop.
+            if (instance->game.WantsQuit()) {
                 emscripten_cancel_main_loop();
                 if (instance->preferencesPending) instance->SavePreferences();
                 instance.reset();
                 return;
             }
-            instance->Frame(GetFrameTime(), CaptureInput(instance->MouseOnCanvas()));
+            Vector2 mouse{};
+            const int buttons = ReadBrowserMouse(&mouse.x, &mouse.y, canvasWidth, canvasHeight);
+            InputFrame input = CaptureInput(mouse);
+            static Vector2 previousMouse{-1.0f, -1.0f};
+            input.mouseMoved = mouse.x != previousMouse.x || mouse.y != previousMouse.y;
+            input.click = (buttons & 1) != 0;
+            input.mouseDown = (buttons & 2) != 0;
+            previousMouse = mouse;
+            instance->Frame(GetFrameTime(), input);
         }, &owner, 0, 0);
     }
 #endif

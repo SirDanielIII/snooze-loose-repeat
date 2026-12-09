@@ -8,7 +8,11 @@
   <style>
     html, body { margin: 0; width: 100%; height: 100%; background: #11111b; color: #ede8df; }
     body { display: flex; align-items: center; justify-content: center; font: 16px monospace; overflow: hidden; }
-    canvas { display: block; max-width: 100vw; max-height: 100vh; object-fit: contain; outline: none; }
+    /* Fit the fixed 16:9 framebuffer to the viewport, including iframe viewports.
+       Override inline dimensions set by the GLFW browser backend. */
+    canvas { display: block; flex: none; width: min(100vw, 177.7777778vh) !important;
+      height: min(100vh, 56.25vw) !important; border: 0; padding: 0;
+      outline: none; user-select: none; }
     #status { position: absolute; top: 12px; left: 12px; pointer-events: none; }
   </style>
 </head>
@@ -19,12 +23,56 @@
     var Module = (() => {
       const canvas = document.getElementById('canvas');
       const status = document.getElementById('status');
-      canvas.addEventListener('pointerdown', () => canvas.focus());
+      // Capture mouse events before GLFW can consume them. Keep coordinates in
+      // CSS pixels until the frame reads them, so resizing never offsets input.
+      let position = null;
+      let pressedAt = null;
+      let held = false;
+      const point = event => [event.clientX, event.clientY];
+      canvas.addEventListener('pointerdown', event => {
+        canvas.focus();
+        if (event.pointerType !== 'mouse' || event.button !== 0) return;
+        position = point(event);
+        pressedAt = position;
+        held = true;
+        // Continue slider drags even when the pointer leaves the canvas.
+        canvas.setPointerCapture(event.pointerId);
+      }, true);
+      window.addEventListener('pointermove', event => {
+        if (event.pointerType === 'mouse') position = point(event);
+      }, true);
+      window.addEventListener('pointerup', event => {
+        if (event.pointerType !== 'mouse' || event.button !== 0) return;
+        position = point(event);
+        held = false;
+      }, true);
+      function clearMouse() { position = null; pressedAt = null; held = false; }
+      window.addEventListener('blur', clearMouse);
+      window.addEventListener('pointercancel', clearMouse);
+      canvas.addEventListener('lostpointercapture', () => { held = false; });
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) clearMouse();
+      });
+      document.documentElement.addEventListener('pointerleave', () => {
+        if (!held) position = null;
+      });
+      function readMouse(width, height) {
+        const click = pressedAt;
+        pressedAt = null;
+        const p = click || position;
+        const rect = canvas.getBoundingClientRect();
+        if (!p || !rect.width || !rect.height) return [-1, -1, 0];
+        // Leave out-of-canvas coordinates unclamped for slider dragging.
+        return [(p[0] - rect.left) * width / rect.width,
+                (p[1] - rect.top) * height / rect.height,
+                (click ? 1 : 0) | (held ? 2 : 0)];
+      }
       canvas.addEventListener('keydown', event => {
         if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) event.preventDefault();
       });
       return {
         canvas: canvas,
+        'rageReadMouse': readMouse,
         setStatus: function(message) { status.textContent = message; status.hidden = !message; },
         monitorRunDependencies: function(left) {
           Module.setStatus(left ? 'Downloading game assets...' : 'Starting game...');

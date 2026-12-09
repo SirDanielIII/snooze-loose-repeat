@@ -14,10 +14,19 @@
 
 namespace rage {
     RaylibContext::RaylibContext(const GameConfig &config, bool hidden) {
+#if defined(PLATFORM_WEB)
+        // CSS alone controls the displayed size. Keep the WebGL buffer and game
+        // coordinate system fixed, regardless of browser size or device DPI.
+        SetConfigFlags(hidden ? FLAG_WINDOW_HIDDEN : 0);
+        InitWindow(canvasWidth, canvasHeight, "Snooze. Lose. Repeat");
+#else
         SetConfigFlags(FLAG_WINDOW_RESIZABLE | FLAG_WINDOW_HIGHDPI | (hidden ? FLAG_WINDOW_HIDDEN : 0));
         InitWindow(config.windowWidth, config.windowHeight, "Snooze. Lose. Repeat");
+#endif
         if (!IsWindowReady()) throw std::runtime_error("Raylib could not create a window");
+#if !defined(PLATFORM_WEB)
         SetWindowMinSize(640, 360);
+#endif
 #if defined(RAGE_DESKTOP_GLFW)
         // Native resize constraints affect dragging, while maximize/fullscreen use the desktop size.
         glfwSetWindowAspectRatio(glfwGetCurrentContext(), canvasWidth, canvasHeight);
@@ -27,7 +36,12 @@ namespace rage {
         PollInputEvents();
 #endif
         SetExitKey(KEY_NULL);
+#if defined(PLATFORM_WEB)
+        // requestAnimationFrame owns browser pacing; do not sleep inside EndDrawing().
+        SetTargetFPS(0);
+#else
         SetTargetFPS(hidden ? 0 : config.EffectiveTargetFps());
+#endif
         InitAudioDevice();
     }
 
@@ -142,11 +156,15 @@ namespace rage {
             Draw();
             return; // Do not forward loading-screen input to the menu.
         }
+#if !defined(PLATFORM_WEB)
         const int previousFps = config.values.EffectiveTargetFps();
+#endif
         const bool previousFullscreen = config.values.fullscreen;
         game.Update(delta, input);
         if (previousFullscreen != config.values.fullscreen) ApplyFullscreenPreference();
+#if !defined(PLATFORM_WEB)
         if (!smokeTest && previousFps != config.values.EffectiveTargetFps()) SetTargetFPS(config.values.EffectiveTargetFps());
+#endif
         // Audio: volumes, pause ducking, the screen's music, then the sounds requested this frame.
         audio.SetMasterGain(config.values.muted ? 0.0f : config.values.masterVolume);
         audio.SetVolumes(config.values.musicVolume, config.values.sfxVolume);
