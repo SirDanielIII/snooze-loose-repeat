@@ -17,7 +17,7 @@ namespace rage {
         // Progression: Continue loads the last played level; New Game
         // and Reset Progress open the shared reset confirmation first.
         ContinueGame, NewGame, ResetProgress, ConfirmNewGame, ConfirmReset, CancelDialog, ConfirmMainMenu,
-        ChooseMode, ConfirmRestartLevel
+        ChooseMode, ConfirmRestartLevel, OpenDebugSettings, TogglePostgameDebug
     };
 
     enum class ConfirmKind { NewGame, ResetProgress, MainMenu, RestartLevel };

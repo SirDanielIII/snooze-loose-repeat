@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -11,6 +13,7 @@ namespace rage {
     // Stable game.yaml values. Append new checkpoints to preserve existing saves.
     enum class TutorialCheckpoint { Bed, Refreshed, Bathroom, Kitchen, LivingRoom, Garage };
     enum class GameMode { Regular, Hardcore };
+    enum class DebugOption { Hitboxes, UnlockLevels, Invincible, InfiniteStamina, CheckpointShortcuts, Count };
 
     struct GameConfig {
         std::string version = "v1.1";
@@ -71,8 +74,41 @@ namespace rage {
         bool invincible = false;
         bool infiniteStamina = false; // Debug: keep stamina full and prevent exhaustion.
         bool checkpointShortcuts = false; // Debug number-key checkpoint jumps.
+        // Optional replay overrides belong to the completed save, not developer tuning.
+        std::array<std::optional<bool>, static_cast<std::size_t>(DebugOption::Count)> postgameDebug{};
+        bool DebugEnabled(DebugOption option) const;
+        bool TogglePostgameDebug(DebugOption option);
         int EffectiveTargetFps() const { return unlimitedFps ? 0 : targetFps; }
     };
+
+    struct DebugOptionInfo {
+        const char *key;
+        const char *label;
+        const char *description;
+        bool GameConfig::*tuning;
+    };
+
+    inline constexpr std::array<DebugOptionInfo, static_cast<std::size_t>(DebugOption::Count)> debugOptions{{
+        {"show_hitboxes", "SHOW HITBOXES", "Draw collision boxes and labels.", &GameConfig::showHitboxes},
+        {"unlock_all_levels", "UNLOCK ALL LEVELS", "Bypass level locks (already unlocked after completion).", &GameConfig::unlockAllLevels},
+        {"invincible", "INVINCIBILITY", "Prevent hazard and fall deaths.", &GameConfig::invincible},
+        {"infinite_stamina", "INFINITE STAMINA", "Keep stamina full and prevent exhaustion.", &GameConfig::infiniteStamina},
+        {"checkpoint_shortcuts", "CHECKPOINT SHORTCUTS", "Number keys jump to checkpoints; 1 restarts the level.", &GameConfig::checkpointShortcuts}
+    }};
+
+    inline bool GameConfig::DebugEnabled(DebugOption option) const {
+        const auto index = static_cast<std::size_t>(option);
+        if (index >= debugOptions.size()) return false;
+        const bool tuning = this->*debugOptions[index].tuning;
+        return gameCompleted ? postgameDebug[index].value_or(tuning) : tuning;
+    }
+
+    inline bool GameConfig::TogglePostgameDebug(DebugOption option) {
+        const auto index = static_cast<std::size_t>(option);
+        if (!gameCompleted || index >= debugOptions.size()) return false;
+        postgameDebug[index] = !DebugEnabled(option);
+        return true;
+    }
 
     // A deliberately small YAML subset: section maps with numbers, bools and named game modes.
     // Load overlays valid keys onto the current values; bad/missing keys keep their defaults.

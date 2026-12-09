@@ -76,6 +76,7 @@ namespace rage {
     void Game::Enter(ScreenId next) {
         if (next == ScreenId::Paused) soundRequests.push_back({"ui_pause"});
         screen = next;
+        debugSettingsOpen = false;
         confirmOpen = false;
         if (screen == ScreenId::MainMenu || screen == ScreenId::LevelSelect) {
             if (activeLevel && config.tutorialCheckpoint != TutorialCheckpoint::Bed) {
@@ -105,7 +106,7 @@ namespace rage {
                 break;
             case ScreenId::LevelSelect: items = LevelSelectItems(config);
                 break;
-            case ScreenId::Settings: items = SettingsMenuItems(config);
+            case ScreenId::Settings: items = debugSettingsOpen ? DebugSettingsMenuItems(config) : SettingsMenuItems(config);
                 break;
             case ScreenId::Paused: items = PauseMenuItems();
                 break;
@@ -178,7 +179,7 @@ namespace rage {
             return true;
         }
         if (input.back) {
-            if (screen == ScreenId::Settings) Enter(settingsReturn);
+            if (screen == ScreenId::Settings) Apply({ActionKind::Back});
             else if (screen == ScreenId::LevelSelect) Enter(ScreenId::MainMenu);
             else if (screen == ScreenId::ModeSelect) Enter(modeReturn);
             return true;
@@ -286,8 +287,28 @@ namespace rage {
             case ActionKind::OpenSettings: settingsReturn = screen;
                 Enter(ScreenId::Settings);
                 return;
-            case ActionKind::Back: Enter(screen == ScreenId::ModeSelect ? modeReturn : settingsReturn);
+            case ActionKind::Back:
+                if (screen == ScreenId::Settings && debugSettingsOpen) {
+                    debugSettingsOpen = false;
+                    BuildMenu();
+                } else Enter(screen == ScreenId::ModeSelect ? modeReturn : settingsReturn);
                 return;
+            case ActionKind::OpenDebugSettings:
+                if (screen == ScreenId::Settings && config.gameCompleted) {
+                    debugSettingsOpen = true;
+                    BuildMenu();
+                }
+                return;
+            case ActionKind::TogglePostgameDebug: {
+                if (screen != ScreenId::Settings || !debugSettingsOpen) return;
+                const auto option = static_cast<DebugOption>(action.value);
+                if (config.TogglePostgameDebug(option)) {
+                    soundRequests.push_back({config.DebugEnabled(option) ? "ui_enable" : "ui_disable"});
+                    saveDirty = true;
+                    BuildMenu(true);
+                }
+                return;
+            }
             case ActionKind::MainMenu:
                 if (screen == ScreenId::Paused && activeLevel) OpenConfirm(ConfirmKind::MainMenu);
                 else Enter(ScreenId::MainMenu);
@@ -450,7 +471,9 @@ namespace rage {
                 break;
             case ScreenId::MainMenu: DrawMainMenu(resources, config);
                 break;
-            case ScreenId::Settings: DrawSettingsMenu(resources, config);
+            case ScreenId::Settings:
+                if (debugSettingsOpen) DrawDebugSettingsMenu(resources, config);
+                else DrawSettingsMenu(resources, config);
                 break;
             case ScreenId::LevelSelect: DrawLevelSelect(resources, menu.Selected(), config);
                 break;

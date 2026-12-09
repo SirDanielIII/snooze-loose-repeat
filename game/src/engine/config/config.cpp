@@ -120,7 +120,7 @@ namespace rage {
             const std::string value = Trim(line.substr(colon + 1));
             if (indent == 0) {
                 section = key;
-                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "lives" && key != "dialogue" && key != "session" && key != "progress" && key != "debug" && key != "game")) {
+                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "lives" && key != "dialogue" && key != "session" && key != "progress" && key != "postgame_debug" && key != "debug" && key != "game")) {
                     section.clear();
                     reject();
                 }
@@ -129,9 +129,9 @@ namespace rage {
             const std::string fullKey = section + "." + key;
             // Old settings files included gameplay values. They must not mask tuning edits.
             const auto kind = preferencesOnly ? ConfigFile::Settings : fileKind;
-            if (kind == ConfigFile::Settings && (section == "game" || section == "player" || section == "dialogue" || section == "lives" || section == "debug" || section == "session" || section == "progress")) continue;
+            if (kind == ConfigFile::Settings && (section == "game" || section == "player" || section == "dialogue" || section == "lives" || section == "debug" || section == "session" || section == "progress" || section == "postgame_debug")) continue;
             if (kind == ConfigFile::Tuning && section != "player" && section != "lives" && section != "debug" && section != "game" && section != "dialogue") continue;
-            if (kind == ConfigFile::SaveData && section != "session" && section != "progress") continue;
+            if (kind == ConfigFile::SaveData && section != "session" && section != "progress" && section != "postgame_debug") continue;
             if (section.empty() || !seen.insert(fullKey).second) {
                 reject();
                 continue;
@@ -157,6 +157,15 @@ namespace rage {
             else if (fullKey == "debug.invincible") accepted = Boolean(value, values.invincible);
             else if (fullKey == "debug.infinite_stamina") accepted = Boolean(value, values.infiniteStamina);
             else if (fullKey == "debug.checkpoint_shortcuts") accepted = Boolean(value, values.checkpointShortcuts);
+            else if (section == "postgame_debug") {
+                for (std::size_t i = 0; i < debugOptions.size(); ++i) {
+                    if (key != debugOptions[i].key) continue;
+                    bool enabled = false;
+                    accepted = Boolean(value, enabled);
+                    if (accepted) values.postgameDebug[i] = enabled;
+                    break;
+                }
+            }
             else if (fullKey == "progress.tutorial_checkpoint") {
                 int checkpoint = 0;
                 accepted = Number(value, checkpoint) && checkpoint >= 0 &&
@@ -260,6 +269,13 @@ namespace rage {
             entry("game_completed", values.gameCompleted ? "true" : "false", "Whether the final level has been completed; enables infinite-life replays.");
             entry("game_mode", values.gameMode == GameMode::Hardcore ? "hardcore" : "regular", "Selected difficulty: regular or hardcore.");
             entry("lives_lost", std::max(0, values.livesLost), "Number of lives spent on finite-life levels during the current run.");
+            if (values.gameCompleted && std::ranges::any_of(values.postgameDebug, [](const auto &v) { return v.has_value(); })) {
+                file << "postgame_debug:\n";
+                for (std::size_t i = 0; i < debugOptions.size(); ++i) {
+                    if (const auto &enabled = values.postgameDebug[i]; enabled.has_value())
+                        entry(debugOptions[i].key, *enabled ? "true" : "false", "Replay override, available after game completion.");
+                }
+            }
         }
         file.flush();
         if (!file) {

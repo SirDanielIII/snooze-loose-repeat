@@ -138,9 +138,9 @@ namespace rage {
     }
 
     void Level::Update(float dt, const InputFrame &input, const GameConfig &config) {
-        invincible = config.invincible;
+        invincible = config.DebugEnabled(DebugOption::Invincible);
         if (!std::isfinite(dt) || dt < 0) return;
-        if (config.checkpointShortcuts && input.checkpointShortcut > 0 &&
+        if (config.DebugEnabled(DebugOption::CheckpointShortcuts) && input.checkpointShortcut > 0 &&
             DebugJumpToCheckpoint(input.checkpointShortcut)) {
             RefreshColliders();
             UpdateCamera();
@@ -741,7 +741,7 @@ namespace rage {
             queue.Flush();
             DrawWorldOverlay(resources);
         } // Restore the native viewport before ending world clipping.
-        if (config.showHitboxes) {
+        if (config.DebugEnabled(DebugOption::Hitboxes)) {
             collisions.DrawDebug(resources, camera, worldViewport);
             scriptCollisions.DrawDebug(resources, camera, worldViewport);
         }
