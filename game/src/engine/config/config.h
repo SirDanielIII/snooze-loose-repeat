@@ -70,7 +70,7 @@ namespace rage {
         // Debug override (config.yaml, `debug.unlock_all_levels`).
         // Allows selecting every level; gameplay progression is saved normally.
         bool unlockAllLevels = false;
-        // Debug (config.yaml, `debug.invincible`): hazards and falls can't kill the player.
+        // Debug (config.yaml, `debug.invincible`): hazards cannot kill the player, but void falls remain lethal.
         bool invincible = false;
         bool infiniteStamina = false; // Debug: keep stamina full and prevent exhaustion.
         bool checkpointShortcuts = false; // Debug number-key checkpoint jumps.
@@ -91,7 +91,7 @@ namespace rage {
     inline constexpr std::array<DebugOptionInfo, static_cast<std::size_t>(DebugOption::Count)> debugOptions{{
         {"show_hitboxes", "SHOW HITBOXES", "Draw collision boxes and labels.", &GameConfig::showHitboxes},
         {"unlock_all_levels", "UNLOCK ALL LEVELS", "Bypass level locks (already unlocked after completion).", &GameConfig::unlockAllLevels},
-        {"invincible", "INVINCIBILITY", "Prevent hazard and fall deaths.", &GameConfig::invincible},
+        {"invincible", "INVINCIBILITY", "Prevent hazard deaths; falling into the void is still fatal.", &GameConfig::invincible},
         {"infinite_stamina", "INFINITE STAMINA", "Keep stamina full and prevent exhaustion.", &GameConfig::infiniteStamina},
         {"checkpoint_shortcuts", "CHECKPOINT SHORTCUTS", "Number keys jump to checkpoints; 1 restarts the level.", &GameConfig::checkpointShortcuts}
     }};

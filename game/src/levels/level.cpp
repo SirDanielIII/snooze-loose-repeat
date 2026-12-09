@@ -11,9 +11,16 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <string_view>
 #include <utility>
 
 namespace rage {
+    namespace {
+        bool IsVoidDeath(std::string_view source) {
+            return source == "world-fall" || source == "sky-fall";
+        }
+    }
+
     std::string RandomDialogue(const std::vector<std::string> &options) {
         if (options.empty()) return {};
         return options[GetRandomValue(0, static_cast<int>(options.size()) - 1)];
@@ -404,7 +411,7 @@ namespace rage {
                 NotifyObject(*object, objectEvents::triggerEntered);
                 OnTrigger(*object);
             }
-            if (contact.type == CollisionType::Hazard && !invincible) {
+            if (contact.type == CollisionType::Hazard && (!invincible || IsVoidDeath(contact.objectId))) {
                 player.RecordDamageSource(contact.objectId);
                 events.Notify({objectEvents::hazardHit, ObjectNotificationId(contact.objectId),
                                DialogueRevealMethod::None, contact.objectId});
@@ -434,7 +441,7 @@ namespace rage {
     }
 
     void Level::Die(std::string source, Vector2 impulse) {
-        if (IsDying() || invincible) return;
+        if (IsDying() || (invincible && !IsVoidDeath(source))) return;
         player.RecordDamageSource(std::move(source));
         player.Kill();
         BeginDeath(impulse);

@@ -213,6 +213,25 @@ void TestIntegration() {
     CollisionLevel falling(definition); falling.Reset(config);
     for (int i = 0; i < 120 && falling.GetPlayer().LastDamageSource().empty(); ++i) falling.Update(1.0f / 60, {}, config);
     Check(falling.GetPlayer().LastDamageSource() == "world-fall", "Bottom boundary clamped instead of triggering a kill zone");
+    // Invincibility protects against ordinary hazards, not the world-bottom kill zone.
+    for (const bool replayOverride : {false, true}) {
+        GameConfig immune;
+        immune.invincible = !replayOverride;
+        immune.gameCompleted = replayOverride;
+        if (replayOverride) immune.TogglePostgameDebug(DebugOption::Invincible);
+        auto lethalDefinition = definition;
+        lethalDefinition.objects = {{.id = "ordinary-hazard", .collision = CollisionType::Hazard,
+            .position = {100, 590}, .size = {100, 100}, .lethal = true}};
+        CollisionLevel immuneLevel(lethalDefinition);
+        immuneLevel.Reset(immune);
+        immuneLevel.Update(0, {}, immune);
+        Check(!immuneLevel.IsDying() && !immuneLevel.GetPlayer().IsDead(),
+              "Invincibility did not protect against an ordinary hazard");
+        for (int i = 0; i < 120 && !immuneLevel.IsDying(); ++i)
+            immuneLevel.Update(1.0f / 60, {}, immune);
+        Check(immuneLevel.IsDying() && immuneLevel.GetPlayer().LastDamageSource() == "world-fall",
+              "Invincibility blocked the world-bottom kill zone");
+    }
     for (const int fps : {30, 60, 144, 240}) {
         auto groundedDefinition = definition;
         groundedDefinition.objects = {SolidPlatform("floor", {0, 650, 1500, 20})};

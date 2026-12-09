@@ -44,6 +44,21 @@ void TestTrafficCorners() {
     }
 }
 
+void TestInvincibleSkyFall() {
+    for (const bool replayOverride : {false, true}) {
+        GameConfig config;
+        config.invincible = !replayOverride;
+        config.gameCompleted = replayOverride;
+        if (replayOverride) config.TogglePostgameDebug(DebugOption::Invincible);
+        auto level = CreateLevel(LevelId::Level1, config);
+        auto& player = const_cast<Player&>(level->GetPlayer());
+        player.Reset({4000, 1565}, config);
+        level->Update(1.0f / 60, {}, config);
+        Check(level->IsDying() && player.LastDamageSource() == "sky-fall",
+              "Invincibility blocked Level 1's sky-fall death");
+    }
+}
+
 void TestHouseHazards(float dt) {
     GameConfig config;
     config.invincible = true;
@@ -719,6 +734,7 @@ void TestHouseTrapTiming(float dt) {
 
 void TestGameplayRegressions() {
     TestTrafficCorners();
+    TestInvincibleSkyFall();
     TestPauseRestarts();
     TestCheckpointDuringScripts();
     TestDebugCheckpointShortcuts();

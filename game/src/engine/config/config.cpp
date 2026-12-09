@@ -254,7 +254,7 @@ namespace rage {
             file << "debug:\n";
             entry("show_hitboxes", values.showHitboxes ? "true" : "false", "Draw collision boxes and debug labels during gameplay.");
             entry("unlock_all_levels", values.unlockAllLevels ? "true" : "false", "Allow selecting every level; entering and completing levels still saves progression.");
-            entry("invincible", values.invincible ? "true" : "false", "Prevent hazard and fall deaths without disabling progression tracking.");
+            entry("invincible", values.invincible ? "true" : "false", "Prevent hazard deaths, except void falls, without disabling progression tracking.");
             entry("infinite_stamina", values.infiniteStamina ? "true" : "false", "Keep stamina full and prevent exhaustion from jumping, crouching and climbing.");
             entry("checkpoint_shortcuts", values.checkpointShortcuts ? "true" : "false", "Enable number-key checkpoint jumps while playing; 1 restarts the level.");
         }
