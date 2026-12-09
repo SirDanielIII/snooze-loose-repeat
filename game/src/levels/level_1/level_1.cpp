@@ -18,7 +18,12 @@ namespace rage {
         constexpr float floorY = 1480.0f;
         constexpr Rectangle campusSidewalk{6880, floorY, 670, 120};
         constexpr float campusEdgeWidth = 80.0f;
-        constexpr float campusEdgeWait = 5.0f;
+        constexpr float campusEdgeHeight = 180.0f;
+        constexpr float campusEdgeWait = 2.0f;
+        constexpr float chickenRamSpeed = 1450.0f;
+        constexpr float campusChickenRamSpeed = 1650.0f;
+        constexpr float campusChickenSize = 48.0f;
+        constexpr float campusChickenExitDistance = 1800.0f;
         constexpr float collisionGraceSeconds = 0.35f;
         constexpr float roadStart = 580.0f;
         constexpr float roadChickenRetreatDistance = 480.0f;
@@ -965,6 +970,7 @@ namespace rage {
 
         // Several hazards share a DeathKind, so check their actual source IDs first.
         const bool fellIntoVoid = source == "sky-fall" || source == "world-fall";
+        if (StaminaDeath()) { SayStaminaDeathDialogue(); return; }
         if (source.starts_with("pole-bird-") || (fellIntoVoid && poleFall != PoleFall::None)) {
             if (poleFall == PoleFall::BirdSpring) {
                 line = RandomDialogue({
@@ -985,8 +991,6 @@ namespace rage {
                     "All that climbing just to get sent back down by a bird."
                 });
             }
-        } else if (GetPlayer().Exhausted()) {
-            line = RandomStaminaDeathDialogue();
         } else if (source.starts_with("star-")) {
             line = RandomDialogue({
                 "Did you remember to make a wish?",
@@ -1667,33 +1671,45 @@ namespace rage {
         const auto player = GetPlayer().Bounds();
         if (slideFinished) {
             // The left edge of the campus platform overlooks the void. Count only
-            // consecutive grounded time in this strip, not time spent elsewhere.
+            // consecutive time inside this strip, including jumps above the sidewalk.
             const auto sidewalk = Objects().Get("campus-sidewalk")->CollisionBounds();
             if (!campusChickenAttack && !IsDying()) {
                 const float centre = player.x + player.width / 2;
-                const bool atEdge = GetPlayer().Grounded() &&
-                    std::abs(player.y + player.height - sidewalk.y) < 1.0f &&
+                const float feet = player.y + player.height;
+                const bool atEdge = feet >= sidewalk.y - campusEdgeHeight && feet <= sidewalk.y + 1.0f &&
                     centre >= sidewalk.x - player.width / 2 && centre <= sidewalk.x + campusEdgeWidth;
                 campusEdgeSeconds = atEdge ? campusEdgeSeconds + dt : 0.0f;
                 if (campusEdgeSeconds + 0.0001f >= campusEdgeWait) {
                     campusChickenAttack = chickenRamming = true;
                     const float halfView = worldViewport.width / (2 * Camera().zoom);
                     chickenRam = {std::max(Camera().target.x + halfView, player.x + player.width) + 80,
-                                  player.y + player.height / 2 - 26, 64, 52};
+                                  player.y + player.height / 2 - campusChickenSize / 2,
+                                  campusChickenSize, campusChickenSize};
                     RequestSound("chicken_scream");
+                    // Register the actual spawn box before moving so the next frame sweeps
+                    // from the same position as the visible sprite.
+                    ScriptContact("chicken-campus", chickenRam, CollisionType::Trigger, true, true);
+                    return;
                 }
             }
             if (!campusChickenAttack || !chickenRamming) return;
-            chickenRam.x -= 1450 * dt;
-            if (!IsDying() && !campusChickenPushed)
+            // Fly left at a constant speed, matching the player's live vertical
+            // centre until impact. Once past the player, keep the last flight height.
+            const bool approaching = chickenRam.x + chickenRam.width >= player.x;
+            chickenRam.x -= campusChickenRamSpeed * dt;
+            if (approaching && !IsDying() && !campusChickenPushed)
                 chickenRam.y = player.y + player.height / 2 - chickenRam.height / 2;
-            if (ScriptContact("chicken-campus", chickenRam, CollisionType::Trigger) &&
+            if (ScriptContact("chicken-campus", chickenRam, CollisionType::Trigger, true, true) &&
                 !IsInvincible() && !campusChickenPushed) {
                 // Keep the player alive until they actually fall into the void.
                 campusChickenPushed = true;
                 MutablePlayer().ApplyKnockback({-900.0f, -80.0f});
             }
-            if (chickenRam.x + chickenRam.width < sidewalk.x - 500) chickenRamming = false;
+            // Continue left through the knockback and death animation. Do not
+            // despawn until well beyond the campus and outside the current view.
+            const float leftEdge = Camera().target.x - worldViewport.width / (2 * Camera().zoom);
+            if (chickenRam.x + chickenRam.width < std::min(sidewalk.x - campusChickenExitDistance, leftEdge - 256.0f))
+                chickenRamming = false;
             return;
         }
         if (!IsDying()) {
@@ -1709,9 +1725,9 @@ namespace rage {
             }
         }
         if (!chickenRamming) return;
-        chickenRam.x += 1450 * dt;
+        chickenRam.x += chickenRamSpeed * dt;
         if (!IsDying()) chickenRam.y = player.y + player.height / 2 - chickenRam.height / 2;
-        if (ScriptContact("chicken-return", chickenRam)) Die("chicken-return", {1450, -360});
+        if (ScriptContact("chicken-return", chickenRam)) Die("chicken-return", {chickenRamSpeed, -360});
         if (chickenRam.x > tunnelEndX + 500) chickenRamming = false;
     }
 
@@ -1900,8 +1916,17 @@ namespace rage {
                 if (const auto* sprite = resources.Assets().Find("chicken", "")) {
                     // Native 16px art must fill the ground-aligned box instead of floating at its centre.
                     const float seconds = chickenAnimationStartedAt < 0 ? 0 : ElapsedSeconds() - chickenAnimationStartedAt;
-                    queue.SubmitFitted(resources.Assets(), *sprite, FrameAt(*sprite, seconds),
-                                       object->Bounds(), chickenRamming && !campusChickenAttack ? Facing::Right : Facing::Left, Camera().zoom);
+                    if (chickenRamming && campusChickenAttack) {
+                        // Use the same square as the swept sensor; the scenery object's
+                        // original 50x40 bounds are not the attacking sprite's dimensions.
+                        const Vector2 centre{chickenRam.x + chickenRam.width / 2, chickenRam.y + chickenRam.height / 2};
+                        queue.Submit(sprite->layer, [&resources, sprite, centre, frame = FrameAt(*sprite, seconds)] {
+                            resources.Assets().Draw(*sprite, frame, centre, Facing::Left, {}, campusChickenSize / 16.0f);
+                        });
+                    } else {
+                        queue.SubmitFitted(resources.Assets(), *sprite, FrameAt(*sprite, seconds),
+                                           object->Bounds(), chickenRamming && !campusChickenAttack ? Facing::Right : Facing::Left, Camera().zoom);
+                    }
                     continue;
                 }
             }

@@ -4,6 +4,9 @@
 #include <utility>
 
 namespace rage {
+    namespace {
+        constexpr float introBanterDelay = 10.0f;
+    }
 
     const LevelDefinition &Level2Definition() {
         static const LevelDefinition definition{
@@ -15,7 +18,7 @@ namespace rage {
                 .speedMultiplier = 1.0f,
                 .startDelay = 0.0f,
                 .fontSize = 24.0f,
-                .effects = {.holdSeconds = 2.0f}
+                .effects = {.holdSeconds = 4.0f}
             },
             .accent = {177, 143, 210, 255},
             .backdrop = ArtId::Level2,
@@ -129,13 +132,14 @@ namespace rage {
 
     void Level2::OnReset() {
         for (auto& bird : birds) bird.Reset();
-        banterSeconds = 8.0f;
+        banterSeconds = introBanterDelay;
         remainingBanter.clear();
         lastBanter.clear();
     }
 
     void Level2::OnPlayerDeath() {
         const auto& source = GetPlayer().LastDamageSource();
+        if (StaminaDeath()) { SayStaminaDeathDialogue(); return; }
         const auto line = source == "punishment-anvil" ? RandomDialogue({
             "That was a rather heavy bird dropping.",
             "The geese have called in an air strike.",
@@ -143,7 +147,7 @@ namespace rage {
             "I warned you about the overhead luggage.",
             "That goose delivery was a little too punctual.",
             "Even the sky is telling you to keep moving."
-        }) : GetPlayer().Exhausted() ? RandomStaminaDeathDialogue() : RandomDialogue({
+        }) : RandomDialogue({
             "Well, that flight did not go as planned.",
             "Goose eggs for that attempt.",
             "Looks like your wings need work.",
@@ -156,7 +160,7 @@ namespace rage {
     void Level2::OnRespawn() {
         Level::OnRespawn();
         Say(Definition().intro, DialoguePolicy::Interrupt);
-        banterSeconds = 8.0f;
+        banterSeconds = introBanterDelay;
     }
 
     void Level2::UpdateBanter(float dt) {
@@ -250,6 +254,46 @@ namespace rage {
     }
 
     void Level2::SubmitSprites(RenderQueue& queue, const Resources& resources) const {
+        // Put the ladder beneath the left end of the first awning, with its rails
+        // touching the platform and street. Draw it before the platform sprites.
+        // Each art pixel is a 2x2 world-unit rectangle; no texture or collision object.
+        const auto* platform = Objects().Get("awning-1");
+        const auto* floor = Objects().Get("floor");
+        if (platform && floor) {
+            const Rectangle top = platform->Bounds();
+            const Rectangle ground = floor->Bounds();
+            const Vector2 origin{top.x + 8, top.y};
+            const int rows = static_cast<int>((ground.y - top.y) / 2.0f);
+            if (rows >= 8) queue.Submit(Layer::Middle, [origin, rows] {
+                // Muted warm greys keep the ladder legible without harsh black
+                // outlines or bright silver highlights against the building.
+                constexpr Color outline{104, 96, 99, 255};
+                constexpr Color highlight{183, 174, 166, 255};
+                constexpr Color metal{155, 146, 142, 255};
+                constexpr Color shadow{130, 121, 121, 255};
+                constexpr Color bracket{118, 106, 107, 255};
+                const auto pixelRect = [origin](int x, int y, int w, int h, Color color) {
+                    DrawRectangleRec({origin.x + 2.0f * x, origin.y + 2.0f * y,
+                                      2.0f * w, 2.0f * h}, color);
+                };
+                for (int x : {1, 14}) {
+                    pixelRect(x, 0, 4, rows, outline);
+                    pixelRect(x + 1, 1, 1, rows - 2, highlight);
+                    pixelRect(x + 2, 1, 1, rows - 2, shadow);
+                }
+                for (int y = 4; y <= rows - 8; y += 7) {
+                    pixelRect(5, y, 9, 4, outline);
+                    pixelRect(5, y + 1, 9, 1, highlight);
+                    pixelRect(5, y + 2, 9, 1, metal);
+                }
+                for (int y : {3, rows / 2, rows - 5}) {
+                    for (int x : {0, 13}) {
+                        pixelRect(x, y, 6, 3, bracket);
+                        pixelRect(x + 2, y + 1, 1, 1, highlight);
+                    }
+                }
+            });
+        }
         Level::SubmitSprites(queue, resources);
         for (const auto& bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
     }

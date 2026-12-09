@@ -66,6 +66,7 @@ namespace rage {
 
     void Level::Reset(const GameConfig &config) {
         preferredTextSpeed = config.charactersPerSecond;
+        staminaDeathThreshold = PlayerTuning(config).lowStaminaThreshold;
         player.Reset(definition.spawn, PlayerTuning(config));
         Restart();
     }
@@ -212,6 +213,7 @@ namespace rage {
         }
         InputFrame playerInput = PlayerControls(input);
         const auto playerConfig = PlayerTuning(config);
+        staminaDeathThreshold = playerConfig.lowStaminaThreshold;
         playerInput.climb = playerInput.climb && CanClimb();
         // Objects and actors advance on the same clock, including long frames.
         scriptPlayerFrom = player.Bounds();
@@ -273,7 +275,7 @@ namespace rage {
     void Level::UpdatePunishment(float dt, const InputFrame &input) {
         const bool activeInput = input.move != 0 || input.jump || input.duck || input.climb || input.interact || input.face != 0;
         inactivitySeconds = activeInput || !TrackIdle() || invincible ? 0 : inactivitySeconds + dt;
-        if (inactivitySeconds >= 30) {
+        if (inactivitySeconds + 0.0001f >= 20.0f) {
             DropPunishmentAnvil();
             inactivitySeconds = 0;
         }
@@ -510,6 +512,17 @@ namespace rage {
                               [&resources, accent](Rectangle bounds, bool) {
                                   art::Platform(resources, bounds, accent);
                               });
+    }
+
+    bool Level::StaminaDeath() const {
+        // The red stamina zone also slows movement before full exhaustion.
+        return player.LastDamageSource() != "punishment-anvil" &&
+            (player.Exhausted() || player.StaminaPercent() < staminaDeathThreshold);
+    }
+
+    void Level::SayStaminaDeathDialogue() {
+        // Death animations last only two seconds; don't truncate the punchline.
+        Say({.text = RandomStaminaDeathDialogue(), .speedMultiplier = 0}, DialoguePolicy::Interrupt);
     }
 
     bool Level::ApplyDialogueSpeed() {
