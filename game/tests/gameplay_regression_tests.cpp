@@ -44,6 +44,48 @@ void TestTrafficCorners() {
     }
 }
 
+void TestRoadSpringLaunch(float dt) {
+    for (const InputFrame held : {InputFrame{}, InputFrame{.jump = true, .climb = true},
+                                  InputFrame{.move = -1, .jump = true, .duck = true}}) {
+        GameConfig config;
+        config.invincible = true; // Ignore unrelated hazards, not the void.
+        auto level = CreateLevel(LevelId::Level1, config);
+        config.checkpointShortcuts = true;
+        level->Update(0, {.checkpointShortcut = 2}, config);
+        Check(test::Near(level->RespawnPoint().x, 2700), "Could not reach the post-cinematic spring checkpoint");
+        const auto spring = level->Objects().Get("road-edge-spring")->Bounds();
+        auto& player = const_cast<Player&>(level->GetPlayer());
+        player.Reset({spring.x + 5, spring.y + spring.height - player.StandingBounds().height}, config);
+        level->TakeSoundRequests();
+        int bounces = 0;
+        bool sawSpring = false;
+        float elapsed = 0;
+        while (elapsed < 0.32f) {
+            level->Update(dt, held, config);
+            elapsed += dt;
+            sawSpring |= level->Objects().Get("spring-floor")->IsVisible();
+            for (const auto& sound : level->TakeSoundRequests())
+                if (sound.id == "spring") ++bounces;
+        }
+        Check(bounces == 1 && player.Position().x > spring.x + spring.width + 70,
+              "Held input prevented the spring from throwing the player beyond the road");
+        Check(test::Near(player.Velocity().x, 760.0f), "Player input cancelled the spring's launch momentum");
+        Check(sawSpring, "Spring art never appeared during the launch");
+        Check(!level->Objects().Get("spring-floor")->IsVisible(), "Spring art lingered after its quick recoil");
+        const auto art = level->Objects().Get("spring-floor")->Bounds();
+        Check(test::Near(art.y + art.height, spring.y + spring.height), "Spring art is not anchored at road height");
+        while (elapsed < 1.2f && !level->IsDying()) {
+            level->Update(dt, held, config);
+            elapsed += dt;
+        }
+        Check(level->IsDying(), "Held jump allowed the player to escape the spring's void fall");
+        level->RestartCheckpoint();
+        Check(!level->Objects().Get("spring-floor")->IsVisible(), "Spring art survived a checkpoint restart");
+        level->Update(0.1f, {.move = -1}, config);
+        Check(player.Velocity().x < 0, "Spring input lock survived a checkpoint restart");
+    }
+}
+
 void TestInvincibleSkyFall() {
     for (const bool replayOverride : {false, true}) {
         GameConfig config;
@@ -834,6 +876,7 @@ void TestGameplayRegressions() {
         TestAnvilCheckpoint(dt);
         TestAnvilWalkAndBait(dt);
         TestCampusChicken(dt);
+        TestRoadSpringLaunch(dt);
         TestLevel2Intro(dt);
         TestIdlePunishment(dt);
         TestAboveRainbow(dt);

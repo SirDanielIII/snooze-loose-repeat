@@ -40,11 +40,14 @@ namespace rage {
                                          tunnelEndX - tunnelEntranceX, railHeight + 120};
         constexpr char roadSpringId[] = "road-edge-spring";
         constexpr float roadSpringWidth = 124.8f;
-        constexpr float roadSpringDuration = 0.48f;
-        constexpr float roadSpringLift = 36.0f;
-        constexpr float roadPlateDepth = 7.0f;
+        constexpr float roadSpringDuration = 0.26f;
+        constexpr float roadSpringPeakTime = 0.055f; // Fast release, then elastic recoil.
+        // Preserve the original launch velocity until the player clears the road.
+        constexpr float roadSpringControlLock = 0.48f;
+        constexpr float roadSpringLift = 64.0f; // Clear the foreground fence at full extension.
+        constexpr float roadPlateDepth = 8.0f;
         constexpr Rectangle roadSpringArt{tunnelEndX - roadSpringWidth, floorY - roadSpringLift,
-                                           roadSpringWidth, roadSpringLift + roadPlateDepth};
+                                           roadSpringWidth, roadSpringLift};
         constexpr float blastDuration = 1.05f;
         constexpr float crashClimaxSeconds = 2.25f; // Impact in car_crash.mp3, after the braking intro.
         constexpr float wreckFlightSeconds = 1.25f;
@@ -731,21 +734,57 @@ namespace rage {
         }
 
         void DrawRoadSpring(Rectangle b, float remaining) {
-            // A quick extension followed by two progressively smaller rebounds.
-            const float lift = roadSpringLift * remaining * remaining * std::abs(std::sin(3 * PI * (1 - remaining)));
-            const float center = b.x + b.width / 2;
-            const float base = b.y + b.height;
-            DrawRectangleRec({b.x, base - roadPlateDepth, b.width, roadPlateDepth}, {34, 38, 47, 255});
-            Vector2 coil{center, base};
-            for (int i = 1; i <= 6; ++i) {
-                const float offset = i == 6 ? 0.0f : (i % 2 ? -9.0f : 9.0f);
-                const Vector2 next{center + offset, base - lift * i / 6};
-                DrawLineEx(coil, next, 3, {218, 192, 115, 255});
-                coil = next;
+            // Snap the silhouette and the coils to the same 2px grid as the street sprites.
+            // Snap upward with an eased release, then recoil into the ground in one motion.
+            if (remaining <= 0.0f || remaining >= 1.0f) return;
+            const float age = roadSpringDuration * (1.0f - remaining);
+            const float rise = std::clamp(age / roadSpringPeakTime, 0.0f, 1.0f);
+            const float recoil = std::clamp((age - roadSpringPeakTime) /
+                (roadSpringDuration - roadSpringPeakTime), 0.0f, 1.0f);
+            const float extension = (1.0f - std::pow(1.0f - rise, 3.0f)) *
+                (1.0f - recoil * recoil * (3.0f - 2.0f * recoil));
+            const float lift = 2.0f * std::round(roadSpringLift * extension / 2.0f);
+            if (lift <= 0.0f) return;
+            // The road surface is the fixed anchor; no pixels extend below it.
+            const float bottom = b.y + b.height;
+            const float base = bottom - std::min(roadPlateDepth, lift);
+            const float top = bottom - lift;
+            const float width = 2.0f * std::floor(b.width / 2.0f);
+            const float x = b.x + (b.width - width) / 2.0f;
+            const Color outline{61, 54, 56, 255};
+            const Color shadow{102, 91, 92, 255};
+            const Color steel{158, 151, 147, 255};
+            const Color light{211, 203, 191, 255};
+            const Color glint{237, 227, 209, 255};
+            const auto rect = [bottom](float x, float y, float w, float h, Color colour) {
+                const float visibleHeight = std::min(h, bottom - y);
+                if (visibleHeight > 0.0f) DrawRectangleRec({x, y, w, visibleHeight}, colour);
+            };
+            // Three chunky, outlined metal coils, drawn as stepped pixel bands.
+            for (float fraction : {0.2f, 0.5f, 0.8f}) {
+                const float cx = x + 2.0f * std::round(width * fraction / 2.0f);
+                const int rows = static_cast<int>((base - top - roadPlateDepth) / 2.0f);
+                for (int row = 0; row < rows; ++row) {
+                    const int phase = row % 6;
+                    const float offset = static_cast<float>(phase < 3 ? phase : 5 - phase) * 4.0f - 4.0f;
+                    const float y = top + roadPlateDepth + row * 2.0f;
+                    rect(cx + offset - 6, y, 12, 2, outline);
+                    rect(cx + offset - 4, y, 8, 2, steel);
+                    rect(cx + offset - 4, y, 2, 2, light);
+                    rect(cx + offset + 2, y, 2, 2, shadow);
+                }
             }
-            const float top = base - lift - roadPlateDepth;
-            DrawRectangleRec({b.x, top, b.width, roadPlateDepth}, {49, 55, 70, 255});
-            DrawRectangleRec({b.x, top, b.width, 4}, {105, 113, 126, 255});
+            // Light catches the raised plate; darker bevels separate it from the pavement.
+            const auto plate = [&](float y, bool upper) {
+                rect(x, y, width, roadPlateDepth, outline);
+                rect(x + 2, y + 2, width - 4, 4, upper ? light : steel);
+                rect(x + 4, y + 2, width - 8, 2, upper ? glint : light);
+                rect(x + 2, y + 6, width - 4, 2, shadow);
+                for (float bolt : {10.0f, width - 14.0f})
+                    rect(x + bolt, y + 4, 4, 2, shadow);
+            };
+            plate(base, false);
+            plate(top, true);
         }
 
         // The things that are only drawn, added after the collision objects (which draw
@@ -780,8 +819,9 @@ namespace rage {
                 add(wreckCarIds[i], WreckSlot(i), false);
             }
             add("crash-blast", {0, 0, 280, 280}, false);
-            add("road-edge-wall", roadEdgeWall);
+            // Submit before the fence even when its procedural stand-in uses the Middle layer.
             add("spring-floor", roadSpringArt, false);
+            add("road-edge-wall", roadEdgeWall);
             // The climb and the sky, on the collision rectangles they belong to.
             const auto box = [](const GameObjectDefinition& o) { return Rectangle{o.position.x, o.position.y, o.size.x, o.size.y}; };
             std::size_t poles = 0;
@@ -903,7 +943,7 @@ namespace rage {
             if (poleFall != PoleFall::None) poleFall = PoleFall::BirdSpring;
             roadSpringEndsAt = ElapsedSeconds() + roadSpringDuration;
             RequestSound("spring");
-            MutablePlayer().Bounce({760.0f, -400.0f});
+            MutablePlayer().Bounce({760.0f, -400.0f}, roadSpringControlLock);
             return;
         }
         Level::OnTrigger(object);
@@ -1183,6 +1223,7 @@ namespace rage {
         gasPuffs.clear();
         pigSpawnSeconds = 1.0f;
         poleFall = PoleFall::None;
+        roadSpringEndsAt = 0.0f;
         timer.Reset(60.0f, false); // Reset the countdown without repeating the entrance on each death.
         if (replayCrash) {
             pileupStarted = true;
@@ -1862,7 +1903,13 @@ namespace rage {
             // Keep extra room for native sprites and stand-ins extending beyond their boxes.
             // Cull horizontally so tall poles still draw below their small platform bounds.
             if (!InCameraView(object->Bounds(), 256)) continue;
-            if (object->Id() == "spring-floor") continue; // Draw above the foreground retaining wall.
+            if (object->Id() == "spring-floor") {
+                const Rectangle bounds = object->Bounds();
+                const float remaining = std::clamp((roadSpringEndsAt - ElapsedSeconds()) / roadSpringDuration, 0.0f, 1.0f);
+                // Draw after the tunnel backdrop but before the foreground fence.
+                queue.Submit(Layer::Middle, [bounds, remaining] { DrawRoadSpring(bounds, remaining); });
+                continue;
+            }
             if (object->Id().rfind("utility-pole-", 0) == 0 && object->IsActive() && object->IsVisible()) {
                 const auto* sprite = resources.Assets().Find(object->AssetId(), "");
                 const Rectangle ledge = object->Bounds();
@@ -1935,24 +1982,6 @@ namespace rage {
             });
         }
         for (const auto& bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
-    }
-
-    void Level1::DrawWorldOverlay(const Resources& resources) const {
-        // Draw after the complete sprite queue, so fences and other foreground
-        // assets cannot cover the launch animation regardless of their sheet layer.
-        const auto* spring = Objects().Get("spring-floor");
-        if (spring && spring->IsActive() && spring->IsVisible() && InCameraView(spring->Bounds(), 256)) {
-            const Rectangle bounds = spring->Bounds();
-            const float remaining = std::clamp((roadSpringEndsAt - ElapsedSeconds()) / roadSpringDuration, 0.0f, 1.0f);
-            const auto* sprite = resources.Assets().Find(spring->AssetId(), "");
-            if (sprite && resources.Assets().HasTexture(*sprite)) {
-                const int frame = FrameAt(*sprite, roadSpringDuration * (1.0f - remaining));
-                resources.Assets().Draw(*sprite, frame,
-                    {bounds.x + bounds.width / 2, bounds.y + bounds.height / 2});
-            } else {
-                DrawRoadSpring(bounds, remaining);
-            }
-        }
     }
 
     Vector2 Level1::CrashImpact() const {
