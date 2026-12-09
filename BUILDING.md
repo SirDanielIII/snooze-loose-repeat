@@ -26,7 +26,7 @@ The game uses **C++20**, **CMake 3.24 or newer**, and **raylib**. This guide cov
     - [Set the Toolchain](#set-the-toolchain)
     - [Set the Build Directory](#set-the-build-directory)
     - [Build and Run](#build-and-run)
-- [5. Windows standalone builds](#5-windows-standalone-builds)
+- [5. Windows standalone builds and Web builds](#5-windows-standalone-builds-and-web-builds)
 - [6. Troubleshooting](#6-troubleshooting)
     - [`raylib.h` is not found](#raylibh-is-not-found)
     - [CMake cannot download raylib](#cmake-cannot-download-raylib)
@@ -414,55 +414,20 @@ build/clion/
 
 ---
 
-# 5. Windows standalone builds
+# 5. Windows standalone builds and Web builds
 
-Use a separate Release build folder. From the repository root, with CMake,
-Ninja and one MinGW toolchain's `bin` directory on `PATH`, run:
+See the [distribution build guide](game/cmake/README.md) for CLion, static linking,
+embedded assets, release ZIPs, and the Emscripten browser build.
 
-```powershell
-cmake -S game -B build/windows-release -G Ninja -DCMAKE_BUILD_TYPE=Release -DGAME_PORTABLE_BUILD=ON
-cmake --build build/windows-release --parallel 4
-ctest --test-dir build/windows-release --output-on-failure
-cmake --build build/windows-release --target package
-```
+Windows MinGW desktop configurations now default to portable static linking and
+embedded assets. For an existing CLion profile, add
+`-DGAME_PORTABLE_BUILD=ON -DGAME_EMBED_ASSETS=ON` to CMake options and reset/reload
+the cache. The regular game target produces a portable EXE with editable YAML
+files; build the `package` target for a clean distribution ZIP.
 
-The distributable ZIP is:
-
-```text
-build/windows-release/dist/snooze-lose-repeat-windows.zip
-```
-
-Extract the entire ZIP to a writable folder, then run `snooze-lose-repeat.exe`
-inside it. Share the ZIP, including `resources/`, `config.yaml` and
-`settings.yaml`; the executable alone does not contain the assets. No CMake,
-compiler, CLion or MinGW runtime DLLs are needed on the player's computer.
-The game still uses Windows system DLLs and requires working OpenGL drivers.
-
-`GAME_PORTABLE_BUILD` supports Windows desktop builds with MinGW. It builds
-static raylib and GLFW from source with the selected compiler and links the
-MinGW C++/GCC/thread runtimes into the executable using GCC's `-static` option.
-It defaults to `OFF` for normal development builds. The package includes source
-configuration defaults; it excludes your local settings and saved `game.yaml`.
-The game writes preferences and saves beside the executable, so extract it
-somewhere writable, such as Downloads or a folder under your user account.
-
-To create an unpacked distribution folder instead of a ZIP, run after building:
-
-```powershell
-cmake --install build/windows-release --prefix build/standalone --component GameRuntime
-```
-
-For CLion, create a separate CMake profile with build type `Release`, build
-directory `build/windows-release` (use an absolute path as above), and CMake
-option `-DGAME_PORTABLE_BUILD=ON`. Build the `package` target to create the ZIP.
-
-An **Entry Point Not Found** error mentioning a C++ symbol such as
-`_ZNKSt25__codecvt_utf8_utf16_base...` indicates an incompatible C++ runtime DLL.
-A normal development build may work in CLion because it supplies its own MinGW
-directory on `PATH`, while Explorer finds a different toolchain's
-`libstdc++-6.dll`. Use the portable build above for distribution. For a dynamic
-development build, use runtime DLLs from the exact compiler installation shown
-by `CMAKE_CXX_COMPILER` in that build's `CMakeCache.txt`.
+Use `-DGAME_EMBED_ASSETS=OFF` for a static build with loose assets.
+Use a separate Emscripten build directory for WebAssembly; do not switch the
+compiler of an existing native profile.
 
 ---
 
@@ -606,7 +571,7 @@ instead.
 
 ## Runtime assets and source layout
 
-CMake stages assets from `game/resources/` on every build of the game target, including asset-only edits. Desktop builds put assets in `resources/` beside the executable, with `config.yaml`, `settings.yaml` and the runtime `game.yaml` together beside that folder. Builds refresh tuning from `game/resources/config.yaml` and copy initial preferences from `game/resources/settings.yaml` only when runtime settings are absent; existing settings and saves are preserved. Fresh saves use C++ defaults, so no `game.yaml` template is packaged. Staging removes old YAML copies from the build's `resources/` folder. With an Emscripten toolchain and `PLATFORM=Web`, CMake stages assets in `${CMAKE_BINARY_DIR}/resources` and configuration in `${CMAKE_BINARY_DIR}` for preloading and emits `snooze-lose-repeat.html`. Desktop is the tested target; browser persistence still needs IDBFS integration. Fonts are `Silkscreen-Regular.ttf`, `Silkscreen-Bold.ttf` and `Jersey10-Regular.ttf` under `game/resources/fonts/`; runtime PNGs belong in `game/resources/art/`. Archival source artwork stays in the root `assets/` folder. See [resource loading](docs/engine/resources.md), [asset loader](docs/engine/assets.md) and [level class](docs/gameplay/levels.md).
+Runtime assets live in `game/resources/`. Embedded Windows builds store assets in the EXE and extract them to a temporary directory at startup; other desktop builds stage them in `resources/` beside the executable. Desktop `config.yaml`, `settings.yaml` and the generated `game.yaml` stay beside the executable. Builds refresh tuning from source and seed preferences only if absent; existing settings and saves are preserved. Web builds preload the assets and default YAMLs into a browser virtual filesystem; saves are session-only. See the [distribution build guide](game/cmake/README.md). Fonts live under `game/resources/fonts/`, runtime art under `game/resources/art/`, and archival source artwork under the root `assets/` folder. See [resource loading](docs/engine/resources.md), [asset loader](docs/engine/assets.md) and [level class](docs/gameplay/levels.md).
 
 Start at `game/src/main.cpp` for the level handler and frame loop. Level code is in `game/src/levels/`, menus and dialogue are in `game/src/ui/`, and window/settings/rendering support is in `game/src/engine/`. Player movement lives in `game/src/player/player.cpp`. Tests are in `game/tests`. CMake recursively discovers sources and headers under `game/src/`, including new feature folders, and test `.cpp` files under `game/tests/`. Add files and build normally; no manual source list is needed. Levels use numbered folders `level_0/` through `level_3/`. The original VS2022 template projects are not maintained; use the CMake workflow above.
 

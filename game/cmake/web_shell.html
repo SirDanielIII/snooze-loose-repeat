@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Snooze. Lose. Repeat.</title>
+  <style>
+    html, body { margin: 0; width: 100%; height: 100%; background: #11111b; color: #ede8df; }
+    body { display: flex; align-items: center; justify-content: center; font: 16px monospace; overflow: hidden; }
+    canvas { display: block; max-width: 100vw; max-height: 100vh; object-fit: contain; outline: none; }
+    #status { position: absolute; top: 12px; left: 12px; pointer-events: none; }
+  </style>
+</head>
+<body>
+  <canvas id="canvas" tabindex="0" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="status" role="status">Downloading game...</div>
+  <script>
+    var Module = (() => {
+      const canvas = document.getElementById('canvas');
+      const status = document.getElementById('status');
+      canvas.addEventListener('pointerdown', () => canvas.focus());
+      canvas.addEventListener('keydown', event => {
+        if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' '].includes(event.key)) event.preventDefault();
+      });
+      return {
+        canvas: canvas,
+        setStatus: function(message) { status.textContent = message; status.hidden = !message; },
+        monitorRunDependencies: function(left) {
+          Module.setStatus(left ? 'Downloading game assets...' : 'Starting game...');
+        },
+        onRuntimeInitialized: function() { Module.setStatus(''); }
+      };
+    })();
+    window.addEventListener('error', () => Module.setStatus('Game failed to load. Check the browser console.'));
+  </script>
+  {{{ SCRIPT }}}
+</body>
+</html>

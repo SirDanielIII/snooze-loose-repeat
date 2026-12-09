@@ -539,7 +539,11 @@ int main(int argc, char **argv) {
             }
         }
         const auto resources = rage::FindResourceDirectory();
+#if defined(PLATFORM_WEB)
+        if (configPath.empty()) configPath = "/config.yaml";
+#else
         if (configPath.empty()) configPath = std::filesystem::path(GetApplicationDirectory()) / "config.yaml";
+#endif
         if (settingsPath.empty()) settingsPath = rage::ConfigStore::DefaultSettingsPath();
         rage::ConfigStore config;
         config.LoadFile(configPath, rage::ConfigFile::Tuning);

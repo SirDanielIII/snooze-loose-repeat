@@ -300,10 +300,18 @@ namespace rage {
     }
 
     std::filesystem::path ConfigStore::DefaultGamePath() {
+#if defined(PLATFORM_WEB)
+        return "/game.yaml";
+#else
         return std::filesystem::path(GetApplicationDirectory()) / "game.yaml";
+#endif
     }
 
     std::filesystem::path ConfigStore::DefaultSettingsPath() {
+#if defined(PLATFORM_WEB)
+        return "/settings.yaml";
+#else
         return std::filesystem::path(GetApplicationDirectory()) / "settings.yaml";
+#endif
     }
 }

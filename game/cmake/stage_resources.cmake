@@ -1,14 +1,19 @@
-set(resourceDestination "${GAME_RUNTIME_DESTINATION}/resources")
-file(COPY "${GAME_RESOURCE_SOURCE}/" DESTINATION "${resourceDestination}"
-    PATTERN "config.yaml" EXCLUDE
-    PATTERN "settings.yaml" EXCLUDE
-    PATTERN "game.yaml" EXCLUDE)
+file(MAKE_DIRECTORY "${GAME_RUNTIME_DESTINATION}")
 
-# Remove copies left by older builds; runtime preferences and saves stay intact.
-file(REMOVE
-    "${resourceDestination}/config.yaml"
-    "${resourceDestination}/settings.yaml"
-    "${resourceDestination}/game.yaml")
+if (NOT GAME_EMBED_ASSETS)
+    set(resourceDestination "${GAME_RUNTIME_DESTINATION}/resources")
+    file(COPY "${GAME_RESOURCE_SOURCE}/" DESTINATION "${resourceDestination}"
+        PATTERN "config.yaml" EXCLUDE
+        PATTERN "settings.yaml" EXCLUDE
+        PATTERN "game.yaml" EXCLUDE
+        PATTERN ".gitkeep" EXCLUDE)
+
+    # Remove copies left by older builds; runtime preferences and saves stay intact.
+    file(REMOVE
+        "${resourceDestination}/config.yaml"
+        "${resourceDestination}/settings.yaml"
+        "${resourceDestination}/game.yaml")
+endif()
 
 file(COPY_FILE "${GAME_RESOURCE_SOURCE}/config.yaml"
     "${GAME_RUNTIME_DESTINATION}/config.yaml" ONLY_IF_DIFFERENT)

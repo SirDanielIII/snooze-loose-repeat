@@ -6,7 +6,16 @@
 #include "rlgl.h"
 
 namespace rage {
+#if defined(RAGE_EMBEDDED_ASSETS)
+    std::filesystem::path EmbeddedResourceDirectory();
+#endif
+
     std::filesystem::path FindResourceDirectory() {
+#if defined(RAGE_EMBEDDED_ASSETS)
+        return EmbeddedResourceDirectory();
+#elif defined(PLATFORM_WEB)
+        return "/resources";
+#else
         const std::vector<std::filesystem::path> candidates = {
             std::filesystem::path(GetApplicationDirectory()) / "resources",
             std::filesystem::path(GetApplicationDirectory()).parent_path() / "resources",
@@ -17,6 +26,7 @@ namespace rage {
             if (std::filesystem::is_directory(candidate, error)) return candidate;
         }
         return candidates.front(); // Loaders diagnose missing files and retain defaults.
+#endif
     }
 
     Resources::Resources(const std::filesystem::path &directory, bool deferred) : loadingDirectory(directory) {

@@ -6,14 +6,37 @@ set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CXX_EXTENSIONS OFF)
 
-option(GAME_PORTABLE_BUILD "Build a standalone Windows package with MinGW" OFF)
+# Emscripten is a separate toolchain, not a mode of the native compiler.
+if (EMSCRIPTEN AND NOT DEFINED PLATFORM)
+    set(PLATFORM Web CACHE STRING "raylib platform")
+endif()
+if ("${PLATFORM}" STREQUAL "Web" AND NOT EMSCRIPTEN)
+    message(FATAL_ERROR "Web builds require emcmake and a separate build directory")
+endif()
+if (EMSCRIPTEN AND NOT "${PLATFORM}" STREQUAL "Web")
+    message(FATAL_ERROR "Emscripten requires PLATFORM=Web")
+endif()
+
+set(portableDefault OFF)
+if (WIN32 AND MINGW AND "${PLATFORM}" MATCHES "^(|Desktop)$")
+    set(portableDefault ON)
+endif()
+option(GAME_PORTABLE_BUILD "Build a standalone Windows package with MinGW" ${portableDefault})
+include(CMakeDependentOption)
+cmake_dependent_option(GAME_EMBED_ASSETS "Bundle runtime assets inside the Windows executable"
+    ON "GAME_PORTABLE_BUILD" OFF)
 if (GAME_PORTABLE_BUILD)
-    if (NOT MINGW OR NOT "${PLATFORM}" MATCHES "^(|Desktop)$")
+    if (NOT WIN32 OR NOT MINGW OR NOT "${PLATFORM}" MATCHES "^(|Desktop)$")
         message(FATAL_ERROR "GAME_PORTABLE_BUILD requires a Windows MinGW desktop toolchain")
     endif()
     # Build dependencies with this compiler instead of using installed DLLs.
     set(BUILD_SHARED_LIBS OFF)
     set(USE_EXTERNAL_GLFW OFF)
+    set(FETCHCONTENT_TRY_FIND_PACKAGE_MODE NEVER)
+endif()
+if ("${PLATFORM}" STREQUAL "Web")
+    # Never pick up an installed native raylib when cross-compiling.
+    set(BUILD_SHARED_LIBS OFF)
     set(FETCHCONTENT_TRY_FIND_PACKAGE_MODE NEVER)
 endif()
 
@@ -54,20 +77,32 @@ set_target_properties(${PROJECT_NAME} PROPERTIES
 
 set_property(TARGET ${PROJECT_NAME} PROPERTY VS_DEBUGGER_WORKING_DIRECTORY $<TARGET_FILE_DIR:${PROJECT_NAME}>)
 
-# Stage assets and configuration on every build, including asset-only edits.
-# Desktop: beside the executable. Web: in the build root for preloading.
-if ("${PLATFORM}" STREQUAL "Web")
-    set(GAME_RUNTIME_DESTINATION "${CMAKE_BINARY_DIR}")
-else()
-    set(GAME_RUNTIME_DESTINATION "$<TARGET_FILE_DIR:${PROJECT_NAME}>")
+# The same list drives embedded resources and web relinking on asset-only edits.
+if (GAME_EMBED_ASSETS OR "${PLATFORM}" STREQUAL "Web")
+    set(GAME_RESOURCE_SOURCE "${CMAKE_CURRENT_SOURCE_DIR}/resources")
+    file(GLOB_RECURSE GAME_ASSET_FILES CONFIGURE_DEPENDS LIST_DIRECTORIES false
+        "${GAME_RESOURCE_SOURCE}/*")
+    list(REMOVE_ITEM GAME_ASSET_FILES "${GAME_RESOURCE_SOURCE}/config.yaml"
+        "${GAME_RESOURCE_SOURCE}/settings.yaml" "${GAME_RESOURCE_SOURCE}/game.yaml")
+    list(FILTER GAME_ASSET_FILES EXCLUDE REGEX "/[.]gitkeep$")
+    list(SORT GAME_ASSET_FILES)
 endif()
-add_custom_target(stage_game_resources
-    COMMAND ${CMAKE_COMMAND}
-        "-DGAME_RESOURCE_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/resources"
-        "-DGAME_RUNTIME_DESTINATION=${GAME_RUNTIME_DESTINATION}"
-        -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/stage_resources.cmake"
-    VERBATIM)
-add_dependencies(${PROJECT_NAME} stage_game_resources)
+
+if (GAME_EMBED_ASSETS)
+    include(cmake/embedded_assets.cmake)
+endif()
+
+if (NOT "${PLATFORM}" STREQUAL "Web")
+    # In embedded builds, only the two editable configuration files are staged.
+    add_custom_target(stage_game_resources
+        COMMAND ${CMAKE_COMMAND}
+            "-DGAME_RESOURCE_SOURCE=${CMAKE_CURRENT_SOURCE_DIR}/resources"
+            "-DGAME_RUNTIME_DESTINATION=$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+            "-DGAME_EMBED_ASSETS=${GAME_EMBED_ASSETS}"
+            -P "${CMAKE_CURRENT_SOURCE_DIR}/cmake/stage_resources.cmake"
+        VERBATIM)
+    add_dependencies(${PROJECT_NAME} stage_game_resources)
+endif()
 
 #set(raylib_VERBOSE 1)
 target_link_libraries(${PROJECT_NAME} raylib)
@@ -81,14 +116,9 @@ if (NOT DEFINED PLATFORM OR "${PLATFORM}" STREQUAL "Desktop")
     target_compile_definitions(${PROJECT_NAME} PRIVATE RAGE_DESKTOP_GLFW)
 endif()
 
-# Web builds require an Emscripten toolchain and PLATFORM=Web.
+# Web builds use the existing Emscripten frame loop and a virtual filesystem.
 if ("${PLATFORM}" STREQUAL "Web")
-    # Emit snooze-lose-repeat.html and preload the staged resources.
-    set_target_properties(${PROJECT_NAME} PROPERTIES SUFFIX ".html")
-    target_link_options(${PROJECT_NAME} PUBLIC -sUSE_GLFW=3
-        "SHELL:--preload-file resources"
-        "SHELL:--preload-file config.yaml"
-        "SHELL:--preload-file settings.yaml")
+    include(cmake/web_build.cmake)
 endif()
 
 # Link the Apple frameworks on Apple targets.
