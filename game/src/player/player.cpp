@@ -98,7 +98,8 @@ namespace rage {
         if (!std::isfinite(dt) || dt < 0.0f) return;
         if (IsDead()) return;
         staminaCapacity = config.maxStamina;
-        if (config.infiniteStamina) SetStaminaPercent(1.0f);
+        const bool infiniteStamina = config.DebugEnabled(DebugOption::InfiniteStamina);
+        if (infiniteStamina) SetStaminaPercent(1.0f);
         if (dt == 0.0f) {
             Rectangle body = Bounds();
             lastCollision = collisions.Move(body, velocity, dt);
@@ -155,9 +156,9 @@ namespace rage {
 
             const bool crouchJump = crouching || wasCrouching;
             const float jumpCost = crouchJump ? config.crouchJumpStaminaCost : config.jumpStaminaCost;
-            if (input.jump && grounded && !climbing && !exhausted && (config.infiniteStamina || stamina >= jumpCost)) {
+            if (input.jump && grounded && !climbing && !exhausted && (infiniteStamina || stamina >= jumpCost)) {
                 velocity.y = -config.jumpSpeed * (crouchJump ? config.crouchJumpMultiplier : 1.0f);
-                if (!config.infiniteStamina) {
+                if (!infiniteStamina) {
                     stamina = std::max(0.0f, stamina - jumpCost);
                     if (stamina == 0.0f) exhausted = true;
                 }
@@ -202,7 +203,7 @@ namespace rage {
             // collider only while a low ceiling physically prevents standing up.
             if (!grounded) resizeForCrouch(false);
 
-            if (!config.infiniteStamina) {
+            if (!infiniteStamina) {
                 const float drain = (crouching ? config.crouchStaminaDrain : 0.0f)
                     + (climbing ? config.climbStaminaDrain : 0.0f);
                 if (drain > 0.0f) stamina -= drain * step;

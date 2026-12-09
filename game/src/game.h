@@ -59,6 +59,7 @@ namespace rage {
         GameConfig &config;
         ScreenId screen = ScreenId::MainMenu;
         ScreenId settingsReturn = ScreenId::MainMenu;
+        bool debugSettingsOpen = false;
         std::unique_ptr<Level> activeLevel;
         Menu menu;
         Menu confirmationMenu;

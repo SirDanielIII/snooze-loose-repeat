@@ -2,7 +2,7 @@
 # Units: pixels, seconds, pixels/second, pixels/second^2, characters/second.
 game:
   # Version label displayed in Settings.
-  version: v1.0
+  version: v1.1
 dialogue:
   # Base typewriter speed in characters/second; 0 reveals text immediately.
   characters_per_second: 40

@@ -2,18 +2,31 @@
 
 ## About
 
-Group project for CISC 320 Group 7 (2026 Fall).
+Group C++ project for CISC 320 Group 7 (2026 Fall).
 
-## Group Members
+## Credits
 
-1. Daniel Zhuo (Leader)
-2. Boaz Park (Architect)
-3. Kavin Arasu (Tester)
-4. Hunter Anwar (Documentation (Web Dev / UI Designer))
-5. Ethan See-To (Interface Specialist)
-6. Noah Segal (Programmer)
-7. Keya Patel (Programmer)
-8. Kenny Devine (Art Designer)
+- **Project Lead:** Daniel Zhuo
+- **Level Architects:** Boaz Park, Ethan See-To, Noah Segal
+- **Assistant Programmers:** Kavin Arasu, Keya Patel
+- **Art Designers:** Kenny Devine, Hunter Anwar
+
+### Music
+
+| Location | Track | Artist |
+| --- | --- | --- |
+| Level 0 | 2AM | Lud & Schlatts Musical Emporium |
+| Level 1 | At The Fair | The Green Orbs |
+| Level 2 | Sunset Pier | Lud & Schlatts Musical Emporium |
+| Level 3 | Wagner - Ride of the Valkyries | Lud & Schlatts Musical Emporium |
+| Main Menu | TipToes | Myuu |
+| Pause Menu | 10AM | Lud & Schlatts Musical Emporium |
+
+### Sound Effects & Additional Assets
+
+Minecraft, Lethal Company, Trap Adventure 2, Untitled Goose Game, online memes and the wider internet.
+
+Original creations belong to their respective creators.
 
 ## Start developing here
 
@@ -38,8 +51,7 @@ build/                Generated builds and captures; do not commit
 ```
 
 - [Build and run](BUILDING.md): Windows prerequisites, VS Code and CLion setup.
-- [Code guide](docs/CODE_GUIDE.md): where to edit each feature and how the game runs.
-- [House tutorial walkthrough, checkpoints and art handoff](docs/TUTORIAL.md)
-- [Level development](docs/LEVEL_AUTHORING.md): layout, dialogue, events and adding levels.
-- [Assets](docs/ART_ASSETS.md): fonts, images and runtime files.
+- [Developer documentation](docs/README.md): architecture, systems, APIs and tests.
+- [Level class](docs/gameplay/levels.md): lifecycle and extension hooks.
+- [Assets](docs/engine/assets.md) and [audio](docs/engine/audio.md): resource authoring.
 - [Code conventions](game/CONVENTIONS.md): naming and organization.

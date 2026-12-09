@@ -78,3 +78,4 @@ android.*
 *.js
 !src/minshell.html
 !src/shell.html
+!cmake/web_shell.html

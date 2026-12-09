@@ -1,6 +1,8 @@
 #pragma once
 
+#include <array>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -11,9 +13,10 @@ namespace rage {
     // Stable game.yaml values. Append new checkpoints to preserve existing saves.
     enum class TutorialCheckpoint { Bed, Refreshed, Bathroom, Kitchen, LivingRoom, Garage };
     enum class GameMode { Regular, Hardcore };
+    enum class DebugOption { Hitboxes, UnlockLevels, Invincible, InfiniteStamina, CheckpointShortcuts, Count };
 
     struct GameConfig {
-        std::string version = "v1.0";
+        std::string version = "v1.1";
         int windowWidth = 1600;
         int windowHeight = 900;
         int targetFps = 60;
@@ -67,12 +70,45 @@ namespace rage {
         // Debug override (config.yaml, `debug.unlock_all_levels`).
         // Allows selecting every level; gameplay progression is saved normally.
         bool unlockAllLevels = false;
-        // Debug (config.yaml, `debug.invincible`): hazards and falls can't kill the player.
+        // Debug (config.yaml, `debug.invincible`): hazards cannot kill the player, but void falls remain lethal.
         bool invincible = false;
         bool infiniteStamina = false; // Debug: keep stamina full and prevent exhaustion.
         bool checkpointShortcuts = false; // Debug number-key checkpoint jumps.
+        // Optional replay overrides belong to the completed save, not developer tuning.
+        std::array<std::optional<bool>, static_cast<std::size_t>(DebugOption::Count)> postgameDebug{};
+        bool DebugEnabled(DebugOption option) const;
+        bool TogglePostgameDebug(DebugOption option);
         int EffectiveTargetFps() const { return unlimitedFps ? 0 : targetFps; }
     };
+
+    struct DebugOptionInfo {
+        const char *key;
+        const char *label;
+        const char *description;
+        bool GameConfig::*tuning;
+    };
+
+    inline constexpr std::array<DebugOptionInfo, static_cast<std::size_t>(DebugOption::Count)> debugOptions{{
+        {"show_hitboxes", "SHOW HITBOXES", "Draw collision boxes and labels.", &GameConfig::showHitboxes},
+        {"unlock_all_levels", "UNLOCK ALL LEVELS", "Bypass level locks (already unlocked after completion).", &GameConfig::unlockAllLevels},
+        {"invincible", "INVINCIBILITY", "Prevent hazard deaths; falling into the void is still fatal.", &GameConfig::invincible},
+        {"infinite_stamina", "INFINITE STAMINA", "Keep stamina full and prevent exhaustion.", &GameConfig::infiniteStamina},
+        {"checkpoint_shortcuts", "CHECKPOINT SHORTCUTS", "Number keys jump to checkpoints; 1 restarts the level.", &GameConfig::checkpointShortcuts}
+    }};
+
+    inline bool GameConfig::DebugEnabled(DebugOption option) const {
+        const auto index = static_cast<std::size_t>(option);
+        if (index >= debugOptions.size()) return false;
+        const bool tuning = this->*debugOptions[index].tuning;
+        return gameCompleted ? postgameDebug[index].value_or(tuning) : tuning;
+    }
+
+    inline bool GameConfig::TogglePostgameDebug(DebugOption option) {
+        const auto index = static_cast<std::size_t>(option);
+        if (!gameCompleted || index >= debugOptions.size()) return false;
+        postgameDebug[index] = !DebugEnabled(option);
+        return true;
+    }
 
     // A deliberately small YAML subset: section maps with numbers, bools and named game modes.
     // Load overlays valid keys onto the current values; bad/missing keys keep their defaults.
@@ -90,6 +126,9 @@ namespace rage {
 
         bool LoadFile(const std::filesystem::path &path, ConfigFile kind, bool optional = false);
         bool SaveFile(const std::filesystem::path &path, ConfigFile kind);
+        // Normal startup seeds absent files; smoke tests only read tuning.
+        void LoadStartupFiles(const std::filesystem::path &configPath,
+                              const std::filesystem::path &settingsPath, bool smoke = false);
         static std::filesystem::path DefaultSettingsPath();
         static std::filesystem::path DefaultGamePath();
     private:

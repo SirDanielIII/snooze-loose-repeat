@@ -58,6 +58,7 @@ namespace rage {
 
     // Selects a dialogue option by value; an empty list returns an empty string.
     std::string RandomDialogue(const std::vector<std::string> &options);
+    std::string RandomStaminaDeathDialogue();
 
     // Content is data; behavior belongs in the corresponding Level subclass.
     // One line of a level's sprites file: the object named `thing` is drawn with the

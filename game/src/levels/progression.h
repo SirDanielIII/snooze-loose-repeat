@@ -63,7 +63,7 @@ namespace rage {
 
     inline bool IsLevelUnlocked(const GameConfig &config, int levelId, int levelCount) {
         if (levelId < 0 || levelId >= levelCount) return false;
-        if (config.unlockAllLevels) return true;
+        if (config.DebugEnabled(DebugOption::UnlockLevels)) return true;
         return levelId <= HighestUnlockedLevel(config, levelCount);
     }
 
@@ -71,7 +71,7 @@ namespace rage {
     // save values to the available levels; completing the final level never selects Level 4.
     inline int LastPlayedLevel(const GameConfig &config, int levelCount) {
         if (levelCount <= 0) return 0;
-        const int lastAvailable = config.unlockAllLevels ? levelCount - 1 : HighestUnlockedLevel(config, levelCount);
+        const int lastAvailable = config.DebugEnabled(DebugOption::UnlockLevels) ? levelCount - 1 : HighestUnlockedLevel(config, levelCount);
         return std::clamp(config.lastLevel, 0, lastAvailable);
     }
 
@@ -95,6 +95,7 @@ namespace rage {
         config.highestUnlockedLevel = 0;
         config.highestPlayedLevel = 0;
         config.gameCompleted = false;
+        config.postgameDebug = {};
         config.livesLost = 0;
         config.gameMode = GameMode::Regular;
     }

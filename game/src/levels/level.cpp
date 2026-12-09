@@ -11,12 +11,29 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <string_view>
 #include <utility>
 
 namespace rage {
+    namespace {
+        bool IsVoidDeath(std::string_view source) {
+            return source == "world-fall" || source == "sky-fall";
+        }
+    }
+
     std::string RandomDialogue(const std::vector<std::string> &options) {
         if (options.empty()) return {};
         return options[GetRandomValue(0, static_cast<int>(options.size()) - 1)];
+    }
+
+    std::string RandomStaminaDeathDialogue() {
+        return RandomDialogue({
+            "Stamina is a limited resource, genius.",
+            "Maybe let that stamina bar refill before trying that again?",
+            "Bro ran out of stamina AND luck.",
+            "That stamina bar is not just decoration, you know.",
+            "You used up all your energy just to do that?"
+        });
     }
 
     Level::Level(const LevelDefinition &definition) : definition(definition) {
@@ -128,9 +145,9 @@ namespace rage {
     }
 
     void Level::Update(float dt, const InputFrame &input, const GameConfig &config) {
-        invincible = config.invincible;
+        invincible = config.DebugEnabled(DebugOption::Invincible);
         if (!std::isfinite(dt) || dt < 0) return;
-        if (config.checkpointShortcuts && input.checkpointShortcut > 0 &&
+        if (config.DebugEnabled(DebugOption::CheckpointShortcuts) && input.checkpointShortcut > 0 &&
             DebugJumpToCheckpoint(input.checkpointShortcut)) {
             RefreshColliders();
             UpdateCamera();
@@ -394,7 +411,7 @@ namespace rage {
                 NotifyObject(*object, objectEvents::triggerEntered);
                 OnTrigger(*object);
             }
-            if (contact.type == CollisionType::Hazard && !invincible) {
+            if (contact.type == CollisionType::Hazard && (!invincible || IsVoidDeath(contact.objectId))) {
                 player.RecordDamageSource(contact.objectId);
                 events.Notify({objectEvents::hazardHit, ObjectNotificationId(contact.objectId),
                                DialogueRevealMethod::None, contact.objectId});
@@ -424,7 +441,7 @@ namespace rage {
     }
 
     void Level::Die(std::string source, Vector2 impulse) {
-        if (IsDying() || invincible) return;
+        if (IsDying() || (invincible && !IsVoidDeath(source))) return;
         player.RecordDamageSource(std::move(source));
         player.Kill();
         BeginDeath(impulse);
@@ -731,7 +748,7 @@ namespace rage {
             queue.Flush();
             DrawWorldOverlay(resources);
         } // Restore the native viewport before ending world clipping.
-        if (config.showHitboxes) {
+        if (config.DebugEnabled(DebugOption::Hitboxes)) {
             collisions.DrawDebug(resources, camera, worldViewport);
             scriptCollisions.DrawDebug(resources, camera, worldViewport);
         }

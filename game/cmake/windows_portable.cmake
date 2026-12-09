@@ -1,11 +1,14 @@
 # Package source defaults, never the developer's runtime settings or save.
 install(TARGETS ${PROJECT_NAME}
     RUNTIME DESTINATION . COMPONENT GameRuntime)
-install(DIRECTORY "${PROJECT_SOURCE_DIR}/resources/"
-    DESTINATION resources COMPONENT GameRuntime
-    PATTERN "config.yaml" EXCLUDE
-    PATTERN "settings.yaml" EXCLUDE
-    PATTERN "game.yaml" EXCLUDE)
+if (NOT GAME_EMBED_ASSETS)
+    install(DIRECTORY "${PROJECT_SOURCE_DIR}/resources/"
+        DESTINATION resources COMPONENT GameRuntime
+        PATTERN "config.yaml" EXCLUDE
+        PATTERN "settings.yaml" EXCLUDE
+        PATTERN "game.yaml" EXCLUDE
+        PATTERN ".gitkeep" EXCLUDE)
+endif()
 install(FILES
     "${PROJECT_SOURCE_DIR}/resources/config.yaml"
     "${PROJECT_SOURCE_DIR}/resources/settings.yaml"

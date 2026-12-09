@@ -44,6 +44,21 @@ void TestTrafficCorners() {
     }
 }
 
+void TestInvincibleSkyFall() {
+    for (const bool replayOverride : {false, true}) {
+        GameConfig config;
+        config.invincible = !replayOverride;
+        config.gameCompleted = replayOverride;
+        if (replayOverride) config.TogglePostgameDebug(DebugOption::Invincible);
+        auto level = CreateLevel(LevelId::Level1, config);
+        auto& player = const_cast<Player&>(level->GetPlayer());
+        player.Reset({4000, 1565}, config);
+        level->Update(1.0f / 60, {}, config);
+        Check(level->IsDying() && player.LastDamageSource() == "sky-fall",
+              "Invincibility blocked Level 1's sky-fall death");
+    }
+}
+
 void TestHouseHazards(float dt) {
     GameConfig config;
     config.invincible = true;
@@ -90,6 +105,33 @@ void TestFireballImpacts(float dt) {
         }
         Check(launched && impacted, "Fireball did not travel to and burst at a kitchen fixture");
     }
+}
+
+void TestFireballsDuringDeath(float dt) {
+    GameConfig config;
+    Level0 level;
+    level.Reset(config);
+    level.ResumeAt(CP::LivingRoom);
+    auto &player = const_cast<Player &>(level.GetPlayer());
+    // Between the fireplace and the first fire pillar, away from other hazards.
+    player.Reset({374, 384});
+    auto *ball = level.Objects().Get("fireball-0");
+    ball->SetPosition({374, 396});
+    ball->SetActive(true);
+    level.Update(0, {}, config);
+    Check(level.IsDying() && player.LastDamageSource() == "fireball-0",
+          "Fireball death regression did not hit the intended hazard");
+    Check(ball->IsActive(), "The fatal fireball disappeared on death");
+    const float x = ball->Position().x;
+    level.Update(dt, {}, config);
+    Check(ball->IsActive() && ball->Position().x > x, "Fireball froze during death");
+    // The initial volley is due one second after restart, before respawn at two seconds.
+    bool newShot = false;
+    for (int i = 0; i < static_cast<int>(1.2f / dt); ++i) {
+        level.Update(dt, {}, config);
+        newShot |= level.Objects().IsActive("fireball-1");
+    }
+    Check(level.IsDying() && newShot, "The fireplace stopped spawning fireballs during death");
 }
 
 void TestLevel3AnvilCleanup(float dt) {
@@ -692,6 +734,7 @@ void TestHouseTrapTiming(float dt) {
 
 void TestGameplayRegressions() {
     TestTrafficCorners();
+    TestInvincibleSkyFall();
     TestPauseRestarts();
     TestCheckpointDuringScripts();
     TestDebugCheckpointShortcuts();
@@ -699,6 +742,7 @@ void TestGameplayRegressions() {
         const float dt = 1.0f / fps;
         TestHouseHazards(dt);
         TestFireballImpacts(dt);
+        TestFireballsDuringDeath(dt);
         TestLevel3AnvilCleanup(dt);
         TestLevel3BirdsDuringDeath(dt);
         TestHouseBacktracking(dt);

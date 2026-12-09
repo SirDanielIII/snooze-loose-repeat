@@ -9,6 +9,7 @@ namespace rage {
     std::vector<MenuItem> MainMenuItems(const GameConfig &config = GameConfig{});
 
     std::vector<MenuItem> SettingsMenuItems(const GameConfig &config);
+    std::vector<MenuItem> DebugSettingsMenuItems(const GameConfig &config);
 
     std::vector<MenuItem> LevelSelectItems(const GameConfig &config = GameConfig{});
 
@@ -22,6 +23,7 @@ namespace rage {
     void DrawModeMenu(const Resources &resources, const GameConfig &config);
 
     void DrawSettingsMenu(const Resources &resources, const GameConfig &config);
+    void DrawDebugSettingsMenu(const Resources &resources, const GameConfig &config);
 
     void DrawLevelSelect(const Resources &resources, int selected, const GameConfig &config = GameConfig{});
 

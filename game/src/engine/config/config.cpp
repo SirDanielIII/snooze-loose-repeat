@@ -120,7 +120,7 @@ namespace rage {
             const std::string value = Trim(line.substr(colon + 1));
             if (indent == 0) {
                 section = key;
-                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "lives" && key != "dialogue" && key != "session" && key != "progress" && key != "debug" && key != "game")) {
+                if (!value.empty() || (key != "window" && key != "audio" && key != "player" && key != "lives" && key != "dialogue" && key != "session" && key != "progress" && key != "postgame_debug" && key != "debug" && key != "game")) {
                     section.clear();
                     reject();
                 }
@@ -129,9 +129,9 @@ namespace rage {
             const std::string fullKey = section + "." + key;
             // Old settings files included gameplay values. They must not mask tuning edits.
             const auto kind = preferencesOnly ? ConfigFile::Settings : fileKind;
-            if (kind == ConfigFile::Settings && (section == "game" || section == "player" || section == "dialogue" || section == "lives" || section == "debug" || section == "session" || section == "progress")) continue;
+            if (kind == ConfigFile::Settings && (section == "game" || section == "player" || section == "dialogue" || section == "lives" || section == "debug" || section == "session" || section == "progress" || section == "postgame_debug")) continue;
             if (kind == ConfigFile::Tuning && section != "player" && section != "lives" && section != "debug" && section != "game" && section != "dialogue") continue;
-            if (kind == ConfigFile::SaveData && section != "session" && section != "progress") continue;
+            if (kind == ConfigFile::SaveData && section != "session" && section != "progress" && section != "postgame_debug") continue;
             if (section.empty() || !seen.insert(fullKey).second) {
                 reject();
                 continue;
@@ -157,6 +157,15 @@ namespace rage {
             else if (fullKey == "debug.invincible") accepted = Boolean(value, values.invincible);
             else if (fullKey == "debug.infinite_stamina") accepted = Boolean(value, values.infiniteStamina);
             else if (fullKey == "debug.checkpoint_shortcuts") accepted = Boolean(value, values.checkpointShortcuts);
+            else if (section == "postgame_debug") {
+                for (std::size_t i = 0; i < debugOptions.size(); ++i) {
+                    if (key != debugOptions[i].key) continue;
+                    bool enabled = false;
+                    accepted = Boolean(value, enabled);
+                    if (accepted) values.postgameDebug[i] = enabled;
+                    break;
+                }
+            }
             else if (fullKey == "progress.tutorial_checkpoint") {
                 int checkpoint = 0;
                 accepted = Number(value, checkpoint) && checkpoint >= 0 &&
@@ -245,7 +254,7 @@ namespace rage {
             file << "debug:\n";
             entry("show_hitboxes", values.showHitboxes ? "true" : "false", "Draw collision boxes and debug labels during gameplay.");
             entry("unlock_all_levels", values.unlockAllLevels ? "true" : "false", "Allow selecting every level; entering and completing levels still saves progression.");
-            entry("invincible", values.invincible ? "true" : "false", "Prevent hazard and fall deaths without disabling progression tracking.");
+            entry("invincible", values.invincible ? "true" : "false", "Prevent hazard deaths, except void falls, without disabling progression tracking.");
             entry("infinite_stamina", values.infiniteStamina ? "true" : "false", "Keep stamina full and prevent exhaustion from jumping, crouching and climbing.");
             entry("checkpoint_shortcuts", values.checkpointShortcuts ? "true" : "false", "Enable number-key checkpoint jumps while playing; 1 restarts the level.");
         }
@@ -260,6 +269,13 @@ namespace rage {
             entry("game_completed", values.gameCompleted ? "true" : "false", "Whether the final level has been completed; enables infinite-life replays.");
             entry("game_mode", values.gameMode == GameMode::Hardcore ? "hardcore" : "regular", "Selected difficulty: regular or hardcore.");
             entry("lives_lost", std::max(0, values.livesLost), "Number of lives spent on finite-life levels during the current run.");
+            if (values.gameCompleted && std::ranges::any_of(values.postgameDebug, [](const auto &v) { return v.has_value(); })) {
+                file << "postgame_debug:\n";
+                for (std::size_t i = 0; i < debugOptions.size(); ++i) {
+                    if (const auto &enabled = values.postgameDebug[i]; enabled.has_value())
+                        entry(debugOptions[i].key, *enabled ? "true" : "false", "Replay override, available after game completion.");
+                }
+            }
         }
         file.flush();
         if (!file) {
@@ -283,11 +299,60 @@ namespace rage {
         return saved;
     }
 
+    void ConfigStore::LoadStartupFiles(const std::filesystem::path &configPath,
+                                       const std::filesystem::path &settingsPath, bool smoke) {
+        // Do not treat an unreadable file, directory or dangling symlink as missing.
+        const auto missing = [](const std::filesystem::path &path) {
+            std::error_code error;
+            return std::filesystem::symlink_status(path, error).type() == std::filesystem::file_type::not_found;
+        };
+        if (missing(configPath)) {
+            // Match the shipped gameplay tuning, not the older generic GameConfig fallbacks.
+            values = GameConfig{};
+            values.groundAcceleration = 1000.0f;
+            values.counterStrafeAcceleration = 2000.0f;
+            values.jumpSpeed = 620.0f;
+            values.crouchJumpMultiplier = 1.5f;
+            values.crouchJumpStaminaCost = 50.0f;
+            // GameConfig defaults all developer debug flags to false.
+            if (!smoke) SaveFile(configPath, ConfigFile::Tuning);
+        } else {
+            LoadFile(configPath, ConfigFile::Tuning);
+        }
+        if (smoke) return;
+
+        if (missing(settingsPath)) {
+            // Match the shipped preferences for a fresh installation.
+            values.targetFps = 120;
+            values.masterVolume = 1.0f;
+            values.musicVolume = 1.0f;
+            SaveFile(settingsPath, ConfigFile::Settings);
+        } else {
+            LoadFile(settingsPath, ConfigFile::Settings, true);
+        }
+        const auto gamePath = settingsPath.parent_path() / "game.yaml";
+        if (missing(gamePath)) {
+            // Preserve legacy session/progress sections before creating the separate save.
+            LoadFile(settingsPath, ConfigFile::SaveData, true);
+            SaveFile(gamePath, ConfigFile::SaveData);
+        } else {
+            LoadFile(gamePath, ConfigFile::SaveData, true);
+        }
+    }
+
     std::filesystem::path ConfigStore::DefaultGamePath() {
+#if defined(PLATFORM_WEB)
+        return "/game.yaml";
+#else
         return std::filesystem::path(GetApplicationDirectory()) / "game.yaml";
+#endif
     }
 
     std::filesystem::path ConfigStore::DefaultSettingsPath() {
+#if defined(PLATFORM_WEB)
+        return "/settings.yaml";
+#else
         return std::filesystem::path(GetApplicationDirectory()) / "settings.yaml";
+#endif
     }
 }

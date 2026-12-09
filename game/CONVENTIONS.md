@@ -32,4 +32,4 @@ Pass frame time in seconds. Levels implement `OnReset`, `OnUpdate` and optional 
 
 Use the shared text/clip helpers for UI so rendering and mouse hit testing agree at different window sizes. Draw in the 1600×900 logical coordinate system and preserve the native framebuffer viewport; do not introduce a fixed-resolution world render target. Keep collision shapes independent of visual bounds and debug drawing. Keep screen navigation in `main.cpp` and menu appearance in `ui/menus/menus.cpp`.
 
-See the [code guide](../docs/CODE_GUIDE.md) and [level guide](../docs/LEVEL_AUTHORING.md) for examples and verification commands.
+See the [developer documentation](../docs/README.md) and [level class](../docs/gameplay/levels.md) for examples and verification commands.

@@ -18,6 +18,14 @@
 
 #if defined(PLATFORM_WEB)
 #include <emscripten/emscripten.h>
+
+// Read DOM mouse coordinates rather than relying on GLFW's CSS/DPI scaling.
+EM_JS(int, ReadBrowserMouse, (float *x, float *y, int width, int height), {
+    const mouse = Module['rageReadMouse'](width, height);
+    HEAPF32[x >> 2] = mouse[0];
+    HEAPF32[y >> 2] = mouse[1];
+    return mouse[2];
+});
 #endif
 
 namespace rage {
@@ -76,6 +84,7 @@ namespace rage {
     void Game::Enter(ScreenId next) {
         if (next == ScreenId::Paused) soundRequests.push_back({"ui_pause"});
         screen = next;
+        debugSettingsOpen = false;
         confirmOpen = false;
         if (screen == ScreenId::MainMenu || screen == ScreenId::LevelSelect) {
             if (activeLevel && config.tutorialCheckpoint != TutorialCheckpoint::Bed) {
@@ -105,7 +114,7 @@ namespace rage {
                 break;
             case ScreenId::LevelSelect: items = LevelSelectItems(config);
                 break;
-            case ScreenId::Settings: items = SettingsMenuItems(config);
+            case ScreenId::Settings: items = debugSettingsOpen ? DebugSettingsMenuItems(config) : SettingsMenuItems(config);
                 break;
             case ScreenId::Paused: items = PauseMenuItems();
                 break;
@@ -178,7 +187,7 @@ namespace rage {
             return true;
         }
         if (input.back) {
-            if (screen == ScreenId::Settings) Enter(settingsReturn);
+            if (screen == ScreenId::Settings) Apply({ActionKind::Back});
             else if (screen == ScreenId::LevelSelect) Enter(ScreenId::MainMenu);
             else if (screen == ScreenId::ModeSelect) Enter(modeReturn);
             return true;
@@ -286,8 +295,28 @@ namespace rage {
             case ActionKind::OpenSettings: settingsReturn = screen;
                 Enter(ScreenId::Settings);
                 return;
-            case ActionKind::Back: Enter(screen == ScreenId::ModeSelect ? modeReturn : settingsReturn);
+            case ActionKind::Back:
+                if (screen == ScreenId::Settings && debugSettingsOpen) {
+                    debugSettingsOpen = false;
+                    BuildMenu();
+                } else Enter(screen == ScreenId::ModeSelect ? modeReturn : settingsReturn);
                 return;
+            case ActionKind::OpenDebugSettings:
+                if (screen == ScreenId::Settings && config.gameCompleted) {
+                    debugSettingsOpen = true;
+                    BuildMenu();
+                }
+                return;
+            case ActionKind::TogglePostgameDebug: {
+                if (screen != ScreenId::Settings || !debugSettingsOpen) return;
+                const auto option = static_cast<DebugOption>(action.value);
+                if (config.TogglePostgameDebug(option)) {
+                    soundRequests.push_back({config.DebugEnabled(option) ? "ui_enable" : "ui_disable"});
+                    saveDirty = true;
+                    BuildMenu(true);
+                }
+                return;
+            }
             case ActionKind::MainMenu:
                 if (screen == ScreenId::Paused && activeLevel) OpenConfirm(ConfirmKind::MainMenu);
                 else Enter(ScreenId::MainMenu);
@@ -450,7 +479,9 @@ namespace rage {
                 break;
             case ScreenId::MainMenu: DrawMainMenu(resources, config);
                 break;
-            case ScreenId::Settings: DrawSettingsMenu(resources, config);
+            case ScreenId::Settings:
+                if (debugSettingsOpen) DrawDebugSettingsMenu(resources, config);
+                else DrawSettingsMenu(resources, config);
                 break;
             case ScreenId::LevelSelect: DrawLevelSelect(resources, menu.Selected(), config);
                 break;
@@ -482,13 +513,22 @@ namespace rage {
         owner = std::move(application);
         emscripten_set_main_loop_arg([](void *pointer) {
             auto &instance = *static_cast<std::unique_ptr<GameWindow> *>(pointer);
-            if (instance->game.WantsQuit() || WindowShouldClose()) {
+            // Raylib 6.0 WindowShouldClose() sleeps on web; the browser owns this loop.
+            if (instance->game.WantsQuit()) {
                 emscripten_cancel_main_loop();
                 if (instance->preferencesPending) instance->SavePreferences();
                 instance.reset();
                 return;
             }
-            instance->Frame(GetFrameTime(), CaptureInput(instance->MouseOnCanvas()));
+            Vector2 mouse{};
+            const int buttons = ReadBrowserMouse(&mouse.x, &mouse.y, canvasWidth, canvasHeight);
+            InputFrame input = CaptureInput(mouse);
+            static Vector2 previousMouse{-1.0f, -1.0f};
+            input.mouseMoved = mouse.x != previousMouse.x || mouse.y != previousMouse.y;
+            input.click = (buttons & 1) != 0;
+            input.mouseDown = (buttons & 2) != 0;
+            previousMouse = mouse;
+            instance->Frame(GetFrameTime(), input);
         }, &owner, 0, 0);
     }
 #endif
@@ -516,18 +556,14 @@ int main(int argc, char **argv) {
             }
         }
         const auto resources = rage::FindResourceDirectory();
+#if defined(PLATFORM_WEB)
+        if (configPath.empty()) configPath = "/config.yaml";
+#else
         if (configPath.empty()) configPath = std::filesystem::path(GetApplicationDirectory()) / "config.yaml";
+#endif
         if (settingsPath.empty()) settingsPath = rage::ConfigStore::DefaultSettingsPath();
         rage::ConfigStore config;
-        config.LoadFile(configPath, rage::ConfigFile::Tuning);
-        if (!smoke) {
-            config.LoadFile(settingsPath, rage::ConfigFile::Settings, true);
-            const auto gamePath = settingsPath.parent_path() / "game.yaml";
-            // Migrate the old session section once, before preferences are rewritten.
-            if (!std::filesystem::exists(gamePath))
-                config.LoadFile(settingsPath, rage::ConfigFile::SaveData, true);
-            else config.LoadFile(gamePath, rage::ConfigFile::SaveData, true);
-        }
+        config.LoadStartupFiles(configPath, settingsPath, smoke);
 #if defined(PLATFORM_WEB)
         // Desktop remains the verified build; browser persistence needs an IDBFS mount.
         if (smoke) {

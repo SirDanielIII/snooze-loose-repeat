@@ -17,7 +17,9 @@ namespace rage {
                 Button{"START GAME", {ActionKind::StartLevel, 0}, {84, 438, 540, 82}, {73, 57, 108, 255}, ButtonStyle::Filled, false, 30, theme::menuPlay},
                 Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {84, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels, true},
                 Button{"SETTINGS", {ActionKind::OpenSettings}, {366, 542, 258, 66}, theme::panel, ButtonStyle::Filled, false, 24, theme::menuDisplay},
+#if !defined(PLATFORM_WEB)
                 Button{"QUIT", {ActionKind::Quit}, {84, 630, 540, 60}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 22, theme::danger}
+#endif
             };
         }
         // A save exists: Continue replaces Start Game as the full-width
@@ -28,7 +30,9 @@ namespace rage {
             Button{"NEW GAME", {ActionKind::NewGame}, {84, 542, 189, 66}, theme::panel, ButtonStyle::Filled, false, 20, theme::danger},
             Button{"LEVEL SELECT", {ActionKind::OpenLevels}, {273, 542, 351, 66}, theme::panel, ButtonStyle::Filled, false, 18, theme::menuLevels},
             Button{"SETTINGS", {ActionKind::OpenSettings}, {84, 630, 540, 60}, theme::panel, ButtonStyle::Filled, false, 24, theme::menuDisplay},
+#if !defined(PLATFORM_WEB)
             Button{"QUIT", {ActionKind::Quit}, {84, 702, 540, 60}, {57, 32, 47, 255}, ButtonStyle::Filled, false, 22, theme::danger}
+#endif
         };
     }
 
@@ -299,7 +303,7 @@ namespace rage {
 
     std::vector<MenuItem> SettingsMenuItems(const GameConfig &config) {
         using namespace theme;
-        return {
+        std::vector<MenuItem> items{
             Button{"BACK", {ActionKind::Back}, {70, 64, 150, 54}, panel, ButtonStyle::Filled, false, 24, muted},
             SliderItem{
                 "FRAME RATE CAP", ActionKind::SetTargetFps,
@@ -325,6 +329,37 @@ namespace rage {
                 Slider({audioX, 688, 390, 52}, 0, 1, 0.01f, config.sfxVolume), "%", 100, {}, menuAudio
             }
         };
+        if (config.gameCompleted)
+            items.emplace_back(Button{"DEBUG OPTIONS", {ActionKind::OpenDebugSettings}, {displayX, 724, 390, 54}, panel,
+                                      ButtonStyle::Filled, false, 24, menuLevels});
+        return items;
+    }
+
+    std::vector<MenuItem> DebugSettingsMenuItems(const GameConfig &config) {
+        using namespace theme;
+        std::vector<MenuItem> items{
+            Button{"BACK", {ActionKind::Back}, {70, 64, 150, 54}, panel, ButtonStyle::Filled, false, 24, muted}
+        };
+        if (!config.gameCompleted) return items;
+        for (std::size_t i = 0; i < debugOptions.size(); ++i) {
+            items.emplace_back(Button{debugOptions[i].label, {ActionKind::TogglePostgameDebug, static_cast<int>(i)},
+                                      {345, 280.0f + 100.0f * i, 455, 54}, menuLevels, ButtonStyle::Checkbox,
+                                      config.DebugEnabled(static_cast<DebugOption>(i)), 25, menuLevels});
+        }
+        return items;
+    }
+
+    void DrawDebugSettingsMenu(const Resources &resources, const GameConfig &config) {
+        using namespace theme;
+        art::MenuBackdrop(resources, "menu_settings");
+        DrawTextFit(resources, "DEBUG OPTIONS", {270, 65, 1200, 44}, 44, paper, FontRole::Heading);
+        DrawTextFit(resources, "Unlocked by completing the game. For replays of this save.", {272, 123, 1200, 23}, 23, muted);
+        resources.DrawCenteredText(config.version, {1320, 65, 205, 44}, 24, 1, muted);
+        DrawRectangleRec({300, settingsPanelY, 1000, settingsPanelHeight}, panel);
+        DrawRectangleRec({300, settingsPanelY, 1000, 4}, menuLevels);
+        if (!config.gameCompleted) return;
+        for (std::size_t i = 0; i < debugOptions.size(); ++i)
+            DrawParagraph(resources, debugOptions[i].description, {830, 280.0f + 100.0f * i, 420, 54}, 20, muted);
     }
 
     void DrawSettingsMenu(const Resources &resources, const GameConfig &config) {

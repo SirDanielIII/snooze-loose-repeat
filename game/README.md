@@ -5,10 +5,10 @@ CISC 320 Group 7 project. C++20 and raylib.
 A sleep-deprived student has to get to class while hallucinating obstacles and listening to the Entity's unreliable advice.
 
 - [Build instructions](../BUILDING.md)
-- [House walkthrough, key-gated doors and checkpoints](../docs/TUTORIAL.md)
-- [Level development](../docs/LEVEL_AUTHORING.md)
-- [Assets](../docs/ART_ASSETS.md)
-- [Code guide and tests](../docs/CODE_GUIDE.md)
+- [Developer documentation](../docs/README.md)
+- [Level class](../docs/gameplay/levels.md)
+- [Assets](../docs/engine/assets.md) and [audio](../docs/engine/audio.md)
+- [Build and tests](../docs/core/testing.md)
 
 Start in [`src/main.cpp`](src/main.cpp), the level handler and game loop. Edit a level in `src/levels/`, a menu in `src/ui/menus/menus.cpp`, or movement in `src/player/player.cpp`. Window, settings and rendering support are in `src/engine/`.
 

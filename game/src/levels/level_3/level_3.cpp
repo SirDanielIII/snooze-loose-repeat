@@ -190,8 +190,11 @@ namespace rage {
                 "You snooze, you lose. Literally.",
                 "That is NOT a designated resting area.",
                 "Taking a study break before you even get to class? Bold.",
-                "Bonk! Back to class with you."
+                "Bonk! Back to class with you.",
+                "Attendance is mandatory. Standing still is not."
             });
+        } else if (GetPlayer().Exhausted()) {
+            line = RandomStaminaDeathDialogue();
         } else if (source.starts_with("drop-")) {
             line = RandomDialogue({
                 "HAHAHAHA! Did you see your FACE?!",
@@ -199,7 +202,8 @@ namespace rage {
                 "Bonk! Hehehe... BONK!",
                 "I told you not to stand still!",
                 "That anvil has better aim than you have attendance.",
-                "You can dodge your assignments, but not that, apparently."
+                "You can dodge your assignments, but not that, apparently.",
+                "You watched it fall all the way down, huh?"
             });
         } else if (source.starts_with("fall-")) {
             line = RandomDialogue({
@@ -207,7 +211,8 @@ namespace rage {
                 "That is one way to drop a course.",
                 "You really felt the weight of your education there.",
                 "I guess that lecture was a little too heavy.",
-                "You know, your bed does not have any falling anvils."
+                "You know, your bed does not have any falling anvils.",
+                "That was a rather hands-on lesson in gravity."
             });
         } else if (source.starts_with("spikes-") && secondsSinceBirdPush < 2.0f) {
             line = RandomDialogue({
@@ -215,7 +220,8 @@ namespace rage {
                 "Bird: one. University student: zero.",
                 "My birds are doing better in school than you.",
                 "I paid that bird in breadcrumbs. Worth every crumb.",
-                "A bird just dropped you onto a thousand thumbtacks. Impressive."
+                "A bird just dropped you onto a thousand thumbtacks. Impressive.",
+                "Outsmarted by something that eats crumbs off the floor."
             });
         } else if (source.starts_with("spikes-") && ElapsedSeconds() - lastBookDropUnderPlayerAt < 2.0f) {
             line = RandomDialogue({
@@ -223,7 +229,8 @@ namespace rage {
                 "See? Books can't hold you up.",
                 "You really fell for that textbook trap, huh?",
                 "That book was overdue anyway.",
-                "That was a cliffhanger. Without the hanging part."
+                "That was a cliffhanger. Without the hanging part.",
+                "You trusted the textbook more than you should have."
             });
         } else if (source.starts_with("spikes-")) {
             line = RandomDialogue({
@@ -232,7 +239,8 @@ namespace rage {
                 "You could have just pinned a note to the board, you know.",
                 "Your performance is not exactly on point, is it?",
                 "Ouch. That looked like it hurt.\nYour bed doesn't hurt. Just saying.",
-                "The floor is lava. Well, worse than lava. Thumbtacks."
+                "The floor is lava. Well, worse than lava. Thumbtacks.",
+                "You really pinned the blame on yourself there."
             });
         } else if (source.starts_with("book-")) {
             line = RandomDialogue({
@@ -240,14 +248,16 @@ namespace rage {
                 "I told you books cannot hold you up!",
                 "Maybe you should have read the instructions.",
                 "Well, that chapter is closed.",
-                "And you thought buying textbooks was painful."
+                "And you thought buying textbooks was painful.",
+                "That textbook had a very strong opening chapter."
             });
         } else if (GetPlayer().LastCollision().crushed) {
             line = RandomDialogue({
                 "I know university is stressful, but this is a bit much.",
                 "Look at you, squeezed into the curriculum.",
                 "Crushed by academic pressure. Literally.",
-                "Maybe take a lighter course load next semester."
+                "Maybe take a lighter course load next semester.",
+                "There goes your personal space."
             });
         } else {
             line = RandomDialogue({
@@ -255,7 +265,8 @@ namespace rage {
                 "You could still go home, you know.",
                 "I am starting to think you like doing this.",
                 "Class dismissed. For you, anyway.",
-                "It is not too late to go back to sleep."
+                "It is not too late to go back to sleep.",
+                "I hope you are not taking this course for a grade."
             });
         }
         Say({.text = line, .effects = {.holdSeconds = 1.5f}},

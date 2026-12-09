@@ -78,6 +78,71 @@ void TestProgression()
         std::cout << "PASS: progression rules, save round trip and invalid save data\n";
     }
 
+void TestPostgameDebugSettings() {
+    const auto hasAction = [](const Game &game, ActionKind kind) {
+        for (const auto &item : game.Navigation().Items())
+            if (const auto *button = std::get_if<Button>(&item); button && button->action.kind == kind) return true;
+        return false;
+    };
+    ConfigStore store;
+    auto &config = store.values;
+    config.showHitboxes = true; // Existing developer tuning stays independent.
+    {
+        Game fresh(config);
+        fresh.Update(0, ClickAction(fresh, ActionKind::OpenSettings));
+        Check(!hasAction(fresh, ActionKind::OpenDebugSettings) && !config.TogglePostgameDebug(DebugOption::Invincible),
+              "Debug settings unlocked before completion");
+    }
+    CompleteLevel(config, 3, 4);
+    Game game(config);
+    game.Update(0, ClickAction(game, ActionKind::OpenSettings));
+    game.Update(0, ClickAction(game, ActionKind::OpenDebugSettings));
+    for (std::size_t i = 0; i < debugOptions.size(); ++i) {
+        const auto option = static_cast<DebugOption>(i);
+        const bool before = config.DebugEnabled(option);
+        game.Update(0, ClickAction(game, ActionKind::TogglePostgameDebug, static_cast<int>(i)));
+        Check(config.DebugEnabled(option) != before && game.TakeSaveDirty(), "Debug checkbox failed to toggle or mark save dirty");
+        for (const auto &item : game.Navigation().Items())
+            if (const auto *button = std::get_if<Button>(&item); button && button->action.kind == ActionKind::TogglePostgameDebug && button->action.value == static_cast<int>(i))
+                Check(button->checked == config.DebugEnabled(option), "Debug checkbox was stale");
+    }
+    Check(config.showHitboxes && !config.invincible, "Replay debug toggle modified developer tuning");
+    game.Update(0, {.back = true});
+    Check(game.Screen() == ScreenId::Settings && hasAction(game, ActionKind::OpenDebugSettings), "Debug Back did not return to Settings");
+    game.Update(0, ClickAction(game, ActionKind::Back));
+    Check(game.Screen() == ScreenId::MainMenu, "Settings Back did not return to main menu");
+
+    TestDirectory directory;
+    Check(store.SaveFile(directory.path / "game.yaml", ConfigFile::SaveData), "Could not save replay debug toggles");
+    ConfigStore loaded;
+    loaded.values.showHitboxes = true;
+    Check(loaded.LoadFile(directory.path / "game.yaml", ConfigFile::SaveData), "Could not reload replay debug toggles");
+    for (std::size_t i = 0; i < debugOptions.size(); ++i)
+        Check(loaded.values.DebugEnabled(static_cast<DebugOption>(i)) == config.DebugEnabled(static_cast<DebugOption>(i)), "Replay debug override failed to round trip");
+    // The nested page must also preserve a paused run and return to Pause.
+    game.Update(0, ClickAction(game, ActionKind::ContinueGame));
+    const auto *level = game.ActiveLevel();
+    Check(level != nullptr, "Completed save could not continue");
+    game.Update(0, {.pause = true});
+    game.Update(0, ClickAction(game, ActionKind::OpenSettings));
+    game.Update(0, ClickAction(game, ActionKind::OpenDebugSettings));
+    game.Update(0, ClickAction(game, ActionKind::TogglePostgameDebug, static_cast<int>(DebugOption::Invincible)));
+    Check(!config.DebugEnabled(DebugOption::Invincible) && game.IsLevelPaused() && game.ActiveLevel() == level,
+          "Debug options changed or advanced a paused run");
+    game.Update(0, ClickAction(game, ActionKind::Back));
+    game.Update(0, {.back = true});
+    Check(game.Screen() == ScreenId::Paused && game.ActiveLevel() == level, "Debug settings did not return to Pause");
+    game.Update(0, ClickAction(game, ActionKind::MainMenu));
+    game.Update(0, ClickAction(game, ActionKind::ConfirmMainMenu));
+    game.Update(0, ClickAction(game, ActionKind::OpenLevels));
+    game.Update(0, ClickAction(game, ActionKind::ResetProgress));
+    game.Update(0, ClickAction(game, ActionKind::ConfirmReset));
+    game.Update(0, ClickAction(game, ActionKind::OpenSettings));
+    Check(!hasAction(game, ActionKind::OpenDebugSettings) && config.DebugEnabled(DebugOption::Hitboxes) && !config.DebugEnabled(DebugOption::Invincible),
+          "Reset failed to clear replay overrides or preserve developer tuning");
+    Check(CompleteLevel(config, 3, 4) && !config.DebugEnabled(DebugOption::Invincible), "Re-completion restored old replay toggles");
+}
+
 void TestProgressionMenus()
     {
         const auto has = [](const Game &game, ActionKind kind, int value = 0) {
@@ -441,6 +506,7 @@ void TestContinueLastPlayed()
 void TestSessionFlow() {
     TestProgression();
     TestProgressionMenus();
+    TestPostgameDebugSettings();
     TestSession();
     TestSettingsPreserveCheckpoints();
     TestContinueLastPlayed();
