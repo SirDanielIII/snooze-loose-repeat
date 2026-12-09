@@ -572,10 +572,11 @@ snooze-lose-repeat.html
 snooze-lose-repeat.js
 snooze-lose-repeat.wasm
 snooze-lose-repeat.data
+icon.png
 ```
 
 The `.data` file contains the runtime assets and default YAML files. Host all
-four files together; the HTML file alone is not the game.
+five files together; the HTML file alone is not the game.
 
 ## Run Locally
 
@@ -591,7 +592,7 @@ focus keyboard input and enable browser audio if required.
 
 ## Hosting and Embedding
 
-Upload all four build files to the same directory on a static web host, then
+Upload all five build files to the same directory on a static web host, then
 embed the hosted page using an iframe. Adjust the URL to your deployment:
 
 ```html

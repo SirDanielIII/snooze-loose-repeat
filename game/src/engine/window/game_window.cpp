@@ -40,6 +40,17 @@ namespace rage {
                            std::filesystem::path settings, bool test)
         : config(std::move(configuration)), settingsPath(std::move(settings)), smokeTest(test),
           context(config.values, test), resources(directory, !test), game(config.values), startupComplete(test) {
+#if defined(RAGE_DESKTOP_GLFW)
+        // Use the same resource directory for loose and embedded desktop builds.
+        const auto iconPath = directory / "icon.png";
+        if (!test && FileExists(iconPath.string().c_str())) {
+            Image icon = LoadImage(iconPath.string().c_str());
+            if (icon.data) {
+                SetWindowIcon(icon);
+                UnloadImage(icon);
+            }
+        }
+#endif
         for (const auto &diagnostic: config.diagnostics) TraceLog(LOG_WARNING, "%s", diagnostic.c_str());
         // Smoke tests begin windowed; the desktop preference is restored on normal startup.
 #if !defined(PLATFORM_WEB)

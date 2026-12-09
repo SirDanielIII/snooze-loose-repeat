@@ -18,6 +18,15 @@ add_custom_command(OUTPUT "${webStamp}"
     VERBATIM)
 add_custom_target(stage_web_resources DEPENDS "${webStamp}")
 add_dependencies(${PROJECT_NAME} stage_web_resources)
+# The browser reads its favicon outside the Emscripten virtual filesystem.
+if (EXISTS "${GAME_RESOURCE_SOURCE}/icon.png")
+    add_custom_target(stage_web_icon
+        COMMAND ${CMAKE_COMMAND} -E make_directory "$<TARGET_FILE_DIR:${PROJECT_NAME}>"
+        COMMAND ${CMAKE_COMMAND} -E copy_if_different
+            "${GAME_RESOURCE_SOURCE}/icon.png" "$<TARGET_FILE_DIR:${PROJECT_NAME}>/icon.png"
+        VERBATIM)
+    add_dependencies(${PROJECT_NAME} stage_web_icon)
+endif()
 set(webShell "${CMAKE_CURRENT_SOURCE_DIR}/cmake/web_shell.html")
 set_target_properties(${PROJECT_NAME} PROPERTIES SUFFIX ".html")
 set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS "${webStamp}" "${webShell}")

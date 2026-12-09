@@ -29,7 +29,7 @@ cmake --build build/web --parallel 4
 python -m http.server 8000 --directory build/web/snooze-lose-repeat
 ```
 
-Open `http://localhost:8000/snooze-lose-repeat.html`. The output folder contains `.html`, `.js`, `.wasm` and `.data`; host them together over HTTP(S). The `.data` includes assets and default YAMLs (about 172 MiB before transport compression). Do not distribute just the HTML. Click the canvas for keyboard focus; browser audio may require interaction. This is a desktop-keyboard game, not a touch port. Browser saves/settings are session-only; desktop fullscreen behavior is not available. Web builds are not yet runtime-verified.
+Open `http://localhost:8000/snooze-lose-repeat.html`. The output folder contains `.html`, `.js`, `.wasm`, `.data` and `icon.png` (favicon); host them together over HTTP(S). The `.data` includes assets and default YAMLs (about 172 MiB before transport compression). Do not distribute just the HTML. Click the canvas for keyboard focus; browser audio may require interaction. This is a desktop-keyboard game, not a touch port. Browser saves/settings are session-only; desktop fullscreen behavior is not available. Web builds are not yet runtime-verified.
 
 Embed the hosted page in a website (adjust the path to your deployment):
 

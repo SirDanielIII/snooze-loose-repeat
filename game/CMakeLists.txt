@@ -61,6 +61,18 @@ FetchContent_MakeAvailable(raylib)
 add_executable(${PROJECT_NAME})
 add_subdirectory(src)
 
+# Embed the Explorer/shortcut icon independently of asset embedding.
+if (WIN32)
+    set(appIcon "${CMAKE_CURRENT_SOURCE_DIR}/resources/icon.ico")
+    if (EXISTS "${appIcon}")
+        enable_language(RC)
+        set(appIconRc "${CMAKE_CURRENT_BINARY_DIR}/application_icon.rc")
+        file(CONFIGURE OUTPUT "${appIconRc}" CONTENT "1 ICON \"${appIcon}\"\n" @ONLY)
+        set_source_files_properties("${appIconRc}" PROPERTIES OBJECT_DEPENDS "${appIcon}")
+        target_sources(${PROJECT_NAME} PRIVATE "${appIconRc}")
+    endif()
+endif()
+
 if (GAME_PORTABLE_BUILD)
     # Include libstdc++, libgcc and winpthread in the executable.
     target_link_options(${PROJECT_NAME} PRIVATE -static)
