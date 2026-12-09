@@ -159,6 +159,8 @@ namespace rage {
         virtual bool ShowPlayer() const { return true; }
         void Die(std::string source, Vector2 impulse = {});
         virtual void OnPlayerDeath() {}
+        bool StaminaDeath() const;
+        void SayStaminaDeathDialogue();
         virtual void OnDeathUpdate(float) {}
         virtual void OnRespawn() { player.Reset(respawnPoint); }
         virtual bool RecoveringStamina() const { return false; }
@@ -288,6 +290,7 @@ namespace rage {
         float dialogueDelay = 0;
         float dialogueBlipCooldown = 0;
         float preferredTextSpeed = 40;
+        float staminaDeathThreshold = GameConfig{}.lowStaminaThreshold;
         float elapsedSeconds = 0;
         float inactivitySeconds = 0;
         float punishmentRestSeconds = 0;

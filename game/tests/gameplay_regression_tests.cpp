@@ -44,6 +44,48 @@ void TestTrafficCorners() {
     }
 }
 
+void TestRoadSpringLaunch(float dt) {
+    for (const InputFrame held : {InputFrame{}, InputFrame{.jump = true, .climb = true},
+                                  InputFrame{.move = -1, .jump = true, .duck = true}}) {
+        GameConfig config;
+        config.invincible = true; // Ignore unrelated hazards, not the void.
+        auto level = CreateLevel(LevelId::Level1, config);
+        config.checkpointShortcuts = true;
+        level->Update(0, {.checkpointShortcut = 2}, config);
+        Check(test::Near(level->RespawnPoint().x, 2700), "Could not reach the post-cinematic spring checkpoint");
+        const auto spring = level->Objects().Get("road-edge-spring")->Bounds();
+        auto& player = const_cast<Player&>(level->GetPlayer());
+        player.Reset({spring.x + 5, spring.y + spring.height - player.StandingBounds().height}, config);
+        level->TakeSoundRequests();
+        int bounces = 0;
+        bool sawSpring = false;
+        float elapsed = 0;
+        while (elapsed < 0.32f) {
+            level->Update(dt, held, config);
+            elapsed += dt;
+            sawSpring |= level->Objects().Get("spring-floor")->IsVisible();
+            for (const auto& sound : level->TakeSoundRequests())
+                if (sound.id == "spring") ++bounces;
+        }
+        Check(bounces == 1 && player.Position().x > spring.x + spring.width + 70,
+              "Held input prevented the spring from throwing the player beyond the road");
+        Check(test::Near(player.Velocity().x, 760.0f), "Player input cancelled the spring's launch momentum");
+        Check(sawSpring, "Spring art never appeared during the launch");
+        Check(!level->Objects().Get("spring-floor")->IsVisible(), "Spring art lingered after its quick recoil");
+        const auto art = level->Objects().Get("spring-floor")->Bounds();
+        Check(test::Near(art.y + art.height, spring.y + spring.height), "Spring art is not anchored at road height");
+        while (elapsed < 1.2f && !level->IsDying()) {
+            level->Update(dt, held, config);
+            elapsed += dt;
+        }
+        Check(level->IsDying(), "Held jump allowed the player to escape the spring's void fall");
+        level->RestartCheckpoint();
+        Check(!level->Objects().Get("spring-floor")->IsVisible(), "Spring art survived a checkpoint restart");
+        level->Update(0.1f, {.move = -1}, config);
+        Check(player.Velocity().x < 0, "Spring input lock survived a checkpoint restart");
+    }
+}
+
 void TestInvincibleSkyFall() {
     for (const bool replayOverride : {false, true}) {
         GameConfig config;
@@ -485,31 +527,110 @@ void CheckCampusChicken(Level& level, const GameConfig& config, float dt) {
     const auto edge = sidewalk->CollisionBounds();
     const Vector2 edgeSpawn{edge.x + 20, edge.y - player.StandingBounds().height};
     player.Reset(edgeSpawn, config);
-    for (int i = 0; i < static_cast<int>(3 / dt); ++i) level.Update(dt, {}, config);
-    Check(!chicken->IsVisible(), "Campus chicken attacked before five seconds");
+    for (int i = 0; i < static_cast<int>(1.0f / dt); ++i) level.Update(dt, {}, config);
+    Check(!chicken->IsVisible(), "Campus chicken attacked before two seconds");
     // Leaving the edge clears the accumulated wait, even without dying.
     player.Reset({edge.x + 130, edgeSpawn.y}, config);
     level.Update(dt, {}, config);
     player.Reset(edgeSpawn, config);
-    for (int i = 0; i < static_cast<int>(4.8f / dt); ++i) level.Update(dt, {}, config);
+    for (int i = 0; i < static_cast<int>(1.8f / dt); ++i) level.Update(dt, {}, config);
     Check(!chicken->IsVisible() && !level.IsDying(), "Campus chicken did not reset its wait when leaving the edge");
     level.TakeSoundRequests();
-    for (int i = 0; i < static_cast<int>(0.5f / dt) && !chicken->IsVisible(); ++i)
-        level.Update(dt, {}, config);
+    // Jumping within the strip must not reset the wait.
+    for (int i = 0; i < static_cast<int>(0.35f / dt) && !chicken->IsVisible(); ++i)
+        level.Update(dt, {.jump = true}, config);
     Check(chicken->IsVisible() && chicken->Bounds().x > player.Bounds().x,
           "Campus chicken did not arrive from the right");
     const auto attackSounds = level.TakeSoundRequests();
     Check(std::ranges::count_if(attackSounds, [](const auto &s) { return s.id == "chicken_scream"; }) == 1 &&
           std::ranges::none_of(attackSounds, [](const auto &s) { return s.id == "goose_honk"; }), "Campus ambush used the wrong chicken cue");
+    const auto aligned = [&] {
+        const auto body = player.Bounds(), ram = chicken->Bounds();
+        return std::abs((ram.y + ram.height / 2) - (body.y + body.height / 2)) < 0.1f;
+    };
+    Check(aligned() && !player.Grounded(), "Campus chicken did not spawn at the airborne player's height");
+    const auto before = chicken->Bounds();
+    level.Update(dt, {}, config);
+    Check(test::Near(before.x - chicken->Bounds().x, 1650.0f * dt),
+          "Campus chicken did not use the faster flight speed");
+    Check(aligned() && chicken->Bounds().x < before.x &&
+          std::abs(chicken->Bounds().y - before.y) > 0.1f,
+          "Campus chicken did not track the player's changing height while flying left");
+    // Restore the grounded fixture for the original knockback/death assertions.
+    player.Reset(edgeSpawn, config);
     bool knockedLeft = false, fell = false;
     for (int i = 0; i < static_cast<int>(2 / dt) && !level.IsDying(); ++i) {
         level.Update(dt, {}, config);
-        knockedLeft |= player.Velocity().x < -300;
+        knockedLeft |= std::abs(player.Velocity().x + 900.0f) < 1.0f;
         fell |= player.Bounds().x + player.Bounds().width < edge.x && player.Bounds().y > edgeSpawn.y;
     }
     Check(knockedLeft && fell && level.IsDying() && player.LastDamageSource() == "chicken-campus",
           "Campus chicken did not physically knock the player off the sidewalk");
 
+    // It must fly far beyond the edge even while the player is dying, not
+    // teleport back to the road or vanish inside the camera after contact.
+    Check(chicken->IsVisible(), "Campus chicken vanished on player death");
+    const float exitY = chicken->Bounds().y;
+    float furthestLeft = chicken->Bounds().x;
+    for (int i = 0; i < static_cast<int>(1.8f / dt) && chicken->IsVisible() && level.IsDying(); ++i) {
+        const float before = chicken->Bounds().x;
+        level.Update(dt, {}, config);
+        if (chicken->IsVisible()) {
+            Check(chicken->Bounds().x < before, "Campus chicken stopped flying left after death");
+            Check(std::abs(chicken->Bounds().y - exitY) < 0.1f, "Campus chicken changed height after impact");
+            furthestLeft = std::min(furthestLeft, chicken->Bounds().x);
+        }
+    }
+    Check(!chicken->IsVisible() && level.IsDying() && furthestLeft < edge.x - 1700.0f,
+          "Campus chicken did not fly far offscreen before despawning");
+}
+
+void TestStaminaDeathDialogue() {
+    GameConfig config;
+    config.infiniteStamina = false;
+    auto level = CreateLevel(LevelId::Level2, config);
+    auto& player = const_cast<Player&>(level->GetPlayer());
+    // Test both zero stamina and the red slowdown zone after exhaustion clears.
+    for (float fraction : {0.0f, 0.2f}) {
+        level->Reset(config);
+        player.SetStaminaPercent(fraction);
+        level->Update(1.0f / 120, {}, config);
+        Check(fraction == 0.0f ? player.Exhausted() : !player.Exhausted(),
+              "Stamina death fixture did not reach the expected recovery state");
+        player.RecordDamageSource("world-fall");
+        player.Kill();
+        level->Update(0, {}, config);
+        const auto& text = level->Dialogue().Text();
+        Check(level->IsDying() && level->Dialogue().IsComplete() &&
+              (text.find("stamina") != std::string::npos || text.find("Stamina") != std::string::npos ||
+               text.find("energy") != std::string::npos), "Stamina death did not reveal its full quip");
+    }
+}
+
+void TestLevel2Intro(float dt) {
+    GameConfig config;
+    config.charactersPerSecond = 0;
+    auto level = CreateLevel(LevelId::Level2, config);
+    const auto intro = level->Definition().intro.text;
+    for (int i = 0; i < static_cast<int>(9.5f / dt); ++i) level->Update(dt, {}, config);
+    Check(!level->IsDying() && level->Dialogue().Text() == intro,
+          "Level 2 intro was replaced too early");
+    for (int i = 0; i < static_cast<int>(1.0f / dt); ++i) level->Update(dt, {}, config);
+    Check(level->Dialogue().Text() != intro, "Level 2 intro blocked later banter");
+}
+
+void TestIdlePunishment(float dt) {
+    GameConfig config;
+    auto level = CreateLevel(LevelId::Level2, config);
+    for (int i = 0; i < static_cast<int>(19.8f / dt); ++i) level->Update(dt, {}, config);
+    Check(!level->Objects().Get("punishment-anvil") && !level->IsDying(),
+          "Idle punishment appeared before twenty seconds");
+    for (int i = 0; i < static_cast<int>(0.4f / dt); ++i) level->Update(dt, {}, config);
+    Check(level->Objects().IsActive("punishment-anvil"), "Idle punishment did not appear at twenty seconds");
+    for (int i = 0; i < static_cast<int>(2.0f / dt) && !level->IsDying(); ++i)
+        level->Update(dt, {}, config);
+    Check(level->IsDying() && level->GetPlayer().LastDamageSource() == "punishment-anvil",
+          "Idle punishment did not kill the stationary player");
 }
 
 void TestCampusChicken(float dt) {
@@ -734,6 +855,7 @@ void TestHouseTrapTiming(float dt) {
 
 void TestGameplayRegressions() {
     TestTrafficCorners();
+    TestStaminaDeathDialogue();
     TestInvincibleSkyFall();
     TestPauseRestarts();
     TestCheckpointDuringScripts();
@@ -754,6 +876,9 @@ void TestGameplayRegressions() {
         TestAnvilCheckpoint(dt);
         TestAnvilWalkAndBait(dt);
         TestCampusChicken(dt);
+        TestRoadSpringLaunch(dt);
+        TestLevel2Intro(dt);
+        TestIdlePunishment(dt);
         TestAboveRainbow(dt);
         TestHouseTrapTiming(dt);
     }

@@ -16,7 +16,8 @@ namespace rage {
         void Reset(Vector2 spawn, const GameConfig &config);
         // Keep the standing spawn's feet fixed when a checkpoint is inside a low passage.
         void ResetCrouched(Vector2 standingSpawn, float height);
-        void Bounce(Vector2 launchVelocity);
+        // Optional launch protection: ignore movement and jumps while the spring throws the player.
+        void Bounce(Vector2 launchVelocity, float controlLockSeconds = 0.0f);
         // Consumed by the level to emit a burst at the actual takeoff point.
         std::optional<Vector2> TakeCrouchJump();
         // One cue for an actual takeoff; bounces and failed jump attempts emit none.
@@ -41,7 +42,7 @@ namespace rage {
         }
         Vector2 Position() const { return position; }
         void SetPosition(Vector2 value) { position = value; }
-        void Stop() { velocity = {}; moveInput = 0; climbing = false; knockbackSeconds = 0; }
+        void Stop() { velocity = {}; moveInput = 0; climbing = false; knockbackSeconds = 0; bounceControlSeconds = 0; }
         void StopHorizontal() { velocity.x = 0; moveInput = 0; }
         Vector2 Velocity() const { return velocity; }
         bool Grounded() const { return grounded; }
@@ -75,6 +76,7 @@ namespace rage {
         float bodyHeight = GameConfig{}.standingHeight;
         float climbLockSeconds = 0.0f;
         float knockbackSeconds = 0.0f;
+        float bounceControlSeconds = 0.0f;
         float bounceClimbLock = GameConfig{}.bounceClimbLock;
         float staminaCapacity = GameConfig{}.maxStamina;
         float stamina = GameConfig{}.maxStamina;

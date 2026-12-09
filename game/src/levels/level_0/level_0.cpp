@@ -389,7 +389,7 @@ namespace rage {
             return;
         }
         if (source.starts_with("entity-") || source == "bedroom-trip") { Tell(""); return; }
-        if (GetPlayer().Exhausted()) { Tell(RandomStaminaDeathDialogue()); return; }
+        if (StaminaDeath()) { SayStaminaDeathDialogue(); return; }
         const bool hitByLight = source == "hall-light" || source == "kitchen-light" || source == "key-light";
         if (hitByLight || source == "vent-anvil") {
             std::vector<std::string> options{

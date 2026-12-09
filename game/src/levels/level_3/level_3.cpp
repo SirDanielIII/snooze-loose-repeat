@@ -184,6 +184,7 @@ namespace rage {
     void Level3::OnPlayerDeath() {
         const auto& source = GetPlayer().LastDamageSource();
         std::string line;
+        if (StaminaDeath()) { SayStaminaDeathDialogue(); return; }
         if (source == "punishment-anvil") {
             line = RandomDialogue({
                 "Did you think I was going to let you stand there?",
@@ -193,8 +194,6 @@ namespace rage {
                 "Bonk! Back to class with you.",
                 "Attendance is mandatory. Standing still is not."
             });
-        } else if (GetPlayer().Exhausted()) {
-            line = RandomStaminaDeathDialogue();
         } else if (source.starts_with("drop-")) {
             line = RandomDialogue({
                 "HAHAHAHA! Did you see your FACE?!",
@@ -658,11 +657,13 @@ namespace rage {
             });
         };
         for (const auto &object : Objects().Objects())
-            if (object->AssetId() != "anvil") submit(*object);
+            if (object->AssetId() != "anvil" && !object->Id().starts_with("book-") && object->Id() != "pillar-1") submit(*object);
         for (const auto &bird : birds) bird.SubmitSprites(queue, resources.Assets(), Camera().zoom);
 
-        // Keep thumbtacks in front of the scenery, but behind the anvils and player.
+        // Keep thumbtacks in front of the scenery, but behind books, anvils and player.
         queue.Submit(Layer::Middle, [&resources] { DrawThumbtacks(resources); });
+        for (const auto &object : Objects().Objects())
+            if (object->Id().starts_with("book-") || object->Id() == "pillar-1") submit(*object);
         for (const auto &object : Objects().Objects())
             if (object->AssetId() == "anvil") submit(*object);
     }
