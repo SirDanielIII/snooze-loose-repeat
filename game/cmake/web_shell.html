@@ -77,7 +77,18 @@
         monitorRunDependencies: function(left) {
           Module.setStatus(left ? 'Downloading game assets...' : 'Starting game...');
         },
-        onRuntimeInitialized: function() { Module.setStatus(''); }
+        onRuntimeInitialized: function() { Module.setStatus(''); },
+        postRun: function() {
+          // main() has registered the game loop. Run independently of display
+          // refresh while visible and let the browser suspend hidden tabs.
+          const EM_TIMING_RAF = 1, EM_TIMING_SETIMMEDIATE = 2;
+          function updateTiming() {
+            if (document.hidden) _emscripten_set_main_loop_timing(EM_TIMING_RAF, 1);
+            else _emscripten_set_main_loop_timing(EM_TIMING_SETIMMEDIATE, 0);
+          }
+          document.addEventListener('visibilitychange', updateTiming);
+          updateTiming();
+        }
       };
     })();
     window.addEventListener('error', () => Module.setStatus('Game failed to load. Check the browser console.'));
