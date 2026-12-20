@@ -31,7 +31,10 @@ set(webShell "${CMAKE_CURRENT_SOURCE_DIR}/cmake/web_shell.html")
 set_target_properties(${PROJECT_NAME} PROPERTIES SUFFIX ".html")
 set_property(TARGET ${PROJECT_NAME} APPEND PROPERTY LINK_DEPENDS "${webStamp}" "${webShell}")
 target_compile_definitions(${PROJECT_NAME} PRIVATE PLATFORM_WEB)
+# Replace only the web target's frame counter. The game still draws the overlay.
+target_sources(${PROJECT_NAME} PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/web/fps.cpp")
 target_link_options(${PROJECT_NAME} PRIVATE
+    "LINKER:--wrap=EndDrawing" "LINKER:--wrap=GetFPS"
     -sUSE_GLFW=3 -sALLOW_MEMORY_GROWTH=1 -sSTACK_SIZE=1048576
     "SHELL:--shell-file \"${webShell}\""
     "SHELL:--preload-file \"${webStage}/resources@/resources\""
